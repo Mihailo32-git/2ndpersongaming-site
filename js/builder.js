@@ -6,7 +6,7 @@ import { Engine, newBuild, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc } from './ui.js';
-import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts } from './util.js';
+import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, openSpellPicker, rarityBadge, recDetail, wireShow } from './pickers.js';
 import { openDrawer } from './drawer.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
@@ -390,7 +390,7 @@ function openSkillList(opts) {
             const full = !on && !opts.single && left <= 0;
             const name = titleCase(s.replace(/^lore:/, '')) + (s.startsWith('lore:') && !/lore$/i.test(s) ? ' Lore' : '');
             const attr = s.startsWith('lore:') ? 'INT' : SKILLS[s].toUpperCase();
-            const mod = s.startsWith('lore:') ? ch.lores[s.slice(5)]?.total : ch.skills[s]?.total;
+            const mod = s.startsWith('lore:') ? ch.lores[loreName(s.slice(5))]?.total : ch.skills[s]?.total;
             return `<button type="button" role="option" aria-selected="${on}" class="sk-row ${on ? 'on' : ''} ${why || full ? 'dis' : ''}" data-s="${esc(s)}" ${why ? 'disabled' : ''}>
               <span class="sk-ranks">${rankBadge(b)}${on ? `<span class="sk-arrow">→</span>${rankBadge(Math.min(4, b + 1))}` : ''}</span>
               <span class="sk-nm"><span class="t">${esc(name)}</span> <span class="tiny muted">${attr}</span>${on ? `<br><span class="tiny ok">Becomes ${RANKS[Math.min(4, b + 1)]}</span>` : why ? `<br><span class="tiny muted">${esc(why)}</span>` : ''}</span>
@@ -442,7 +442,7 @@ function pickIncrease(lv) {
   const get = () => (build.skills.inc[lv] ? [build.skills.inc[lv]] : []);
   const base = (s) => {
     const later = ch.increaseLevels.filter((l) => l >= lv && build.skills.inc[l] === s).length;
-    return Math.max(0, (s.startsWith('lore:') ? (R.lores[s.slice(5)] || 0) : R.skills[s]) - later);
+    return Math.max(0, (s.startsWith('lore:') ? (R.lores[loreName(s.slice(5))] || 0) : R.skills[s]) - later);
   };
   openSkillList({
     title: `Skill increase — level ${lv}`, max: 1, single: true, lores: true,
@@ -734,7 +734,7 @@ function levelSection(n) {
       let note = '';
       if (cur) {
         const later = ch.increaseLevels.filter((l) => l > n && build.skills.inc[l] === cur).length;
-        const r = (cur.startsWith('lore:') ? ch.ranks.lores[cur.slice(5)] : ch.ranks.skills[cur]) - later;
+        const r = (cur.startsWith('lore:') ? ch.ranks.lores[loreName(cur.slice(5))] : ch.ranks.skills[cur]) - later;
         note = `${RANKS[Math.max(0, r - 1)]} → <b>${RANKS[r]}</b>`;
       }
       rows += crow({ label: 'Skill increase', value: cur ? esc(titleCase(cur.replace(/^lore:/, ''))) : 'Choose…', todo: !cur, icon: cur ? '↑' : '!', act: { t: 'inc', lv: n }, note });

@@ -1,5 +1,5 @@
 /* Fantasy skins (preview). Same layout as the default theme: only colours, fonts, frames and backgrounds change.
-   html[data-skin=tome|grove|cosmos|alchemy|steel|frost|blast|mirror]; tome and frost also set data-theme=light, the others data-theme=dark.
+   html[data-skin=tome|grove|cosmos|alchemy|steel|frost|blast|mirror|clockwork|eclipse]; tome and frost also set data-theme=light, the others data-theme=dark.
    Fonts are self-hosted (fonts/, SIL Open Font License). Numbers keep the default fonts so they stay easy to read. */
 @font-face { font-family: 'Cinzel'; font-style: normal; font-display: swap; font-weight: 400 900; src: url(../fonts/cinzel-latin-wght-normal.woff2) format('woff2'); }
 @font-face { font-family: 'EB Garamond'; font-style: normal; font-display: swap; font-weight: 400 800; src: url(../fonts/eb-garamond-latin-wght-normal.woff2) format('woff2'); }
@@ -578,3 +578,164 @@ html[data-skin] .hero-id .identity, html[data-skin] .identity { font-weight: 500
 html[data-skin="clockwork"] .btn:not(.primary):not(.danger) { border-color: rgba(205, 212, 224, .26); box-shadow: inset 0 1px 0 rgba(235, 240, 248, .08); }
 html[data-skin="clockwork"] .btn:not(.primary):not(.danger):hover { border-color: rgba(215, 222, 234, .45); }
 
+
+/* ------------------------------------------------------------ Eclipse: a white star eclipsed by a black sun — a white corona that
+   burns like flame, white fire rising from the lower left, black used for highlights and shadows. No pictures: all light. */
+html[data-skin="eclipse"] {
+  color-scheme: dark; --ov: 240, 240, 248;
+  --ecx: calc(100% - 230px); --ecy: 40%;
+  --bg: #060608; --header: #0b0b0e; --panel: #0f0f13; --panel2: #16161b; --panel3: #202027;
+  --line: #25252c; --line2: #34343d; --line3: #1a1a1f;
+  --ink: #eceae5; --ink2: #d3d0ca; --muted: #a09da0; --faint: #65636b; --heading: #ffffff;
+  --accent: #f1eee8; --accent-ink: #050506; --accent-soft: #1c1c21; --accent-line: #5d5b66; --link: #d6defa;
+  --acc-rgb: 241, 238, 232; --acc-hi: #ffffff; --acc-lo: #cbc6bc; --acc-edge: #ffffff;
+  --ok: #8fd1b0; --ok-soft: #12241c; --hero: #f2e3b0; --warn: #e8c37a; --warn-soft: #2e2511; --bad: #e46a6a; --bad-ink: #ffb0b0; --bad-soft: #2c1214; --bad-line: #66282c;
+  --r0: #3a3940; --r1: #6f8fb6; --r2: #6fae95; --r3: #c9a55a; --r4: #a98ad6;
+  --glass: rgba(10, 10, 13, .8); --glass-2: rgba(22, 22, 27, .8); --glass-3: rgba(34, 34, 41, .88); --glass-strong: rgba(8, 8, 10, .97);
+  --glass-line: rgba(255, 255, 255, .1); --glass-line2: rgba(255, 255, 255, .2); --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --shadow: 0 10px 30px rgba(0, 0, 0, .7);
+  --frame: rgba(255, 255, 255, .38); --frame-gap: rgba(0, 0, 0, .72); --frame-inner: rgba(255, 255, 255, .11);
+  --input-bg: rgba(0, 0, 0, .55); --topbar: rgba(5, 5, 7, .93); --hp-fill: linear-gradient(90deg, #77757e, #dcd9d2 60%, #ffffff); --brand-hue: 0deg;
+  /* the heading mark: a tiny eclipse */
+  --mark: radial-gradient(circle, #000 0 37%, #ffffff 40% 47%, rgba(255, 255, 255, .45) 53%, rgba(255, 255, 255, .12) 64%, transparent 72%);
+  --backdrop:
+    radial-gradient(1300px 950px at 45% 45%, transparent 40%, rgba(0, 0, 0, .66) 100%),
+    /* the diamond ring: one bead of the star still showing on the rim, with a thin flare */
+    radial-gradient(circle at calc(var(--ecx) - 78px) calc(var(--ecy) - 78px), #fff 0 2.5px, rgba(255, 255, 255, .8) 4px, rgba(255, 255, 255, .28) 11px, rgba(255, 255, 255, .07) 32px, transparent 58px),
+    radial-gradient(150px 1.5px at calc(var(--ecx) - 78px) calc(var(--ecy) - 78px), rgba(255, 255, 255, .6), transparent),
+    radial-gradient(1.5px 80px at calc(var(--ecx) - 78px) calc(var(--ecy) - 78px), rgba(255, 255, 255, .45), transparent),
+    /* the black sun, a breath of earthshine on it */
+    radial-gradient(circle at var(--ecx) var(--ecy), #0b0b0e 0, #040405 70px, #020203 110px, transparent 110.6px),
+    /* its white rim and the corona's glow */
+    radial-gradient(circle at var(--ecx) var(--ecy), transparent 0 110px, #ffffff 110.6px, rgba(255, 255, 255, .7) 113px,
+      rgba(244, 246, 255, .3) 122px, rgba(236, 240, 255, .12) 152px, rgba(232, 236, 255, .05) 225px, transparent 340px),
+    radial-gradient(circle at var(--ecx) var(--ecy), rgba(255, 255, 255, .06) 0, rgba(255, 255, 255, .03) 300px, transparent 520px),
+    /* white flame along the lower left: a white-hot bed, overlapping tongues with hot cores and leaning tips, black licks
+       cutting the tops into separate flames, sparks rising above */
+    radial-gradient(10px 55px at 5.2% calc(100% - 95px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(12px 70px at 8.6% calc(100% - 140px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(12px 80px at 12.4% calc(100% - 175px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(12px 70px at 16.2% calc(100% - 150px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(13px 85px at 20.0% calc(100% - 190px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(11px 65px at 23.8% calc(100% - 140px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(10px 55px at 27.6% calc(100% - 110px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(9px 45px at 31.0% calc(100% - 80px), rgba(0, 0, 0, .72), rgba(0, 0, 0, .28) 50%, transparent 72%),
+    radial-gradient(circle at 4.0% calc(100% - 330px), rgba(255, 255, 255, 0.5) 0 1.0px, transparent 2.3px),
+    radial-gradient(circle at 7.5% calc(100% - 420px), rgba(255, 255, 255, 0.75) 0 1.2px, transparent 2.8px),
+    radial-gradient(circle at 10.8% calc(100% - 360px), rgba(255, 255, 255, 0.55) 0 0.9px, transparent 2.1px),
+    radial-gradient(circle at 13.6% calc(100% - 480px), rgba(255, 255, 255, 0.8) 0 1.3px, transparent 3.0px),
+    radial-gradient(circle at 17.0% calc(100% - 400px), rgba(255, 255, 255, 0.6) 0 1.0px, transparent 2.3px),
+    radial-gradient(circle at 19.4% calc(100% - 540px), rgba(255, 255, 255, 0.4) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 22.2% calc(100% - 450px), rgba(255, 255, 255, 0.7) 0 1.2px, transparent 2.8px),
+    radial-gradient(circle at 25.5% calc(100% - 380px), rgba(255, 255, 255, 0.5) 0 0.9px, transparent 2.1px),
+    radial-gradient(circle at 29.0% calc(100% - 330px), rgba(255, 255, 255, 0.6) 0 1.1px, transparent 2.5px),
+    radial-gradient(circle at 11.5% calc(100% - 600px), rgba(255, 255, 255, 0.35) 0 0.7px, transparent 1.6px),
+    radial-gradient(circle at 21.0% calc(100% - 640px), rgba(255, 255, 255, 0.35) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 15.2% calc(100% - 700px), rgba(255, 255, 255, 0.25) 0 0.6px, transparent 1.4px),
+    radial-gradient(10px 236px at 4.07% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(20px 124px at 3.2% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(60px 200px at 2.76% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(12px 354px at 7.53% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(25px 186px at 6.8% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(74px 300px at 6.44% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(13px 448px at 9.59% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(27px 236px at 10.4% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(80px 380px at 10.81% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(12px 389px at 13.62% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(26px 205px at 14.2% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(76px 330px at 14.49% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(13px 496px at 17.15% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(29px 260px at 18.0% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(84px 420px at 18.43% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(12px 378px at 21.38% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(25px 198px at 21.8% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(74px 320px at 22.01% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(11px 295px at 26.21% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(22px 155px at 25.6% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(66px 250px at 25.3% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(9px 224px at 28.95% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(20px 118px at 29.4% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(58px 190px at 29.62% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(8px 153px at 33.43% 100%, rgba(255, 255, 255, .2), transparent 70%),
+    radial-gradient(16px 81px at 33.0% 100%, rgba(255, 255, 255, .42), rgba(244, 246, 255, .14) 50%, transparent 72%),
+    radial-gradient(48px 130px at 32.79% 100%, rgba(236, 240, 255, .2), rgba(226, 232, 255, .07) 50%, transparent 72%),
+    radial-gradient(520px 80px at 15% 100%, rgba(255, 255, 255, .4), rgba(244, 246, 255, .14) 45%, transparent 75%),
+    radial-gradient(860px 380px at 15% 100%, rgba(235, 238, 255, .15), rgba(235, 238, 255, .04) 55%, transparent 75%),
+    radial-gradient(1000px 640px at 0% 100%, rgba(120, 124, 150, .12), transparent 65%),
+    /* a cold night above, white light spilling down from the top, a few far stars */
+    radial-gradient(1500px 260px at 50% 0, rgba(255, 255, 255, .08), transparent 70%),
+    radial-gradient(1100px 700px at 50% -10%, rgba(70, 72, 96, .2), transparent 70%),
+    radial-gradient(circle at 40px 60px, rgba(255, 255, 255, .55) 0 .8px, transparent 1.6px) 0 0 / 340px 340px,
+    radial-gradient(circle at 210px 140px, rgba(255, 255, 255, .4) 0 .7px, transparent 1.4px) 0 0 / 340px 340px,
+    radial-gradient(circle at 120px 260px, rgba(255, 255, 255, .5) 0 .9px, transparent 1.7px) 0 0 / 340px 340px,
+    radial-gradient(circle at 300px 30px, rgba(255, 255, 255, .3) 0 .6px, transparent 1.3px) 0 0 / 340px 340px,
+    radial-gradient(circle at 70px 180px, rgba(255, 255, 255, .35) 0 .6px, transparent 1.3px) 0 0 / 230px 230px,
+    radial-gradient(circle at 180px 40px, rgba(255, 255, 255, .45) 0 .8px, transparent 1.5px) 0 0 / 230px 230px,
+    linear-gradient(170deg, #0b0b10, #060608 50%, #050506);
+  /* the corona's streamers, burning out of the rim like white flame (shown only around the black sun, see the mask below) */
+  --corner-art:
+    conic-gradient(from 0deg at var(--ecx) var(--ecy),
+      rgba(255, 255, 255, .05) 0deg, rgba(255, 255, 255, .34) 6deg, rgba(255, 255, 255, .04) 13deg, transparent 19deg,
+      rgba(255, 255, 255, .18) 27deg, transparent 33deg 41deg, rgba(255, 255, 255, .26) 49deg, rgba(255, 255, 255, .05) 56deg, transparent 63deg,
+      rgba(255, 255, 255, .12) 72deg, transparent 77deg 92deg, rgba(255, 255, 255, .3) 101deg, rgba(255, 255, 255, .06) 108deg, transparent 114deg,
+      rgba(255, 255, 255, .15) 124deg, transparent 131deg 143deg, rgba(255, 255, 255, .24) 152deg, transparent 161deg 172deg,
+      rgba(255, 255, 255, .1) 179deg, transparent 185deg 196deg, rgba(255, 255, 255, .36) 205deg, rgba(255, 255, 255, .08) 212deg, transparent 219deg,
+      rgba(255, 255, 255, .16) 229deg, transparent 236deg 247deg, rgba(255, 255, 255, .28) 256deg, transparent 264deg 276deg,
+      rgba(255, 255, 255, .13) 283deg, transparent 290deg 301deg, rgba(255, 255, 255, .32) 311deg, rgba(255, 255, 255, .06) 318deg, transparent 325deg,
+      rgba(255, 255, 255, .17) 336deg, rgba(255, 255, 255, .05) 360deg),
+    repeating-conic-gradient(from 2deg at var(--ecx) var(--ecy), rgba(255, 255, 255, .12) 0deg .7deg, transparent 1.6deg 4.3deg);
+}
+html[data-skin="eclipse"] body::after { opacity: 1;
+  -webkit-mask: radial-gradient(circle at var(--ecx) var(--ecy), transparent 0 110px, #000 112px, rgba(0, 0, 0, .55) 150px, rgba(0, 0, 0, .2) 230px, transparent 330px);
+  mask: radial-gradient(circle at var(--ecx) var(--ecy), transparent 0 110px, #000 112px, rgba(0, 0, 0, .55) 150px, rgba(0, 0, 0, .2) 230px, transparent 330px); }
+html[data-skin="eclipse"] .sc-head h3::before, html[data-skin="eclipse"] .sub-head::before {
+  content: ''; display: inline-block; width: 1em; height: 1em; margin-right: .45em; vertical-align: -.12em; background: var(--mark) center / contain no-repeat; }
+html[data-skin="eclipse"] .brand svg { filter: grayscale(1) brightness(1.7) contrast(1.1); }
+/* cards: smoked glass, a cold white rim of light along the top edge, a tiny eclipse in the sheet header's corner */
+html[data-skin="eclipse"] .card, html[data-skin="eclipse"] .hero-card, html[data-skin="eclipse"] .sidepanel, html[data-skin="eclipse"] .sheet-cols > .col-main {
+  box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), inset 0 1px 0 rgba(255, 255, 255, .26),
+    0 0 0 1px rgba(255, 255, 255, .04), 0 0 28px rgba(255, 255, 255, .12), 0 -3px 20px -6px rgba(255, 255, 255, .38), var(--shadow); }
+html[data-skin="eclipse"] .card, html[data-skin="eclipse"] .sidepanel, html[data-skin="eclipse"] .sheet-cols > .col-main {
+  background: radial-gradient(60% 30px at 50% 0, rgba(255, 255, 255, .11), transparent), var(--glass); }
+html[data-skin="eclipse"] .hero-card {
+  background: radial-gradient(circle at calc(100% - 30px - 6px) calc(100% - 26px - 6px), #fff 0 1px, rgba(255, 255, 255, .5) 2px, transparent 6px),
+    radial-gradient(circle at calc(100% - 30px) calc(100% - 26px), #000 0 9px, #fff 9.5px 10.5px, rgba(255, 255, 255, .45) 12px, rgba(255, 255, 255, .14) 18px, rgba(255, 255, 255, .05) 26px, transparent 36px),
+    radial-gradient(60% 30px at 50% 0, rgba(255, 255, 255, .11), transparent), var(--glass); }
+html[data-skin="eclipse"] section.card[style*="background:transparent"] { background: transparent !important; box-shadow: none; }
+/* white, lightly burning titles with a black edge */
+html[data-skin="eclipse"] h1, html[data-skin="eclipse"] .hero-id h1 { text-shadow: 0 1px 0 #000, 0 0 2px #000, 0 0 14px rgba(255, 255, 255, .5), 0 0 30px rgba(255, 255, 255, .2); }
+html[data-skin="eclipse"] .sc-head h3, html[data-skin="eclipse"] .modal header h2 { text-shadow: 0 1px 0 #000, 0 0 10px rgba(255, 255, 255, .4); }
+/* white-hot buttons with black lettering and a black inner shadow */
+html[data-skin="eclipse"] .btn.primary, html[data-skin="eclipse"] .boost-grid button.on {
+  background: linear-gradient(180deg, #ffffff 0%, #ece9e2 55%, #cfcac1 100%); border-color: #ffffff; color: #050506;
+  box-shadow: 0 0 14px rgba(255, 255, 255, .22), inset 0 -2px 0 rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(0, 0, 0, .35); }
+html[data-skin="eclipse"] .btn.primary:hover { background: #ffffff; box-shadow: 0 0 20px rgba(255, 255, 255, .38), inset 0 -2px 0 rgba(0, 0, 0, .2), inset 0 0 0 1px rgba(0, 0, 0, .35); }
+html[data-skin="eclipse"] .btn:not(.primary):not(.danger) { border-color: rgba(255, 255, 255, .22); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+html[data-skin="eclipse"] .btn:not(.primary):not(.danger):hover { border-color: rgba(255, 255, 255, .5); box-shadow: 0 0 10px rgba(255, 255, 255, .1); }
+/* the top bar ends in a line of white fire: bright in the middle, burning out at the ends */
+html[data-skin="eclipse"] .topbar { box-shadow: 0 1px 0 #000; }
+html[data-skin="eclipse"] .topbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35) 18%, #ffffff 50%, rgba(255, 255, 255, .35) 82%, transparent);
+  box-shadow: 0 0 6px rgba(255, 255, 255, .7), 0 0 18px rgba(255, 255, 255, .35), 0 0 40px rgba(255, 255, 255, .15); }
+/* the HP bar burns white */
+html[data-skin="eclipse"] .hpbar > div:first-child:not(.low):not(.crit) { box-shadow: 0 0 10px rgba(255, 255, 255, .5); }
+html[data-skin="eclipse"] .page-title h1, html[data-skin="eclipse"] .group > .group-title h2, html[data-skin="eclipse"] .lvl-subhead, html[data-skin="eclipse"] .crow.info,
+html[data-skin="eclipse"] .crow.sub {
+  text-shadow: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg), 0 0 18px var(--bg); }
+html[data-skin="eclipse"] .footer { background: var(--topbar); }
+/* more white light: the open tab and page glow, white-hot attack bonuses, filled pips and slots, stat tiles lit from the top,
+   focused fields and the modal's edge */
+html[data-skin="eclipse"] .tabs button.active, html[data-skin="eclipse"] .tabs button[aria-selected=true], html[data-skin="eclipse"] .nav a[aria-current] {
+  color: #fff; text-shadow: 0 0 10px rgba(255, 255, 255, .55); box-shadow: inset 0 -2px 0 rgba(255, 255, 255, .85), 0 6px 14px -8px rgba(255, 255, 255, .6), var(--glass-hi); }
+html[data-skin="eclipse"] .strike .atk span:first-child { box-shadow: 0 0 5px rgba(255, 255, 255, .5), 0 0 18px rgba(255, 255, 255, .4); }
+html[data-skin="eclipse"] .pip.on, html[data-skin="eclipse"] .slot-pips button:not(.used) { box-shadow: 0 0 6px rgba(255, 255, 255, .6), 0 0 18px rgba(255, 255, 255, .38); }
+html[data-skin="eclipse"] .pip.on:not(.sq):not(.dy) { box-shadow: 0 0 6px rgba(255, 244, 210, .6), 0 0 18px rgba(242, 227, 176, .4); }
+html[data-skin="eclipse"] .tile { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 12px 18px -14px rgba(255, 255, 255, .25), 0 0 16px rgba(255, 255, 255, .06); }
+html[data-skin="eclipse"] .tile:hover { border-color: rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 0 16px rgba(255, 255, 255, .1); }
+html[data-skin="eclipse"] .hero-card .tile.ac { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 0 18px rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .32); }
+html[data-skin="eclipse"] input:focus, html[data-skin="eclipse"] select:focus, html[data-skin="eclipse"] textarea:focus { outline-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .12), 0 0 16px rgba(255, 255, 255, .2); }
+html[data-skin="eclipse"] .modal { box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 0 40px rgba(255, 255, 255, .1), 0 20px 60px rgba(0, 0, 0, .8); }
+/* a white rule of light under each section heading, bright at the start and burning out */
+html[data-skin="eclipse"] .sc-head { border-bottom-color: transparent;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .14) 55%, transparent) left bottom / 100% 1px no-repeat; }
+html[data-skin="eclipse"] .btn:not(.primary):not(.danger) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 12px rgba(255, 255, 255, .03); }

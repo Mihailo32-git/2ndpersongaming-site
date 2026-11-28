@@ -4,7 +4,7 @@
 // It reads the Foundry PF2e data model: class/feature "subfeatures.proficiencies", and the rule
 // elements ChoiceSet, GrantItem, ActiveEffectLike, FlatModifier, Sense, Strike, CraftingAbility...
 
-import { ATTRS, SKILLS, SAVES, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts } from './util.js';
+import { ATTRS, SKILLS, SAVES, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts, loreName } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { evaluate } from './expr.js';
 import { checkAll } from './prereq.js';
@@ -649,6 +649,18 @@ export class Engine {
       m = path.match(/^actor\.(?:system\.)?attributes\.(\w+)\.mod$/);
       if (m) return ch.attrs?.[m[1]] ?? 0;
       if (path === 'item.level') return inst?.rec?.level ?? 0;
+      // A value picked in one of the item's choices (Aldori Duelist Dedication: "@item.flags.system.rulesSelections.skill.rank",
+      // 2 when the skill was already trained), walking into an object choice.
+      m = path.match(/^item\.flags\.(?:system|pf2e)\.rulesSelections\.(\w+)((?:\.\w+)*)$/);
+      if (m) {
+        let s = inst?.sel?.[m[1]];
+        for (const k of (m[2] || '').split('.').filter(Boolean)) {
+          if (typeof s === 'string' && s.startsWith('{')) { try { s = JSON.parse(s); } catch { s = undefined; } }
+          s = s && typeof s === 'object' ? s[k] : undefined;
+        }
+        const n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+      }
       // Feats taken more than once (Voluminous Vials: 4 + times taken).
       if (path === 'item.timesTaken') return Math.max(1, (ch.items || []).filter((i) => i.pack === inst?.pack && i.rec.slug === inst?.rec?.slug).length);
       // Proficiency ranks and feat flags (Alchemical Discoveries: "@actor.system.skills.crafting.rank - 1").
@@ -704,8 +716,9 @@ export class Engine {
     };
     ch.ranks = R;
     ch.skillSources = {};
+    // One name per Lore (loreName): a pick saved as "lore:Underworld" is the background's "Underworld Lore".
     const train = (skill, src) => {
-      if (skill.startsWith('lore:')) { const n = skill.slice(5); R.lores[n] = Math.max(R.lores[n] || 0, 1); return; }
+      if (skill.startsWith('lore:')) { const n = loreName(skill.slice(5)); if (R.lores[n] >= 1) return false; R.lores[n] = 1; return true; }
       if (R.skills[skill] === undefined) return false;
       if (R.skills[skill] >= 1) return false;
       R.skills[skill] = 1; ch.skillSources[skill] = src; return true;
@@ -714,7 +727,7 @@ export class Engine {
     // Fixed training
     let extraPicks = 0;
     for (const s of ch.background?.skills || []) train(s, 'Background');
-    for (const l of ch.background?.lore || []) R.lores[l] = Math.max(R.lores[l] || 0, 1);
+    for (const l of ch.background?.lore || []) R.lores[loreName(l)] = Math.max(R.lores[loreName(l)] || 0, 1);
     for (const s of cls?.trainedSkills || []) if (train(s, 'Class') === false && R.skills[s] !== undefined) extraPicks++;
     // Clerics and champions are trained in their deity's divine skill.
     if (ch.deity && ch.deityInst?.key.startsWith('cf:')) for (const s of ch.deity.skill || []) train(s, ch.deity.name);
@@ -756,7 +769,7 @@ export class Engine {
     const classPicks = (cls?.additionalSkills || 0) + extraPicks;
     ch.classSkillPicks = classPicks;
     const picks = (build.skills?.class || []).slice(0, classPicks);
-    for (const s of picks) if (s && train(s, 'Class choice') === false) ch.warnings.push(`Class skill choice "${titleCase(s)}" is already trained — pick another`);
+    for (const s of picks) if (s && train(s, 'Class choice') === false) ch.warnings.push(`Class skill choice "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
     if (picks.filter(Boolean).length < classPicks) ch.warnings.push(`Choose ${classPicks - picks.filter(Boolean).length} more class skill${classPicks - picks.filter(Boolean).length > 1 ? 's' : ''}`);
     ch.intPicks = {};
     let prevInt = 0;
@@ -769,7 +782,7 @@ export class Engine {
     }
     for (const [lv, n] of Object.entries(ch.intPicks)) {
       const list = (build.skills?.int?.[lv] || []).slice(0, n);
-      for (const s of list) if (s && train(s, 'Intelligence') === false) ch.warnings.push(`Intelligence skill "${titleCase(s)}" is already trained`);
+      for (const s of list) if (s && train(s, 'Intelligence') === false) ch.warnings.push(`Intelligence skill "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
       if (list.filter(Boolean).length < n) ch.warnings.push(`Level ${lv}: choose ${n - list.filter(Boolean).length} skill(s) from Intelligence`);
     }
 
@@ -783,11 +796,11 @@ export class Engine {
       const s = build.skills?.inc?.[lv];
       if (!s) { ch.warnings.push(`Level ${lv}: skill increase not chosen`); continue; }
       const isLore = s.startsWith('lore:');
-      const cur = isLore ? (R.lores[s.slice(5)] || 0) : (R.skills[s] ?? 0);
+      const cur = isLore ? (R.lores[loreName(s.slice(5))] || 0) : (R.skills[s] ?? 0);
       const next = cur + 1;
       const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
       if (next > limit) { ch.warnings.push(`Level ${lv}: ${titleCase(isLore ? s.slice(5) : s)} can't go above ${['', 'trained', 'expert', 'master', 'legendary'][limit]} yet`); continue; }
-      if (isLore) R.lores[s.slice(5)] = next; else R.skills[s] = next;
+      if (isLore) R.lores[loreName(s.slice(5))] = next; else R.skills[s] = next;
     }
     for (const u of skillUps) {
       if (R.skills[u.skill] !== undefined) R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank);

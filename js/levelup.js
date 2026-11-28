@@ -5,7 +5,7 @@ import { Engine, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
 import { mountAccount, saveWithConflictCheck } from './account.js';
 import { modal, toast, showRef, wireRefs, actionGlyph, esc } from './ui.js';
-import { ATTRS, SKILLS, RANKS, signed, titleCase, deepClone, refParts } from './util.js';
+import { ATTRS, SKILLS, RANKS, signed, titleCase, deepClone, refParts, loreName } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, rarityBadge } from './pickers.js';
 import { renderSpellsEditor } from './spellsui.js';
 import { ordinal } from './casting.js';
@@ -123,7 +123,7 @@ function choiceList() {
   if (after.increaseLevels.includes(L1)) {
     const cur = draft.skills.inc[L1] || '';
     const limit = L1 >= 15 ? 4 : L1 >= 7 ? 3 : 2;
-    const rankOf = (s) => (s.startsWith('lore:') ? (after.ranks.lores[s.slice(5)] || 0) : after.ranks.skills[s]) - (cur === s ? 1 : 0);
+    const rankOf = (s) => (s.startsWith('lore:') ? (after.ranks.lores[loreName(s.slice(5))] || 0) : after.ranks.skills[s]) - (cur === s ? 1 : 0);
     const opts = [...Object.keys(SKILLS), ...Object.keys(after.ranks.lores).map((l) => 'lore:' + l)].map((s) => {
       const b = rankOf(s);
       return `<option value="${esc(s)}" ${cur === s ? 'selected' : ''} ${b + 1 > limit && cur !== s ? 'disabled' : ''}>${esc(titleCase(s.replace(/^lore:/, '')))} — ${RANKS[b]} → ${RANKS[Math.min(4, b + 1)]}</option>`;

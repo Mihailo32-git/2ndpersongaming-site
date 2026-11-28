@@ -76,3 +76,6 @@ export function stackMods(mods) {
   used.push(...Object.values(best), ...Object.values(worst));
   return { total: used.reduce((s, m) => s + m.value, 0), used };
 }
+
+/** One name per Lore skill: "Underworld" (a saved pick, "lore:Underworld") and "Underworld Lore" are the same skill. */
+export const loreName = (n) => (/\blore$/i.test(String(n).trim()) ? String(n).trim() : String(n).trim() + ' Lore');
