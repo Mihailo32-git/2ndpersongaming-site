@@ -1002,6 +1002,47 @@ function wireRunesShop(el) {
     openRuneManager({ db, it, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { saveBuild(); change(); } });
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
+  if (!readOnly) $$('[data-money]', el).forEach((b) => (b.onclick = openMoney));
+}
+// Money, without going to the builder: add or spend an amount in gp, sp or cp, quick +gp buttons, or set the exact total.
+// Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
+const COIN = { gp: 100, sp: 10, cp: 1 };
+function openMoney() {
+  const m = modal('Money', { cls: 'money-modal' });
+  let unit = 'gp';
+  const draw = () => {
+    const cp = build.money || 0;
+    const coins = [['gp', Math.floor(cp / 100)], ['sp', Math.floor((cp % 100) / 10)], ['cp', cp % 10]];
+    m.body.innerHTML = `
+      <div class="inv-coins">${coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('')}</div>
+      <p class="muted small money-total">Total ${esc(formatPrice(cp))}</p>
+      <div class="money-row">
+        <input type="number" class="num money-amt" min="0" step="1" inputmode="numeric" placeholder="Amount" aria-label="Amount">
+        <div class="money-unit" role="group" aria-label="Coin">${Object.keys(COIN).map((u) => `<button type="button" class="chipbtn" data-unit="${u}" aria-pressed="${u === unit}">${u}</button>`).join('')}</div>
+      </div>
+      <div class="money-actions"><button type="button" class="btn primary" data-madd>+ Add</button><button type="button" class="btn" data-mspend>− Spend</button></div>
+      <div class="money-quick"><span class="lbl">Quick add</span>${[1, 5, 10, 50, 100].map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} gp</button>`).join('')}</div>
+      <details class="money-set"><summary>Set the exact amount</summary>
+        <div class="money-set-row">${coins.map(([c, n]) => `<label class="field"><span>${c}</span><input type="number" class="num" min="0" step="1" inputmode="numeric" data-set="${c}" value="${n}"></label>`).join('')}
+          <button type="button" class="btn" data-mset>Save</button></div></details>`;
+    const amt = $('.money-amt', m.body);
+    const amount = () => Math.max(0, Math.floor(Number(amt.value) || 0)) * COIN[unit];
+    $$('[data-unit]', m.body).forEach((b) => (b.onclick = () => { unit = b.dataset.unit; $$('[data-unit]', m.body).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); amt.focus(); }));
+    $('[data-madd]', m.body).onclick = () => { const v = amount(); if (v) apply(v, `Added ${formatPrice(v)}`); else amt.focus(); };
+    $('[data-mspend]', m.body).onclick = () => { const v = amount(); if (v) apply(-v, `Spent ${formatPrice(v)}`); else amt.focus(); };
+    amt.onkeydown = (e) => { if (e.key === 'Enter') $('[data-madd]', m.body).click(); };
+    $$('[data-mq]', m.body).forEach((b) => (b.onclick = () => { const v = Number(b.dataset.mq) * 100; apply(v, `Added ${formatPrice(v)}`); }));
+    $('[data-mset]', m.body).onclick = () => {
+      const v = Object.entries(COIN).reduce((t, [c, k]) => t + Math.max(0, Math.floor(Number($(`[data-set="${c}"]`, m.body).value) || 0)) * k, 0);
+      build.money = v; saveBuild(); change(); toast(`Money set to ${formatPrice(v)}`); draw();
+    };
+  };
+  const apply = (delta, msg) => {
+    const next = (build.money || 0) + delta;
+    if (next < 0) { toast(`Not enough money: you have ${formatPrice(build.money || 0)}.`, 'error'); return; }
+    build.money = next; saveBuild(); change(); toast(msg); draw();
+  };
+  draw();
 }
 // The shop, in a panel over the sheet: search, filter by kind and by item level (up to the character's level to start with,
 // higher on request; anything shown can be bought or added), read an item, then buy it (or add it without paying).
@@ -1085,8 +1126,9 @@ TAB_RENDER.equipment = (el) => {
   } else {
     const cp = build.money || 0;
     const coins = [['gp', Math.floor(cp / 100)], ['sp', Math.floor((cp % 100) / 10)], ['cp', cp % 10]];
-    pack = `<div class="inv-coins">${coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('')}</div>
-      <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatPrice(cp))}</div>
+    const coinHtml = coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('');
+    pack = (readOnly ? `<div class="inv-coins">${coinHtml}</div>` : `<button type="button" class="inv-coins coins-btn" data-money aria-label="Add or spend money">${coinHtml}</button>`) + `
+      <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatPrice(cp))}${readOnly ? '' : ' · tap the coins to add or spend'}</div>
       ${treasure.map((x) => row(x, [titleCase(x.it.rec.cat || 'treasure'), formatPrice(x.it.rec.price * (x.it.qty || 1))].join(' · '), '')).join('') || '<p class="muted small">No gems or art objects.</p>'}`;
   }
 
@@ -1097,7 +1139,7 @@ TAB_RENDER.equipment = (el) => {
       <div class="inv-stat"><span class="label">Hands</span><b class="${hands > 2 ? 'bad' : ''}">${hands}</b><span class="muted">/ 2</span></div>
       <div class="inv-stat"><span class="label">Invested</span><b class="${invested > 10 ? 'bad' : ''}">${invested}</b><span class="muted">/ 10</span></div>
       <div class="inv-stat"><span class="label">Money</span><b>${esc(formatPrice(build.money))}</b></div>
-      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
+      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
     </div>
     ${ch.bulk.total > ch.bulk.encumbered ? (state.conditions.some((c) => c.slug === 'encumbered')
       ? '<div class="notice warn-note">Over your Bulk limit: Encumbered is applied (clumsy 1, −10 ft Speed).</div>'
@@ -1215,7 +1257,7 @@ TAB_RENDER.inventory = (el) => {
       <label class="il-sort"><span class="sr-only">Sort by</span><select aria-label="Sort by">
         ${[['name', 'Name'], ['where', 'Where it is'], ['bulk', 'Bulk'], ['value', 'Value']].map(([v, l]) => `<option value="${v}" ${invL.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}
       </select></label>
-      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
+      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
     </div>
     <div class="inv-chips" role="group" aria-label="Kind of item">${LIST_KINDS.filter((t) => t.id === 'all' || count(t.id)).map((t) => `<button type="button" class="chip-btn ${invL.kind === t.id ? 'on' : ''}" data-lkind="${t.id}">${t.label} <span class="n">${count(t.id)}</span></button>`).join('')}</div>
     <div class="il-table">

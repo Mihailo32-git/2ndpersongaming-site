@@ -1512,3 +1512,21 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
   border: 1px dashed var(--glass-line2); border-radius: var(--radius); cursor: pointer; }
 .drawer .dr-more:hover { background: rgba(var(--ov), .05); }
 @media (pointer: coarse) { .drawer .dr-level select { min-height: 40px; min-width: 72px; } }
+
+/* money: the coins as a button, and the Money panel (add, spend, quick add, set the exact amount) */
+.coins-btn { width: 100%; padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+.coins-btn:hover .coin { border-color: var(--glass-line2); }
+.money-modal .modal-body { display: flex; flex-direction: column; gap: 12px; }
+.money-modal .money-total { margin: -4px 0 0; text-align: center; }
+.money-row { display: flex; gap: 8px; align-items: center; }
+.money-row .money-amt { flex: 1; min-width: 0; font-size: 18px; padding: 10px 12px; }
+.money-unit { display: flex; gap: 4px; }
+.money-unit .chipbtn { min-width: 48px; font-weight: 700; text-transform: uppercase; }
+.money-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.money-actions .btn { justify-content: center; padding: 11px; font-size: 15px; }
+.money-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.money-quick .lbl, .money-set summary { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; margin-right: 4px; }
+.money-set summary { cursor: pointer; padding: 4px 0; }
+.money-set-row { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.money-set-row .field { flex: 1; margin: 0; }
+.money-set-row .field span { text-transform: uppercase; }
