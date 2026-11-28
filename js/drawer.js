@@ -13,6 +13,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
  *  selected: key of the current value
  *  chips: [{ id, label, test(item) }] — single-select filters, the first is active
  *  hideDisabled: hide disabled items behind a "Show unavailable" chip
+ *  levelFilter: { from, to, max, label } — a row under the chips: "Item level from [A] to [B]"; items outside it are hidden.
  *  search (default true), placeholder
  *  detail(item) → HTML for the detail pane; textRef(item) → rules-text ref loaded below it
  *  instant: pick on click (no detail pane)
@@ -41,7 +42,11 @@ export function openDrawer(opts) {
     ${o.custom ? '<div class="dr-custom"></div>' : `
     <div class="dr-filters">${o.search ? `<input type="search" placeholder="${esc(o.placeholder)}" aria-label="Search">` : ''}
       ${o.chips.length || o.hideDisabled ? `<div class="dr-chips">${o.chips.map((c, i) => `<button type="button" class="chipbtn" data-chip="${esc(c.id)}" aria-pressed="${i === 0}">${esc(c.label)}</button>`).join('')}
-        ${o.hideDisabled ? '<button type="button" class="chipbtn" data-unavail aria-pressed="false">Show unavailable</button>' : ''}</div>` : ''}</div>
+        ${o.hideDisabled ? '<button type="button" class="chipbtn" data-unavail aria-pressed="false">Show unavailable</button>' : ''}</div>` : ''}
+      ${o.levelFilter ? (() => { const n = Array.from({ length: o.levelFilter.max + 1 }, (_, i) => i);
+        return `<div class="dr-level" role="group" aria-label="${esc(o.levelFilter.label || 'Item level')}"><span class="lbl">${esc(o.levelFilter.label || 'Item level')}</span>
+        <label>from <select data-lv="from" aria-label="Lowest level">${n.map((i) => `<option value="${i}">${i}</option>`).join('')}</select></label>
+        <label>to <select data-lv="to" aria-label="Highest level">${n.map((i) => `<option value="${i}">${i}</option>`).join('')}</select></label></div>`; })() : ''}</div>
     <div class="dr-body"><div class="dr-list" role="listbox" aria-label="${esc(o.title || 'Options')}"></div><div class="dr-detail" aria-live="polite"></div></div>`}`;
   document.body.appendChild(back);
   document.body.appendChild(el);
@@ -73,12 +78,14 @@ export function openDrawer(opts) {
   if (o.custom) { o.custom($('.dr-custom', el), api); return api; }
 
   const listEl = $('.dr-list', el), detailEl = $('.dr-detail', el), search = $('input[type=search]', el);
-  const st = { q: '', chip: o.chips[0]?.id || null, unavail: false, focus: o.selected ?? null };
+  const lf = o.levelFilter;
+  const st = { q: '', chip: o.chips[0]?.id || null, unavail: false, focus: o.selected ?? null, minLvl: lf ? (lf.from ?? 0) : 0, maxLvl: lf ? (lf.to ?? lf.max) : null };
   const visible = () => {
     const q = st.q.trim().toLowerCase();
     const chip = o.chips.find((c) => c.id === st.chip);
     const out = o.items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && (!chip || !chip.test || chip.test(it))
-      && (!o.hideDisabled || st.unavail || !it.disabled || it.key === o.selected));
+      && (!o.hideDisabled || st.unavail || !it.disabled || it.key === o.selected)
+      && (!lf || it.level == null || (it.level >= st.minLvl && it.level <= st.maxLvl)));
     if (!q) return out;
     // Best matches first within each group: "rage" puts Rage before Armored Courage.
     const groupAt = new Map();
@@ -97,7 +104,13 @@ export function openDrawer(opts) {
         ${it.level != null ? `<span class="lvl">${esc(it.level)}</span>` : ''}<span class="nm"><span class="t">${esc(it.name)}</span>${it.badge || ''}${it.meta ? `<br><span class="m ${it.metaClass || ''}">${it.meta}</span>` : ''}</span>${sel ? '<span class="ok">✓</span>' : ''}</button>`;
     }
     if (items.length > o.limit) html += `<p class="empty-note">Showing the first ${o.limit} — search to narrow it down.</p>`;
+    // Matches hidden only by the level filter get a way to show them.
+    let above = 0;
+    if (lf && st.maxLvl < lf.max) { const keep = st.maxLvl; st.maxLvl = lf.max; above = visible().length - items.length; st.maxLvl = keep; }
+    if (above > 0) html += `<button type="button" class="dr-more">${above} more above level ${st.maxLvl} — show ${above === 1 ? 'it' : 'them'}</button>`;
     listEl.innerHTML = html || `<p class="empty-note">Nothing matches.${o.hideDisabled && !st.unavail ? ' Try “Show unavailable”.' : ''}</p>`;
+    const more = $('.dr-more', listEl);
+    if (more) more.onclick = () => setLvl(st.minLvl, lf.max);
     $$('.dr-item', listEl).forEach((b) => (b.onclick = () => {
       const it = o.items.find((x) => String(x.key) === b.dataset.key);
       if (!it) return;
@@ -138,9 +151,22 @@ export function openDrawer(opts) {
     $$('[data-chip]', el).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     draw();
   }));
+  // The level filter: from A to B. Moving one past the other moves both, so the range is never empty.
+  const lvFrom = $('[data-lv="from"]', el), lvTo = $('[data-lv="to"]', el);
+  function setLvl(a, b) {
+    if (!lf) return;
+    st.minLvl = Math.max(0, Math.min(lf.max, a));
+    st.maxLvl = Math.max(0, Math.min(lf.max, b));
+    lvFrom.value = String(st.minLvl); lvTo.value = String(st.maxLvl);
+    draw();
+  }
+  if (lf) {
+    lvFrom.onchange = () => { const a = Number(lvFrom.value); setLvl(a, Math.max(a, st.maxLvl)); };
+    lvTo.onchange = () => { const b = Number(lvTo.value); setLvl(Math.min(b, st.minLvl), b); };
+  }
   const un = $('[data-unavail]', el);
   if (un) un.onclick = () => { st.unavail = !st.unavail; un.setAttribute('aria-pressed', String(st.unavail)); draw(); };
-  draw();
+  if (lf) setLvl(st.minLvl, st.maxLvl); else draw();
   if (!o.instant) {
     const first = o.items.find((x) => x.key === o.selected);
     showDetail(first || null);

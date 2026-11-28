@@ -1003,20 +1003,22 @@ function wireRunesShop(el) {
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
 }
-// The shop, in a panel over the sheet: search, filter by kind, read an item, then buy it (or add it without paying).
+// The shop, in a panel over the sheet: search, filter by kind and by item level (up to the character's level to start with,
+// higher on request; anything shown can be bought or added), read an item, then buy it (or add it without paying).
 const SHOP_KINDS = [['weapon', 'Weapons', (r) => r.type === 'weapon' && !(r.traits || []).includes('consumable')], ['armor', 'Armor & shields', (r) => r.type === 'armor' || r.type === 'shield'],
   ['consumable', 'Consumables', (r) => r.type === 'consumable' || (r.traits || []).includes('consumable') || r.type === 'ammo'], ['worn', 'Worn & held items', (r) => r.type === 'equipment' && /worn|held/.test(r.usage || '')],
   ['gear', 'Other gear', (r) => ['equipment', 'backpack', 'kit', 'book'].includes(r.type) && !/worn|held/.test(r.usage || '')]];
 function openShop() {
   let free = false;
   const items = db.list('equipment').filter((r) => r.type !== 'treasure' && r.price != null && (build.options.showRare !== false || r.rarity === 'common'))
-    .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r, disabled: r.level > ch.level,
-      meta: [formatPrice(r.price) + (r.per > 1 ? ' for ' + r.per : ''), r.bulk ? formatBulk(r.bulk) + ' bulk' : ''].filter(Boolean).join(' · ') }))
+    .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r,
+      meta: [formatPrice(r.price) + (r.per > 1 ? ' for ' + r.per : ''), r.bulk ? formatBulk(r.bulk) + ' bulk' : '', r.level > ch.level ? 'above your level' : ''].filter(Boolean).join(' · ') }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const sub = () => `Money <b>${build.money ? esc(formatPrice(build.money)) : "0 gp"}</b> · <label class="check small" style="display:inline-flex"><input type="checkbox" data-free ${free ? 'checked' : ''}> Add without paying</label>`;
   const refreshSub = () => { const d = [...document.querySelectorAll('.drawer')].pop(); const s = d && d.querySelector('.dr-sub'); if (s) { s.innerHTML = sub(); const f = s.querySelector('[data-free]'); if (f) f.onchange = () => { free = f.checked; }; } };
   openDrawer({
-    title: 'Shop', subtitle: sub(), items, db, hideDisabled: true, allowDisabled: true, placeholder: 'Search items…',
+    title: 'Shop', subtitle: sub(), items, db, placeholder: 'Search items…',
+    levelFilter: { from: 0, to: ch.level, max: Math.max(ch.level, ...items.map((x) => x.level || 0)), label: 'Item level' },
     chips: [{ id: 'all', label: 'All' }, ...SHOP_KINDS.map(([id, label, t]) => ({ id, label, test: (x) => t(x.rec) }))],
     detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
     textRef: (x) => x.key, canPick: () => true,

@@ -1502,3 +1502,13 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .topbar .back-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 6px; margin-right: -6px; min-height: 36px; font-size: 14px; }
 .topbar .back-btn .back-chev { font-size: 24px; line-height: 1; margin-top: -3px; }
 @media (max-width: 600px) { .topbar .back-btn .back-txt { display: none; } .topbar .back-btn { padding: 4px 8px; } }
+
+/* the shop's item level filter, under the type chips */
+.drawer .dr-level { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.drawer .dr-level .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+.drawer .dr-level label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); }
+.drawer .dr-level select { width: auto; min-width: 64px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+.drawer .dr-more { display: block; width: calc(100% - 16px); margin: 8px; padding: 10px; font: inherit; font-size: 13px; color: var(--link); background: transparent;
+  border: 1px dashed var(--glass-line2); border-radius: var(--radius); cursor: pointer; }
+.drawer .dr-more:hover { background: rgba(var(--ov), .05); }
+@media (pointer: coarse) { .drawer .dr-level select { min-height: 40px; min-width: 72px; } }
