@@ -1,6 +1,7 @@
 // Character builder as a level planner (in the spirit of Pathbuilder 2e):
 // Level 1 is character creation; every later level has its own tab with just that level's choices.
 // Every pick opens in the drawer. Spells, Equipment and Details have their own sections.
+import { characterValues } from './formula.js';
 import { DB, refOf } from './data.js';
 import { Engine, newBuild, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
@@ -43,6 +44,7 @@ if (charRec.id && store.conflictFor(charRec.id)) {
 if ((build.inventory || []).length || (build.formulas || []).length) await db.load(['equipment']);
 await loadRunes(db);
 let ch = engine.compute(build);
+db.formulaVars = (p) => characterValues(ch)(p);
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null, dirty = false;

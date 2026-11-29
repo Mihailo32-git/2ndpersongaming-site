@@ -1,5 +1,6 @@
 // Character sheet (Obsidian layout): header card with HP and points, defence tiles, three columns —
 // attributes/conditions on the left, tabbed actions/spells/feats/inventory in the middle, skills on the right.
+import { characterValues } from './formula.js';
 import { DB, refOf } from './data.js';
 import { Engine, normalizeBuild, asObj } from './engine.js';
 import { Store, api } from './store.js';
@@ -67,6 +68,7 @@ if (!Array.isArray(state.favActions)) state.favActions = [];
 if (state.effects.length || state.favEffects.length) await db.load(['spell-effects', 'feat-effects', 'equipment-effects']);
 await loadRunes(db);
 let ch = null;
+db.formulaVars = (p) => characterValues(ch)(p);
 let tab = sessionStorage.getItem('pf2e.sheetTab') || 'actions';
 document.title = (build.name || 'Character') + ' — PF2e sheet';
 

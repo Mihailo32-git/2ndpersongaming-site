@@ -2,6 +2,7 @@
 // A reference looks like "@feats/toughness" or "feats/toughness".
 
 import { refParts } from './util.js';
+import { fillFormulas } from './formula.js';
 
 export const CORE_KEYS = ['ancestries', 'heritages', 'backgrounds', 'classes', 'classfeatures', 'ancestryfeatures', 'feats', 'spells', 'actions', 'conditions', 'deities', 'domains'];
 export const EXTRA_KEYS = ['equipment', 'feat-effects', 'spell-effects', 'equipment-effects'];
@@ -98,7 +99,8 @@ export class DB {
       this.textCache[key] = this.fetchJson('text/' + key + '.json').catch(() => ({}));
     }
     const m = await this.textCache[key];
-    return m[slug] || '';
+    // On a character's pages, formulas that need the character ("half level d6") come back worked out.
+    return fillFormulas(m[slug] || '', this.formulaVars);
   }
 }
 
