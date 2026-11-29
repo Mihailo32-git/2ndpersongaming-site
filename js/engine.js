@@ -1433,7 +1433,7 @@ export class Engine {
     for (const it of inv) {
       if (!(it.rec.type === 'weapon' && (it.equipped || (it.rec.traits || []).includes('bomb')))) continue;
       const m = it.rec.melee;
-      if (!m) { weapons.push({ rec: it.rec, item: it }); continue; }
+      if (!m) { weapons.push({ rec: it.staff?.name ? { ...it.rec, name: it.staff.name } : it.rec, item: it }); continue; }
       // A combination weapon (Piercing Wind, Axe Musket…): its melee half has its own damage die and type, group and
       // traits; runes and potency are shared. Melee first, so Double Slice picks it.
       const th = (m.traits || []).find((t) => /^thrown-\d+$/.test(t));

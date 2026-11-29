@@ -722,7 +722,9 @@ function staffMaxCharges() {
   const slotRanks = sc.entries.map((e) => e.maxRank || 0);
   return Math.max(0, ...(slotRanks.length ? slotRanks : sc.innate.map((s) => s.rank || 0)));
 }
-const carriedStaves = () => ch.inventory.filter((it) => it.rec.staffSpells);
+// A personal staff (it.staff: { name, level, spells: [[rank, [refs]]] }) carries its own spell list.
+const staffSpellsOf = (it) => (it.staff ? (it.staff.spells || []).map(([r, refs]) => [r, (refs || []).filter(Boolean)]).filter(([, refs]) => refs.length) : it.rec.staffSpells);
+const carriedStaves = () => ch.inventory.filter((it) => it.staff || it.rec.staffSpells);
 const wieldedStaves = () => carriedStaves().filter((it) => it.equipped && invKind(it.rec).slot === 'hands');
 function prepareStaff(it) { const n = staffMaxCharges(); state.staff = it && n ? { id: it.id, left: n, max: n } : null; }
 function staffHtml(it) {
@@ -734,7 +736,7 @@ function staffHtml(it) {
   const trads = new Set(sc.entries.map((e) => e.trad).filter(Boolean));
   const onList = (rec) => !trads.size || (rec.trad || []).some((t) => trads.has(t));
   const spont = sc.entries.find((e) => e.type === 'spontaneous' && Object.keys(e.slots || {}).length);
-  let h = `<section class="card staff-card" style="background:transparent;--sp-act:${readOnly ? 0 : 150}px"><div class="sc-head"><h3><span class="name" data-show="${esc(refOf(it.rec))}">${esc(it.rec.name)}</span></h3><div class="sc-stats"><span class="sc-stat">Staff</span>${prepared ? `<span class="sc-stat">Charges<b>${left}/${max}</b></span>` : ''}</div></div>`;
+  let h = `<section class="card staff-card" style="background:transparent;--sp-act:${readOnly ? 0 : 150}px"><div class="sc-head"><h3>${it.staff ? `<span class="name">${esc(itemName(it))}</span>` : `<span class="name" data-show="${esc(refOf(it.rec))}">${esc(it.rec.name)}</span>`}</h3><div class="sc-stats"><span class="sc-stat">${it.staff ? `Personal staff · level ${it.staff.level}` : 'Staff'}</span>${it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit staff</button>` : ''}${prepared ? `<span class="sc-stat">Charges<b>${left}/${max}</b></span>` : ''}</div></div>`;
   if (!prepared) {
     h += `<p class="notice small">${n0 ? `Not prepared today. One staff a day gets charges equal to the highest rank of spell you can cast: <b>${n0}</b>.` : 'You need to be able to cast spells to prepare a staff.'}
       ${n0 && !readOnly ? `<br><button type="button" class="btn small primary" data-staffprep="${esc(it.id)}" style="margin-top:6px">Prepare (${n0} charge${n0 === 1 ? '' : 's'})</button>` : ''}</p>`;
@@ -743,7 +745,7 @@ function staffHtml(it) {
       ${readOnly ? '' : `<button type="button" class="btn small" data-staffadd title="${sc.entries.some((e) => e.type === 'prepared') ? 'Prepared casters: expend a spell slot when you prepare the staff to add charges equal to its rank' : 'Add a charge'}">+1</button>`}</div></div>`;
   }
   h += spellHead();
-  for (const [rank, refs] of it.rec.staffSpells) {
+  for (const [rank, refs] of staffSpellsOf(it)) {
     const list = refs.map((r) => ({ ref: r, rec: db.get(r) })).filter((x) => x.rec);
     if (!list.length) continue;
     const slotsLeft = spont && rank ? (spont.slots[rank] || 0) - ((state.used[spont.id] || {})[rank] || 0) : 0;
@@ -876,8 +878,8 @@ TAB_RENDER.spells = (el) => {
     else tabs.push({ id: 'innate:' + key, label: key === 'innate' ? 'Innate' : name, n, html: () => innateHtml(list, title) });
   }
   const staves = wieldedStaves();
-  staves.forEach((it, i) => tabs.push({ id: 'staff:' + it.id, label: 'Staff' + (staves.length > 1 ? ' ' + (i + 1) : ''), title: it.rec.name,
-    n: it.rec.staffSpells.reduce((a, [, refs]) => a + refs.length, 0), html: () => staffHtml(it) }));
+  staves.forEach((it, i) => tabs.push({ id: 'staff:' + it.id, label: 'Staff' + (staves.length > 1 ? ' ' + (i + 1) : ''), title: itemName(it),
+    n: staffSpellsOf(it).reduce((a, [, refs]) => a + refs.length, 0), html: () => staffHtml(it) }));
   if (!tabs.length) { el.innerHTML = '<p class="muted">No spells yet. Pick them in the builder.</p>'; return; }
   const cur = tabs.find((t) => t.id === spellTab) || tabs[0];
   el.innerHTML = (tabs.length > 1 ? `<div class="act-seg spell-seg" role="tablist" aria-label="Sources of spells">${tabs.map((t) => `<button type="button" role="tab" data-spelltab="${esc(t.id)}" aria-selected="${t === cur}"${t.title ? ` title="${esc(t.title)}"` : ''}>${esc(t.label)} <span class="n">${t.n}</span></button>`).join('')}</div>` : '') + cur.html();
@@ -902,6 +904,7 @@ TAB_RENDER.spells = (el) => {
   $$('[data-innate]', el).forEach((b) => (b.onclick = () => { const r = b.dataset.innate; if (state.innateUsed[r]) delete state.innateUsed[r]; else state.innateUsed[r] = 1; change(); }));
   const st = state.staff;
   $$('[data-staffprep]', el).forEach((b) => (b.onclick = () => { prepareStaff(ch.inventory.find((it) => it.id === b.dataset.staffprep)); change(); }));
+  $$('[data-pstaff]', el).forEach((b) => (b.onclick = () => openStaffEditor(b.dataset.pstaff)));
   $$('[data-staffpip]', el).forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.staffpip); const u = st.max - st.left;
     st.left = st.max - (i < u ? i : i + 1); change();
@@ -973,29 +976,37 @@ const MAGIC_CATS = ['scroll', 'talisman', 'wand', 'fulu', 'catalyst'];
 const BOMB_CATS = ['snare', 'gadget', 'toolkit'];
 // Wands and scrolls hold one spell, picked when you get them (it.spell, a spell slug): see spellHolder in casting.js.
 const heldSpell = (it) => (it?.spell ? db.findSlug(it.spell, ['spells']) : null);
-const itemName = (it) => holderName(it.rec, heldSpell(it));
+const itemName = (it) => it.staff?.name || holderName(it.rec, heldSpell(it));
 // What a row opens when tapped: the spell inside a wand or scroll, else the item.
 const rowRef = (it) => (heldSpell(it) ? refOf(heldSpell(it)) : it.ref);
+// Pick a spell for a slot of one rank: spells of that rank, then lower ones (cast heightened to it); rank 0 is cantrips.
+// No focus spells or rituals. Opens on your own tradition when you have just one.
+function spellPicker({ rank, title, subtitle, selected, fits = () => true, pickLabel, onPick }) {
+  const TRADS = ['arcane', 'divine', 'occult', 'primal'];
+  const ok = (r) => !(r.traits || []).includes('focus') && !r.ritual
+    && (rank === 0 ? isCantrip(r) : !isCantrip(r) && (r.rank || 0) >= 1 && (r.rank || 0) <= rank) && fits(r);
+  const items = db.list('spells').filter(ok).map((r) => ({
+    key: r.slug, name: r.name, level: rank === 0 ? 0 : r.rank, rarity: r.rarity, rec: r,
+    group: rank === 0 ? 'Cantrips' : r.rank === rank ? `${ordinal(rank)}-rank spells` : `Lower ranks (cast heightened to ${ordinal(rank)})`,
+    meta: (r.trad || []).map(titleCase).join(', ') || 'No tradition',
+  })).sort((a, b) => (a.level === rank) !== (b.level === rank) ? (a.level === rank ? -1 : 1) : a.name.localeCompare(b.name));
+  const mine = [...new Set(ch.spellcasting.entries.map((e) => e.trad).filter(Boolean))];
+  openDrawer({
+    title, subtitle, db, placeholder: 'Search spells…', items, selected: selected || null,
+    chips: [{ id: 'all', label: 'All' }, ...TRADS.map((t) => ({ id: t, label: titleCase(t), test: (x) => (x.rec.trad || []).includes(t) }))],
+    chip: mine.length === 1 && TRADS.includes(mine[0]) ? mine[0] : 'all',
+    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">${rank === 0 ? 'Cantrip' : ordinal(x.level) + ' rank' + (x.level < rank ? `, heightened to ${ordinal(rank)}` : '')} · ${esc(x.meta)}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
+    textRef: (x) => refOf(x.rec), pickLabel, onPick,
+  });
+}
 function pickHeldSpell(id) {
   const it = build.inventory.find((x) => x.id === id); const rec = it && db.get(it.ref); const h = spellHolder(rec);
   if (!h) return;
-  const TRADS = ['arcane', 'divine', 'occult', 'primal'];
-  const fits = (r) => !isCantrip(r) && !(r.traits || []).includes('focus') && !r.ritual && (r.rank || 0) >= 1 && (r.rank || 0) <= h.rank
-    && (!h.cyrusian || ((r.trad || []).includes('arcane') && (r.traits || []).includes('illusion')))
-    && (!h.widening || /burst|cone|line/i.test(r.area || ''));
-  const items = db.list('spells').filter(fits).map((r) => ({
-    key: r.slug, name: r.name, level: r.rank, rarity: r.rarity, rec: r,
-    group: r.rank === h.rank ? `${ordinal(h.rank)}-rank spells` : `Lower ranks (cast heightened to ${ordinal(h.rank)})`,
-    meta: (r.trad || []).map(titleCase).join(', ') || 'No tradition',
-  })).sort((a, b) => (a.level === h.rank) !== (b.level === h.rank) ? (a.level === h.rank ? -1 : 1) : a.name.localeCompare(b.name));
-  const mine = [...new Set(ch.spellcasting.entries.map((e) => e.trad).filter(Boolean))];
-  openDrawer({
-    title: h.kind === 'scroll' ? 'Spell on the scroll' : 'Spell in the wand', db, placeholder: 'Search spells…', items, selected: it.spell || null,
+  spellPicker({
+    rank: h.rank, title: h.kind === 'scroll' ? 'Spell on the scroll' : 'Spell in the wand', selected: it.spell,
     subtitle: `${rec.name}: ${h.kind === 'scroll' ? 'cast once, then the scroll is used up' : 'cast once a day (plus overcharge)'}, at ${ordinal(h.rank)} rank.${h.cyrusian ? ' Arcane illusion spells only.' : h.widening ? ' Spells with a burst, cone or line.' : ''}`,
-    chips: [{ id: 'all', label: 'All' }, ...TRADS.map((t) => ({ id: t, label: titleCase(t), test: (x) => (x.rec.trad || []).includes(t) }))],
-    chip: mine.length === 1 && TRADS.includes(mine[0]) ? mine[0] : 'all',
-    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">${ordinal(x.level)} rank${x.level < h.rank ? `, heightened to ${ordinal(h.rank)}` : ''} · ${esc(x.meta)}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
-    textRef: (x) => refOf(x.rec), pickLabel: (x) => 'Put ' + x.name + (h.kind === 'scroll' ? ' on it' : ' in it'),
+    fits: (r) => (!h.cyrusian || ((r.trad || []).includes('arcane') && (r.traits || []).includes('illusion'))) && (!h.widening || /burst|cone|line/i.test(r.area || '')),
+    pickLabel: (x) => 'Put ' + x.name + (h.kind === 'scroll' ? ' on it' : ' in it'),
     onPick: (x) => {
       // One spell per item: a stack of blank ones gives up one item for the spell.
       if ((it.qty || 1) > 1 && it.spell !== x.key) {
@@ -1006,6 +1017,65 @@ function pickHeldSpell(id) {
       return true;
     },
   });
+}
+
+// Personal staff (Secrets of Magic), without the theme-trait rule: name it, pick its level (which sets the price and how
+// many spells it holds: one cantrip and two spells of each rank) and any spells. It works like any other staff: wield
+// it, prepare it at daily preparations and cast from it on the Spells tab. It's a plain staff to Strike with.
+const PSTAFF = [[5, 160, 1], [7, 250, 2], [9, 700, 3], [11, 1400, 4], [13, 3000, 5], [15, 6500, 6], [17, 15000, 7], [19, 40000, 8]];
+function openStaffEditor(id = null) {
+  const it = id && build.inventory.find((x) => x.id === id);
+  const fit = PSTAFF.filter(([l]) => l <= ch.level).pop() || PSTAFF[0];
+  const d = it?.staff ? JSON.parse(JSON.stringify(it.staff)) : { name: '', level: fit[0], spells: [] };
+  const m = modal(it ? 'Edit personal staff' : 'New personal staff', { wide: true });
+  let pay = false;
+  const row = () => PSTAFF.find(([l]) => l === Number(d.level)) || PSTAFF[0];
+  const slots = (r) => { let e = d.spells.find(([x]) => x === r); if (!e) { e = [r, []]; d.spells.push(e); d.spells.sort((a, b) => a[0] - b[0]); } return e[1]; };
+  const draw = () => {
+    const [lvl, gp, top] = row();
+    d.spells = d.spells.filter(([r]) => r <= top);
+    const ranks = [0, ...Array.from({ length: top }, (_, i) => i + 1)];
+    m.body.innerHTML = `<div class="ps-form">
+      <label class="field"><span>Name</span><input type="text" id="psName" maxlength="60" placeholder="Staff of the Glass Theatre" value="${esc(d.name || '')}"></label>
+      <label class="field"><span>Staff level</span><select id="psLevel">${PSTAFF.map(([l, g, t]) => `<option value="${l}" ${l === lvl ? 'selected' : ''}>Level ${l} · up to ${ordinal(t)}-rank spells · ${g.toLocaleString('en')} gp${l > ch.level ? ' (above your level)' : ''}</option>`).join('')}</select></label>
+      <p class="muted small">One cantrip and two spells of each rank. Put a lower-rank spell in a higher slot to cast it heightened, or the same spell at several ranks. You can only cast spells from it that are on your spell list.</p>
+      <div class="ps-ranks">${ranks.map((r) => {
+        const list = slots(r), n = r === 0 ? 1 : 2;
+        return `<div class="ps-rank"><span class="rk">${r === 0 ? 'Cantrip' : ordinal(r)}</span><div class="ps-slots">${Array.from({ length: n }, (_, i) => {
+          const sp = list[i] && db.get(list[i]);
+          return `<span class="ps-slot ${sp ? 'on' : ''}"><button type="button" class="ps-pick" data-psr="${r}" data-psi="${i}">${sp ? esc(sp.name) + (sp.rank && sp.rank < r ? ` <span class="muted small">(heightened)</span>` : '') : '+ Choose'}</button>${sp ? `<button type="button" class="ps-x" data-psx="${r}:${i}" aria-label="Clear">×</button>` : ''}</span>`;
+        }).join('')}</div></div>`;
+      }).join('')}</div>
+      ${it ? '' : `<label class="check small"><input type="checkbox" id="psPay" ${pay ? 'checked' : ''}> Take the price (${gp.toLocaleString('en')} gp) from my money</label>`}
+      <div class="row end" style="margin-top:12px">${it ? '' : ''}<button type="button" class="btn" id="psCancel">Cancel</button><button type="button" class="btn primary" id="psSave">${it ? 'Save staff' : 'Make staff'}</button></div>
+    </div>`;
+    $('#psName', m.body).oninput = (e) => { d.name = e.target.value; };
+    $('#psLevel', m.body).onchange = (e) => { d.level = Number(e.target.value); draw(); };
+    const pp = $('#psPay', m.body); if (pp) pp.onchange = () => { pay = pp.checked; };
+    $('#psCancel', m.body).onclick = m.close;
+    $$('[data-psx]', m.body).forEach((b) => (b.onclick = () => { const [r, i] = b.dataset.psx.split(':').map(Number); slots(r)[i] = null; draw(); }));
+    $$('[data-psr]', m.body).forEach((b) => (b.onclick = () => {
+      const r = Number(b.dataset.psr), i = Number(b.dataset.psi), cur = slots(r)[i];
+      spellPicker({ rank: r, title: r === 0 ? 'Cantrip for the staff' : `${ordinal(r)}-rank spell for the staff`, selected: cur ? cur.split('/').pop() : null,
+        subtitle: d.name ? d.name : 'Your personal staff', pickLabel: (x) => 'Put ' + x.name + ' in the staff',
+        onPick: (x) => { slots(r)[i] = refOf(x.rec); draw(); return true; } });
+    }));
+    $('#psSave', m.body).onclick = () => {
+      const name = (d.name || '').trim() || 'Personal staff';
+      const staff = { name, level: Number(d.level), spells: d.spells.map(([r, refs]) => [r, refs.slice(0, r === 0 ? 1 : 2).map((x) => x || null)]).filter(([, refs]) => refs.some(Boolean)) };
+      if (it) it.staff = staff;
+      else {
+        const cost = row()[1] * 100;
+        if (pay && (build.money ?? 0) < cost) { toast('Not enough money. Untick “Take the price” to make it anyway.', 'error'); return; }
+        if (pay) build.money = (build.money ?? 0) - cost;
+        const hands = ch.inventory.filter((x) => x.equipped && invKind(x.rec).slot === 'hands').reduce((a, x) => a + (invKind(x.rec).hands || 1), 0);
+        build.inventory.push({ id: Math.random().toString(36).slice(2, 10), ref: '@equipment/staff', qty: 1, equipped: hands < 2, invested: false, staff });
+        toast(hands < 2 ? `${name} is in your hand. Prepare it on the Spells tab.` : `${name} is in your gear. Wield it to cast from it.`, 'ok');
+      }
+      saveBuild(); change(); m.close();
+    };
+  };
+  draw();
 }
 const CONS_TABS = [
   { id: 'all', label: 'All' },
@@ -1065,6 +1135,8 @@ function wireRunesShop(el) {
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
   if (!readOnly) $$('[data-money]', el).forEach((b) => (b.onclick = openMoney));
+  if (!readOnly) $$('[data-pstaffnew]', el).forEach((b) => (b.onclick = () => openStaffEditor()));
+  if (!readOnly) $$('[data-pstaff]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openStaffEditor(b.dataset.pstaff); }));
 }
 // Money, without going to the builder: add or spend an amount in gp, sp or cp, quick +gp buttons, or set the exact total.
 // Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
@@ -1153,9 +1225,9 @@ TAB_RENDER.equipment = (el) => {
   const hands = held.reduce((a, x) => a + (x.k.hands || 1), 0);
   const invested = ch.inventory.filter((x) => x.invested).length;
   const runes = runeBadges;
-  const runeBtn = (it) => (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
+  const runeBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
   const qty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
-  const row = ({ it, k }, sub, actions) => `<div class="inv-item" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}">${invIcon(k.icon)}
+  const row = ({ it, k }, sub, actions) => `<div class="inv-item" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}">${invIcon(k.icon)}
     <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${qty(it)} ${runes(it)}</div><div class="inv-sub">${sub}</div></div>
     <div class="inv-acts no-print">${actions}</div></div>`;
   const bulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
@@ -1216,7 +1288,7 @@ TAB_RENDER.equipment = (el) => {
       <div class="inv-stat"><span class="label">Hands</span><b class="${hands > 2 ? 'bad' : ''}">${hands}</b><span class="muted">/ 2</span></div>
       <div class="inv-stat"><span class="label">Invested</span><b class="${invested > 10 ? 'bad' : ''}">${invested}</b><span class="muted">/ 10</span></div>
       <div class="inv-stat"><span class="label">Money</span><b>${esc(formatPrice(build.money))}</b></div>
-      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
+      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button><button type="button" class="btn small no-print" data-pstaffnew>+ Personal staff</button>'}
     </div>
     ${ch.bulk.total > ch.bulk.encumbered ? (state.conditions.some((c) => c.slug === 'encumbered')
       ? '<div class="notice warn-note">Over your Bulk limit: Encumbered is applied (clumsy 1, −10 ft Speed).</div>'
@@ -1315,8 +1387,8 @@ TAB_RENDER.inventory = (el) => {
     const by = { name: (a, b) => itemName(a.it).localeCompare(itemName(b.it)), bulk: (a, b) => b.bulk - a.bulk, value: (a, b) => b.value - a.value, where: (a, b) => a.where.localeCompare(b.where) || itemName(a.it).localeCompare(itemName(b.it)) }[invL.sort];
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
-    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span></div>
+    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}">
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span></div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
@@ -1344,7 +1416,7 @@ TAB_RENDER.inventory = (el) => {
       <label class="il-sort"><span class="sr-only">Sort by</span><select aria-label="Sort by">
         ${[['name', 'Name'], ['where', 'Where it is'], ['bulk', 'Bulk'], ['value', 'Value']].map(([v, l]) => `<option value="${v}" ${invL.sort === v ? 'selected' : ''}>Sort: ${l}</option>`).join('')}
       </select></label>
-      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button>'}
+      ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button><button type="button" class="btn small no-print" data-pstaffnew>+ Personal staff</button>'}
     </div>
     <div class="inv-chips" role="group" aria-label="Kind of item">${LIST_KINDS.filter((t) => t.id === 'all' || count(t.id)).map((t) => `<button type="button" class="chip-btn ${invL.kind === t.id ? 'on' : ''}" data-lkind="${t.id}">${t.label} <span class="n">${count(t.id)}</span></button>`).join('')}</div>
     <div class="il-table">
@@ -1363,6 +1435,7 @@ TAB_RENDER.inventory = (el) => {
 function wireInv(el) {
   $$('.inv-item[data-row-show], .il-row[data-row-show]', el).forEach((r) => (r.onclick = (e) => {
     if (e.target.closest('button, a')) return;
+    if (r.dataset.pstaffrow) { openStaffEditor(r.dataset.pstaffrow); return; }
     const it = r.dataset.holder && build.inventory.find((x) => x.id === r.dataset.holder);
     const h = it && spellHolder(db.get(it.ref));
     if (!h) { showRef(db, r.dataset.rowShow); return; }

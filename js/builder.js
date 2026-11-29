@@ -898,7 +898,7 @@ RENDER.gear = (root) => {
       it.material && it.material.type ? b(materialLabel(db, it.material), 'mat-badge') : ''].filter(Boolean).join(' ')}</span>
         <button type="button" class="btn small" data-runeman="${esc(it.id)}">Runes</button>` : '';
     const sp = it.spell ? db.findSlug(it.spell, ['spells']) : null;
-    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price))} · ${esc(formatBulk(r.bulk))}</span>
+    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(it.staff?.name || holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price))} · ${esc(formatBulk(r.bulk))}</span>
       <div class="row small" style="margin-top:4px">
         <input type="number" class="num" min="0" value="${it.qty || 1}" data-qty="${esc(it.id)}" aria-label="Quantity">
         ${canEquip ? `<label class="check"><input type="checkbox" data-equip="${esc(it.id)}" ${it.equipped ? 'checked' : ''}> ${r.type === 'weapon' ? 'held' : 'worn'}</label>` : ''}
