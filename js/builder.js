@@ -438,9 +438,10 @@ function pickTraining(field, lv) {
 }
 function pickIncrease(lv) {
   const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
-  const R = ch.ranks;
   const get = () => (build.skills.inc[lv] ? [build.skills.inc[lv]] : []);
+  // The rank before this increase: today's rank (read fresh, the picker recomputes after each tap) less this and later increases.
   const base = (s) => {
+    const R = ch.ranks;
     const later = ch.increaseLevels.filter((l) => l >= lv && build.skills.inc[l] === s).length;
     return Math.max(0, (s.startsWith('lore:') ? (R.lores[loreName(s.slice(5))] || 0) : R.skills[s]) - later);
   };
