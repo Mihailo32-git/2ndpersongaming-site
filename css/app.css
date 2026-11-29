@@ -431,6 +431,13 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
   :root { --glass: #161920; --glass-2: #1d212a; --glass-3: #262b36; --glass-strong: #12151b; }
   .topbar { background: #12151b; }
 }
+/* Older browsers (no aspect-ratio: Chrome before 88, the Android 4.4 tablets' Chrome 81): no blur behind panels. Old tablet
+   GPUs draw it slowly, and a blurred window inside a blurred backdrop (log-in, rules text) could show up as just a dark screen. */
+@supports not (aspect-ratio: 1 / 1) {
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .modal { background: var(--panel); }
+  .drawer { background: var(--panel); }
+}
 
 /* ============================================================ planner (builder)
    Sub bar: section switcher + live stats. Level rail: one tab per level. Choice rows open the drawer. */

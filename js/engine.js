@@ -251,7 +251,7 @@ export class Engine {
    *  archetype it comes through, once you have that archetype's dedication and the slot is at its level. */
   _viaArchetype(rec, slot, ch) {
     if (!rec.addArch || (slot.type !== 'archetype' && slot.type !== 'class')) return null;
-    this._dedSets ||= new WeakMap();
+    if (!this._dedSets) this._dedSets = new WeakMap();
     let have = this._dedSets.get(ch);
     if (!have) {
       have = new Set((ch.feats || []).filter((f) => (f.rec.traits || []).includes('dedication') && f.rec.arch).map((f) => f.rec.arch));
@@ -282,7 +282,7 @@ export class Engine {
   /** Archetypes a feat counts toward: its own, plus each one whose dedication its prerequisites name
    *  (shared feats such as Evasiveness: "Rogue Dedication or Swashbuckler Dedication"). */
   _featArchs(rec) {
-    this._archCache ||= new Map();
+    if (!this._archCache) this._archCache = new Map();
     if (this._archCache.has(rec.slug)) return this._archCache.get(rec.slug);
     if (!this._dedArch) {
       this._dedArch = new Map();
@@ -884,7 +884,7 @@ export class Engine {
       if (m) {
         const val = this._value(ch, inst, r.value);
         // Losing a skill for a while (Silvertongue Mutagen: the skill you chose drops to untrained).
-        if ((r.mode === 'override' || r.mode === 'downgrade') && val === 0 && inst.key.startsWith('effect:')) { (ch.skillDowns ||= []).push({ skill: m[1], src: inst.rec.name }); continue; }
+        if ((r.mode === 'override' || r.mode === 'downgrade') && val === 0 && inst.key.startsWith('effect:')) { (ch.skillDowns || (ch.skillDowns = [])).push({ skill: m[1], src: inst.rec.name }); continue; }
         if (r.mode === 'upgrade' || r.mode === 'override') {
           if (val <= 1) {
             const t = train(m[1], inst.rec.name);

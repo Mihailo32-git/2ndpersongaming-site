@@ -443,7 +443,7 @@ function pickLanguages() {
         <div class="sk-list" id="lgList"></div>`;
       const inp = $('#lgNew', body), btn = $('#lgBtn', body);
       const known = () => [...new Set([...(ch.ancestry?.languages || []), ...(ch.grantedLanguages || [])])];
-      const customs = () => (build.customLanguages ||= []);
+      const customs = () => (build.customLanguages || (build.customLanguages = []));
       const save = (arr) => { build.languages = arr; ch = engine.compute(build); markDirty(); draw(); };
       const draw = () => {
         const anc = ch.ancestry;
