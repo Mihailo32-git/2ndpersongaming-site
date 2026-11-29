@@ -123,35 +123,169 @@ html[data-skin="grove"] .hero-card { background: url(../img/skins/grove-sprig.sv
 html[data-skin="grove"] section.card[style*="background:transparent"] { background: transparent !important; }
 html[data-skin="grove"] .sc-head h3::before, html[data-skin="grove"] .sub-head::before { content: '❦ '; color: var(--accent); }
 
-/* ------------------------------------------------------------ Cosmos: the void, a ringed world, a sigil of power */
+/* ------------------------------------------------------------ Cosmos: deep space — a starfield and the galaxy's band, violet and cyan
+   nebulae, a ringed world in the upper right and the void in the lower left: a black hole with a burning accretion disk.
+   No pictures: all light. The planet and the near sides of the ring and the disk sit in body::after, masked to the two discs. */
 html[data-skin="cosmos"] {
   color-scheme: dark; --ov: 220, 210, 255;
+  --plx: calc(100% - 70px); --ply: 46%; --vx: 112px; --vy: calc(100% - 104px);
   --bg: #07060f; --header: #0d0b1c; --panel: #131027; --panel2: #1b1735; --panel3: #251f44;
   --line: #29234d; --line2: #372f64; --line3: #1d1938;
-  --ink: #eeebff; --ink2: #d1caf4; --muted: #a59fce; --faint: #6e6898; --heading: #dccfff;
+  --ink: #eeebff; --ink2: #d1caf4; --muted: #a59fce; --faint: #6e6898; --heading: #e4d9ff;
   --accent: #ae8fff; --accent-ink: #12092a; --accent-soft: #241c47; --accent-line: #4c3d90; --link: #c5aeff;
   --acc-rgb: 174, 143, 255; --acc-hi: #c8b2ff; --acc-lo: #7f5cf0; --acc-edge: #a487ff;
   --ok: #5fd6ad; --ok-soft: #142c28; --hero: #f2c66d; --warn: #f0b85a; --warn-soft: #33290f; --bad: #c2475a; --bad-ink: #f6a3b0; --bad-soft: #2e1522; --bad-line: #5e2a3b;
   --r0: #3a3560; --r1: #3b62ad; --r2: #2c8a78; --r3: #a3732a; --r4: #8c50d4;
-  --glass: rgba(18, 15, 38, .66); --glass-2: rgba(30, 25, 58, .6); --glass-3: rgba(44, 37, 82, .66); --glass-strong: rgba(13, 10, 28, .94);
-  --glass-line: rgba(174, 143, 255, .13); --glass-line2: rgba(174, 143, 255, .25); --glass-hi: inset 0 1px 0 rgba(220, 210, 255, .07);
-  --shadow: 0 10px 30px rgba(0, 0, 0, .4);
-  --frame: rgba(174, 143, 255, .32); --frame-gap: rgba(7, 6, 15, .5); --frame-inner: rgba(111, 231, 255, .12);
-  --input-bg: rgba(6, 5, 16, .6); --topbar: rgba(10, 8, 24, .8); --hp-fill: linear-gradient(90deg, #2fae8a, #6fe7ff); --brand-hue: 50deg;
+  --glass: rgba(16, 13, 34, .74); --glass-2: rgba(30, 25, 58, .66); --glass-3: rgba(44, 37, 82, .72); --glass-strong: rgba(13, 10, 28, .95);
+  --glass-line: rgba(174, 143, 255, .14); --glass-line2: rgba(174, 143, 255, .27); --glass-hi: inset 0 1px 0 rgba(220, 210, 255, .08);
+  --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  --frame: rgba(174, 143, 255, .36); --frame-gap: rgba(7, 6, 15, .55); --frame-inner: rgba(111, 231, 255, .14);
+  --input-bg: rgba(6, 5, 16, .62); --topbar: rgba(10, 8, 24, .86); --hp-fill: linear-gradient(90deg, #2fae8a, #6fe7ff); --brand-hue: 50deg;
+  /* the heading mark: a four-pointed star */
+  --mark: radial-gradient(ellipse 50% 8% at 50% 50%, #fff, rgba(200, 180, 255, .7) 45%, transparent 75%),
+    radial-gradient(ellipse 8% 50% at 50% 50%, #fff, rgba(160, 230, 255, .7) 45%, transparent 75%),
+    radial-gradient(circle at 50% 50%, #fff 0 8%, rgba(174, 143, 255, .7) 16%, rgba(174, 143, 255, .2) 30%, transparent 46%);
+  /* the ring: bright bands with a dark gap between them */
+  --cosmos-ring: radial-gradient(ellipse 250px 44px at var(--plx) var(--ply), transparent 0 69%, rgba(214, 198, 255, .35) 71%, rgba(232, 220, 255, .62) 76%,
+    rgba(196, 176, 255, .5) 79.5%, rgba(120, 100, 200, .1) 81% 83.5%, rgba(236, 226, 255, .55) 85%, rgba(200, 182, 255, .4) 91%, rgba(170, 150, 240, .14) 97%, transparent 100%);
+  /* the accretion disk: white-hot at the hole, violet and magenta outward */
+  --cosmos-disk: radial-gradient(ellipse 240px 11px at var(--vx) var(--vy), transparent 0 18%, rgba(255, 250, 255, .95) 23%, rgba(220, 240, 255, .8) 30%,
+    rgba(196, 160, 255, .6) 45%, rgba(232, 110, 230, .35) 65%, rgba(170, 80, 220, .12) 85%, transparent 100%);
   --backdrop:
-    url(../img/skins/cosmos-stars.svg) 0 0 / 400px 400px,
-    url(../img/skins/cosmos-stars.svg) 170px 230px / 260px 260px,
-    radial-gradient(1100px 650px at 8% -12%, rgba(130, 90, 255, .24), transparent 62%),
-    radial-gradient(800px 600px at 100% 15%, rgba(60, 200, 230, .12), transparent 60%),
-    radial-gradient(900px 700px at 55% 120%, rgba(190, 70, 220, .16), transparent 60%),
-    #07060f;
-  --corner-art: url(../img/skins/cosmos-planet.svg) right -40px top 60px / 520px auto no-repeat, url(../img/skins/cosmos-void.svg) left -90px bottom -90px / 480px auto no-repeat;
+    radial-gradient(1300px 950px at 45% 45%, transparent 42%, rgba(0, 0, 0, .55) 100%),
+    radial-gradient(circle at 18% 22%, rgb(255, 255, 255) 0 1.2px, rgba(255, 255, 255, .55) 2.6px, rgba(255, 255, 255, .12) 8px, transparent 16px),
+    radial-gradient(70px 1.1px at 18% 22%, rgba(255, 255, 255, .55), transparent),
+    radial-gradient(1.1px 52px at 18% 22%, rgba(255, 255, 255, .45), transparent),
+    radial-gradient(circle at 63% 11%, rgb(214, 226, 255) 0 1.0px, rgba(214, 226, 255, .55) 2.1px, rgba(214, 226, 255, .12) 6px, transparent 13px),
+    radial-gradient(56px 0.9px at 63% 11%, rgba(214, 226, 255, .55), transparent),
+    radial-gradient(0.9px 41px at 63% 11%, rgba(214, 226, 255, .45), transparent),
+    radial-gradient(circle at 41% 64%, rgb(236, 224, 255) 0 1.1px, rgba(236, 224, 255, .55) 2.3px, rgba(236, 224, 255, .12) 7px, transparent 14px),
+    radial-gradient(63px 1.0px at 41% 64%, rgba(236, 224, 255, .55), transparent),
+    radial-gradient(1.0px 46px at 41% 64%, rgba(236, 224, 255, .45), transparent),
+    radial-gradient(circle at 83% 58%, rgb(255, 255, 255) 0 1.3px, rgba(255, 255, 255, .55) 2.9px, rgba(255, 255, 255, .12) 9px, transparent 18px),
+    radial-gradient(77px 1.2px at 83% 58%, rgba(255, 255, 255, .55), transparent),
+    radial-gradient(1.2px 57px at 83% 58%, rgba(255, 255, 255, .45), transparent),
+    radial-gradient(circle at 9% 48%, rgb(214, 226, 255) 0 0.8px, rgba(214, 226, 255, .55) 1.8px, rgba(214, 226, 255, .12) 6px, transparent 11px),
+    radial-gradient(49px 0.8px at 9% 48%, rgba(214, 226, 255, .55), transparent),
+    radial-gradient(0.8px 36px at 9% 48%, rgba(214, 226, 255, .45), transparent),
+    radial-gradient(circle at 55% 86%, rgb(255, 236, 214) 0 1.0px, rgba(255, 236, 214, .55) 2.1px, rgba(255, 236, 214, .12) 6px, transparent 13px),
+    radial-gradient(56px 0.9px at 55% 86%, rgba(255, 236, 214, .55), transparent),
+    radial-gradient(0.9px 41px at 55% 86%, rgba(255, 236, 214, .45), transparent),
+    radial-gradient(circle at 72% 34%, rgb(236, 224, 255) 0 0.7px, rgba(236, 224, 255, .55) 1.6px, rgba(236, 224, 255, .12) 5px, transparent 10px),
+    radial-gradient(42px 0.7px at 72% 34%, rgba(236, 224, 255, .55), transparent),
+    radial-gradient(0.7px 31px at 72% 34%, rgba(236, 224, 255, .45), transparent),
+    radial-gradient(circle at 30% 8%, rgb(255, 255, 255) 0 0.8px, rgba(255, 255, 255, .55) 1.8px, rgba(255, 255, 255, .12) 6px, transparent 11px),
+    radial-gradient(49px 0.8px at 30% 8%, rgba(255, 255, 255, .55), transparent),
+    radial-gradient(0.8px 36px at 30% 8%, rgba(255, 255, 255, .45), transparent),
+    radial-gradient(circle at var(--plx) var(--ply), transparent 0 95px, rgba(196, 170, 255, .55) 96.5px, rgba(160, 128, 255, .2) 104px, rgba(120, 92, 255, .07) 130px, transparent 176px),
+    var(--cosmos-ring),
+    radial-gradient(370px 164px at var(--plx) var(--ply), rgba(150, 120, 255, .10), transparent 70%),
+    radial-gradient(circle at var(--vx) var(--vy), transparent 0 45px, rgba(255, 240, 255, .95) 46.5px, rgba(214, 180, 255, .55) 49px, rgba(160, 110, 255, .2) 58px, rgba(120, 80, 255, .06) 80px, transparent 110px),
+    radial-gradient(ellipse 76px 62px at var(--vx) calc(var(--vy) - 6px), transparent 0 76%, rgba(255, 224, 240, .7) 80%, rgba(232, 150, 255, .3) 87%, transparent 100%),
+    radial-gradient(ellipse 72px 58px at var(--vx) calc(var(--vy) + 8px), transparent 0 80%, rgba(220, 200, 255, .35) 85%, transparent 96%),
+    var(--cosmos-disk),
+    radial-gradient(480px 88px at var(--vx) var(--vy), rgba(232, 120, 255, .18), rgba(130, 90, 255, .06) 55%, transparent 75%),
+    radial-gradient(360px 300px at var(--vx) var(--vy), rgba(110, 70, 230, .14), transparent 70%),
+    radial-gradient(900px 520px at 6% -8%, rgba(130, 90, 255, .26), transparent 62%),
+    radial-gradient(520px 260px at 22% 14%, rgba(190, 100, 255, .10), transparent 70%),
+    radial-gradient(700px 160px at 30% 30%, rgba(160, 120, 255, .06), transparent 70%),
+    radial-gradient(760px 560px at 100% 18%, rgba(70, 200, 235, .12), transparent 60%),
+    radial-gradient(620px 240px at 82% 46%, rgba(120, 220, 255, .06), transparent 70%),
+    radial-gradient(880px 640px at 58% 118%, rgba(200, 70, 220, .17), transparent 60%),
+    radial-gradient(500px 200px at 70% 92%, rgba(255, 110, 200, .07), transparent 70%),
+    linear-gradient(118deg, transparent 43.6%, rgba(4, 3, 10, .28) 45%, transparent 46.6%),
+    linear-gradient(118deg, transparent 26%, rgba(170, 150, 255, .04) 36%, rgba(214, 200, 255, .085) 44%, rgba(200, 220, 255, .07) 48%, rgba(170, 150, 255, .04) 55%, transparent 66%),
+    radial-gradient(circle at 120px 148px, rgba(255, 236, 214, 0.7) 0 1.2px, transparent 2.8px) 0 0 / 173px 173px,
+    radial-gradient(circle at 135px 155px, rgba(255, 236, 214, 0.45) 0 0.6px, transparent 1.6px) 0 0 / 173px 173px,
+    radial-gradient(circle at 166px 162px, rgba(255, 255, 255, 0.45) 0 1.2px, transparent 2.8px) 0 0 / 173px 173px,
+    radial-gradient(circle at 119px 82px, rgba(255, 255, 255, 0.35) 0 0.6px, transparent 1.6px) 0 0 / 241px 241px,
+    radial-gradient(circle at 157px 106px, rgba(214, 226, 255, 0.85) 0 0.8px, transparent 2.0px) 0 0 / 241px 241px,
+    radial-gradient(circle at 164px 8px, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2.8px) 0 0 / 241px 241px,
+    radial-gradient(circle at 20px 14px, rgba(255, 255, 255, 0.45) 0 0.6px, transparent 1.6px) 0 0 / 241px 241px,
+    radial-gradient(circle at 242px 172px, rgba(214, 226, 255, 0.85) 0 0.8px, transparent 2.0px) 0 0 / 317px 317px,
+    radial-gradient(circle at 270px 124px, rgba(255, 236, 214, 0.55) 0 1.0px, transparent 2.4px) 0 0 / 317px 317px,
+    radial-gradient(circle at 7px 48px, rgba(255, 236, 214, 0.55) 0 0.8px, transparent 2.0px) 0 0 / 317px 317px,
+    radial-gradient(circle at 287px 47px, rgba(236, 224, 255, 0.55) 0 1.0px, transparent 2.4px) 0 0 / 317px 317px,
+    radial-gradient(circle at 122px 267px, rgba(255, 255, 255, 0.35) 0 0.7px, transparent 1.8px) 0 0 / 389px 389px,
+    radial-gradient(circle at 293px 60px, rgba(236, 224, 255, 0.35) 0 0.8px, transparent 2.0px) 0 0 / 389px 389px,
+    radial-gradient(circle at 202px 39px, rgba(214, 226, 255, 0.35) 0 0.5px, transparent 1.4px) 0 0 / 389px 389px,
+    radial-gradient(circle at 112px 31px, rgba(255, 236, 214, 0.7) 0 0.8px, transparent 2.0px) 0 0 / 389px 389px,
+    radial-gradient(circle at 219px 42px, rgba(236, 224, 255, 0.45) 0 0.9px, transparent 2.2px) 0 0 / 457px 457px,
+    radial-gradient(circle at 177px 49px, rgba(255, 255, 255, 0.55) 0 0.7px, transparent 1.8px) 0 0 / 457px 457px,
+    radial-gradient(circle at 214px 393px, rgba(214, 226, 255, 0.45) 0 0.5px, transparent 1.4px) 0 0 / 457px 457px,
+    radial-gradient(circle at 95px 17px, rgba(255, 236, 214, 0.35) 0 0.5px, transparent 1.4px) 0 0 / 127px 127px,
+    radial-gradient(circle at 107px 67px, rgba(214, 226, 255, 0.85) 0 0.6px, transparent 1.6px) 0 0 / 127px 127px,
+    linear-gradient(165deg, #0a0818, #07060f 45%, #08061a);
+  --corner-art:
+    /* (these two are the near halves, drawn from the centre line down: placed to match --vx/--vy and --plx/--ply) */
+    radial-gradient(ellipse 240px 11px at 50% 0, transparent 0 18%, rgba(255, 250, 255, .95) 23%, rgba(220, 240, 255, .8) 30%,
+      rgba(196, 160, 255, .6) 45%, rgba(232, 110, 230, .35) 65%, rgba(170, 80, 220, .12) 85%, transparent 100%) left -128px bottom 91px / 480px 13px no-repeat,
+    radial-gradient(ellipse 250px 44px at 50% 0, transparent 0 69%, rgba(214, 198, 255, .4) 71%, rgba(232, 220, 255, .7) 76%, rgba(196, 176, 255, .55) 79.5%,
+      rgba(120, 100, 200, .12) 81% 83.5%, rgba(236, 226, 255, .6) 85%, rgba(200, 182, 255, .45) 91%, rgba(170, 150, 240, .14) 97%, transparent 100%) right -180px top calc(46% + 21.6px) / 500px 47px no-repeat,
+    radial-gradient(circle at var(--vx) var(--vy), #000 0 46px, transparent 46.5px),
+    radial-gradient(circle at calc(var(--plx) - 40px) calc(var(--ply) - 43px), rgba(255, 244, 255, .5) 0, rgba(255, 244, 255, .14) 33px, transparent 71px),
+    radial-gradient(circle at calc(var(--plx) - 34px) calc(var(--ply) - 40px), transparent 0 52px, rgba(10, 6, 30, .5) 108px, rgba(4, 2, 14, .92) 161px),
+    repeating-linear-gradient(172deg, rgba(255, 255, 255, .06) 0 6px, transparent 6px 13px, rgba(40, 20, 90, .14) 13px 17px, transparent 17px 26px),
+    radial-gradient(circle at var(--plx) var(--ply), #9a7cf0 0, #7a5ad8 46px, #5a3cb8 80px, #46309a 96px, transparent 96.5px);
 }
-html[data-skin="cosmos"] body::after { opacity: .85; }
-html[data-skin="cosmos"] h1, html[data-skin="cosmos"] .sc-head h3, html[data-skin="cosmos"] .hero-id h1 { text-shadow: 0 0 14px rgba(174, 143, 255, .5); }
-html[data-skin="cosmos"] .sc-head h3::before, html[data-skin="cosmos"] .sub-head::before { content: '✦ '; }
+html[data-skin="cosmos"] body::after { opacity: 1;
+  -webkit-mask: radial-gradient(circle at var(--plx) var(--ply), #000 0 95.6px, transparent 96.4px), radial-gradient(circle at var(--vx) var(--vy), #000 0 46px, transparent 46.8px);
+  mask: radial-gradient(circle at var(--plx) var(--ply), #000 0 95.6px, transparent 96.4px), radial-gradient(circle at var(--vx) var(--vy), #000 0 46px, transparent 46.8px); }
+html[data-skin="cosmos"] .sc-head h3::before, html[data-skin="cosmos"] .sub-head::before {
+  content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: .42em; vertical-align: -.15em; background: var(--mark) center / contain no-repeat; }
+/* cards: dark glass with a violet frame, a rim of starlight along the top, a breath of nebula in a corner and two small stars */
 html[data-skin="cosmos"] .card, html[data-skin="cosmos"] .hero-card, html[data-skin="cosmos"] .sidepanel, html[data-skin="cosmos"] .sheet-cols > .col-main {
-  box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), 0 0 24px rgba(130, 90, 255, .12), var(--shadow); }
+  box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), inset 0 1px 0 rgba(200, 180, 255, .3),
+    0 0 0 1px rgba(174, 143, 255, .05), 0 0 26px rgba(130, 90, 255, .16), 0 -3px 18px -8px rgba(111, 231, 255, .35), var(--shadow); }
+html[data-skin="cosmos"] .card, html[data-skin="cosmos"] .sidepanel, html[data-skin="cosmos"] .sheet-cols > .col-main {
+  background: radial-gradient(circle at 14px 14px, #fff 0 .9px, rgba(200, 180, 255, .5) 2px, transparent 6px),
+    radial-gradient(22px 1px at 14px 14px, rgba(220, 205, 255, .7), transparent), radial-gradient(1px 16px at 14px 14px, rgba(220, 205, 255, .6), transparent),
+    radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), #fff 0 .7px, rgba(150, 230, 255, .5) 1.8px, transparent 5px),
+    radial-gradient(60% 34px at 50% 0, rgba(190, 170, 255, .11), transparent), radial-gradient(70% 55% at 100% 0, rgba(130, 90, 255, .07), transparent 70%), var(--glass); }
+/* the sheet header: a small ringed world in its corner */
+html[data-skin="cosmos"] .hero-card {
+  background: radial-gradient(ellipse 30px 6px at calc(100% - 38px) calc(100% - 30px), transparent 0 66%, rgba(230, 218, 255, .7) 72%, rgba(190, 170, 255, .45) 86%, transparent 100%),
+    radial-gradient(circle at calc(100% - 42px) calc(100% - 34px), rgba(255, 244, 255, .5) 0, transparent 5px),
+    radial-gradient(circle at calc(100% - 38px) calc(100% - 30px), #9a7cf0 0, #6a4cc8 7px, #3c2a86 11px, transparent 11.5px),
+    radial-gradient(circle at calc(100% - 38px) calc(100% - 30px), transparent 0 11px, rgba(174, 143, 255, .35) 12px, transparent 22px),
+    radial-gradient(circle at 14px 14px, #fff 0 .9px, rgba(200, 180, 255, .5) 2px, transparent 6px),
+    radial-gradient(60% 34px at 50% 0, rgba(190, 170, 255, .11), transparent), radial-gradient(70% 55% at 0 100%, rgba(80, 200, 235, .06), transparent 70%), var(--glass); }
+html[data-skin="cosmos"] section.card[style*="background:transparent"] { background: transparent !important; box-shadow: none; }
+/* titles glow with starlight */
+html[data-skin="cosmos"] h1, html[data-skin="cosmos"] .hero-id h1 { text-shadow: 0 0 2px #07060f, 0 0 14px rgba(174, 143, 255, .6), 0 0 32px rgba(111, 231, 255, .18); }
+html[data-skin="cosmos"] .sc-head h3, html[data-skin="cosmos"] .modal header h2 { text-shadow: 0 0 10px rgba(174, 143, 255, .5); }
+/* nebula buttons */
+html[data-skin="cosmos"] .btn.primary, html[data-skin="cosmos"] .boost-grid button.on {
+  background: linear-gradient(135deg, #d9cbff 0%, #b296ff 45%, #8d6bf6 100%); border-color: #cdbaff; color: #12092a;
+  box-shadow: 0 0 16px rgba(150, 110, 255, .4), 0 0 3px rgba(111, 231, 255, .4), inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(60, 30, 140, .35); }
+html[data-skin="cosmos"] .btn.primary:hover { background: linear-gradient(135deg, #e6dcff 0%, #c2aaff 45%, #9b7cff 100%); box-shadow: 0 0 24px rgba(150, 110, 255, .55), 0 0 6px rgba(111, 231, 255, .5), inset 0 1px 0 rgba(255, 255, 255, .55); }
+html[data-skin="cosmos"] .btn:not(.primary):not(.danger) { border-color: rgba(174, 143, 255, .26); box-shadow: inset 0 1px 0 rgba(220, 210, 255, .08), inset 0 0 14px rgba(130, 90, 255, .05); }
+html[data-skin="cosmos"] .btn:not(.primary):not(.danger):hover { border-color: rgba(174, 143, 255, .55); box-shadow: 0 0 12px rgba(130, 90, 255, .25); }
+/* the top bar ends in a line of starlight, violet to cyan, with a few stars on it */
+html[data-skin="cosmos"] .topbar { box-shadow: 0 1px 0 #05040c; }
+html[data-skin="cosmos"] .topbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 7px; margin-top: -3px; pointer-events: none;
+  background: radial-gradient(circle at 22% 50%, #fff 0 1px, rgba(200, 180, 255, .6) 2px, transparent 4px), radial-gradient(circle at 61% 50%, #fff 0 1.2px, rgba(150, 230, 255, .6) 2.4px, transparent 5px),
+    radial-gradient(circle at 84% 50%, #fff 0 .9px, rgba(230, 160, 255, .6) 2px, transparent 4px),
+    linear-gradient(90deg, transparent, rgba(174, 143, 255, .5) 18%, #d7c8ff 45%, #9feaff 62%, rgba(232, 120, 255, .45) 85%, transparent) center / 100% 1.5px no-repeat;
+  filter: drop-shadow(0 0 4px rgba(174, 143, 255, .8)) drop-shadow(0 0 12px rgba(111, 231, 255, .3)); }
+html[data-skin="cosmos"] .hpbar > div:first-child:not(.low):not(.crit) { box-shadow: 0 0 10px rgba(111, 231, 255, .5); }
+html[data-skin="cosmos"] .page-title h1, html[data-skin="cosmos"] .group > .group-title h2, html[data-skin="cosmos"] .lvl-subhead, html[data-skin="cosmos"] .crow.info,
+html[data-skin="cosmos"] .crow.sub { text-shadow: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
+html[data-skin="cosmos"] .footer { background: var(--topbar); }
+/* the open tab and page glow; attack bonuses, filled pips and slots shine; stat tiles are lit from the top */
+html[data-skin="cosmos"] .tabs button.active, html[data-skin="cosmos"] .tabs button[aria-selected=true], html[data-skin="cosmos"] .nav a[aria-current] {
+  color: #fff; text-shadow: 0 0 10px rgba(174, 143, 255, .7); box-shadow: inset 0 -2px 0 #ae8fff, 0 6px 16px -8px rgba(111, 231, 255, .7), var(--glass-hi); }
+html[data-skin="cosmos"] .strike .atk span:first-child { box-shadow: 0 0 6px rgba(174, 143, 255, .6), 0 0 18px rgba(130, 90, 255, .4); }
+html[data-skin="cosmos"] .pip.on, html[data-skin="cosmos"] .slot-pips button:not(.used) { box-shadow: 0 0 6px rgba(174, 143, 255, .7), 0 0 16px rgba(130, 90, 255, .45); }
+html[data-skin="cosmos"] .pip.on:not(.sq):not(.dy) { box-shadow: 0 0 6px rgba(255, 220, 150, .6), 0 0 16px rgba(242, 198, 109, .4); }
+html[data-skin="cosmos"] .tile { box-shadow: inset 0 1px 0 rgba(200, 180, 255, .24), inset 0 12px 18px -14px rgba(174, 143, 255, .35), 0 0 14px rgba(130, 90, 255, .08); }
+html[data-skin="cosmos"] .tile:hover { border-color: rgba(174, 143, 255, .45); box-shadow: inset 0 1px 0 rgba(200, 180, 255, .24), 0 0 16px rgba(130, 90, 255, .2); }
+html[data-skin="cosmos"] .hero-card .tile.ac { border-color: rgba(174, 143, 255, .45); box-shadow: inset 0 1px 0 rgba(200, 180, 255, .3), 0 0 18px rgba(130, 90, 255, .22); }
+html[data-skin="cosmos"] input:focus, html[data-skin="cosmos"] select:focus, html[data-skin="cosmos"] textarea:focus { outline-color: #ae8fff; box-shadow: 0 0 0 3px rgba(174, 143, 255, .16), 0 0 16px rgba(111, 231, 255, .18); }
+html[data-skin="cosmos"] .modal { box-shadow: 0 0 0 1px rgba(174, 143, 255, .3), 0 0 44px rgba(130, 90, 255, .2), 0 0 90px rgba(111, 231, 255, .06), 0 20px 60px rgba(0, 0, 0, .8); }
+/* a rule of starlight under each section heading, violet into cyan, fading out */
+html[data-skin="cosmos"] .sc-head { border-bottom-color: transparent;
+  background: linear-gradient(90deg, rgba(200, 180, 255, .7), rgba(111, 231, 255, .3) 45%, transparent 85%) left bottom / 100% 1px no-repeat; }
 
 /* A heading mark drawn as a picture, so it looks the same on every device (no emoji). */
 html[data-skin="alchemy"] .sc-head h3::before, html[data-skin="alchemy"] .sub-head::before,
