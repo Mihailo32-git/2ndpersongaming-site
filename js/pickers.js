@@ -88,15 +88,18 @@ const SLOT_TITLE = { ancestry: 'Ancestry feat', class: 'Class feat', archetype: 
 export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = true, onClose }) {
   const cls = db.get('@classes/' + build.class);
   const current = build.feats[slot.id] || null;
+  // An archetype's additional feat that isn't one of your own class feats (Quick Draw for a dual-weapon warrior fighter).
+  const archGroup = (a) => (a === 'shared-archetype-feats' ? 'Shared archetype feats' : titleCase(a) + ' archetype');
+  const viaArch = (x) => !!x.via && !(x.rec.traits || []).includes(build.class);
   const canTake = (x) => x.ok || (build.options?.ignorePrereqs && x.reasons.every((r) => r === 'Prerequisites not met'));
   const all = engine.featOptions(build, slot).filter((x) => showRare || x.rec.rarity === 'common' || x.rec.slug === current);
   const items = all.map((x) => {
     const ok = canTake(x);
     return {
-      key: x.rec.slug, name: x.rec.name, level: x.rec.level, rarity: x.rec.rarity, rec: x.rec, x, disabled: !ok,
+      key: x.rec.slug, name: x.rec.name, level: viaArch(x) ? (x.rec.addArch.find((a) => a.a === x.via)?.l ?? x.rec.level) : x.rec.level, rarity: x.rec.rarity, rec: x.rec, x, disabled: !ok,
       badge: rarityBadge(x.rec) + (x.rec.action && x.rec.action !== 'passive' ? ` <span style="color:var(--accent);font-size:12px">${actionGlyph(x.rec)}</span>` : ''),
-      group: !ok ? 'Not available' : (x.rec.arch && (slot.type === 'archetype' || slot.type === 'class')) ? titleCase(x.rec.arch) + ' archetype' : 'Level ' + x.rec.level,
-      meta: ok ? (x.pre.unknown ? 'Check prerequisites with your GM' : (x.rec.arch && slot.type !== 'archetype' ? 'Available · archetype' : 'Available')) : esc(x.reasons.join(' · ')),
+      group: !ok ? 'Not available' : ((x.via || x.rec.arch) && (slot.type === 'archetype' || slot.type === 'class') && (x.via ? viaArch(x) : true)) ? archGroup(x.via || x.rec.arch) : 'Level ' + x.rec.level,
+      meta: ok ? (x.pre.unknown ? 'Check prerequisites with your GM' : x.via && viaArch(x) ? 'Available · additional feat' : (x.rec.arch && slot.type !== 'archetype' ? 'Available · archetype' : 'Available')) : esc(x.reasons.join(' · ')),
       metaClass: ok ? (x.pre.unknown ? 'warn' : 'ok') : 'bad',
     };
   });
@@ -104,7 +107,7 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   items.sort((a, b) => (a.disabled - b.disabled));
   // Dedications and the feats that follow them get tabs of their own, each with how many you can take.
   const isDed = (i) => (i.rec.traits || []).includes('dedication');
-  const isArch = (i) => (i.rec.traits || []).includes('archetype');
+  const isArch = (i) => (i.rec.traits || []).includes('archetype') || viaArch(i.x);
   const counted = (label, test) => { const n = items.filter((i) => !i.disabled && test(i)).length; return `${label} · ${n}`; };
   const dedChip = { id: 'ded', label: counted('Dedications', isDed), test: isDed };
   const archChip = { id: 'arch', label: counted('Archetype feats', (i) => isArch(i) && !isDed(i)), test: (i) => isArch(i) && !isDed(i) };

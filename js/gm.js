@@ -12,6 +12,7 @@ import { limitedList, innateList, innateGroups, dailyList, consumables, freqText
 import { portraitSrc } from './portrait.js';
 import { loadRunes } from './runes.js';
 import { openCheatSheet } from './gm-cheat.js';
+import { allProblems, allTodos } from './todo.js';
 
 (async () => {
 const $ = (s, r = document) => r.querySelector(s);
@@ -411,6 +412,7 @@ function partyHtml() {
         : (() => { const v = Object.values(e.ranks); return `<span title="${esc(e.label)}: spell slots left">${esc(e.label.replace(/ archetype$/, ''))} ${v.reduce((a, x) => a + x[0], 0)}/${v.reduce((a, x) => a + x[1], 0)}</span>`; })())).join('')}</div>
       ${spentLine(p)}
       ${p.state.conditions?.length ? `<div class="gm-conds">${condChips(p.state.conditions)}</div>` : ''}
+      ${(() => { const bad = allProblems(ch).length, todo = allTodos(ch, p.build).length; return bad || todo ? `<div class="gm-issues">${bad ? `<span class="gm-cond bad" title="Rules broken in the build: open the character to see what">⚠ ${bad} build ${bad === 1 ? 'issue' : 'issues'}</span>` : ''}${todo ? `<span class="gm-cond" title="Choices the player hasn't made yet: open the character to see what">${todo} to choose</span>` : ''}</div>` : ''; })()}
       ${compLines(p).filter((c) => !c.shared).map((c) => `<div class="gm-comp"><span>${c.kind === 'familiar' ? '✦' : '🐾'} ${esc(c.name)}</span><span class="mono"><b>${c.cur}</b>/${c.max}${c.temp ? ` <span class="gm-temp">+${c.temp}</span>` : ''} · AC ${c.ac}</span></div>`).join('')}
     </button>`;
   }).join('');
@@ -455,6 +457,8 @@ function openPc(p) {
       ${lim.length ? `<div><h3 class="inv-h">Limited-use abilities</h3>${lim.map((x) => `<div class="gm-lim ${x.used >= x.max ? 'out' : ''}"><span>${x.ref ? `<a class="ref" data-ref="${esc(x.ref.slice(1))}">${esc(x.name)}</a>` : esc(x.name)} <span class="muted small">${esc(freqText(x))}</span></span><b>${x.used >= x.max ? 'used' : `${x.max - x.used}/${x.max}`}</b></div>`).join('')}</div>` : ''}
       ${cons.total ? `<div><h3 class="inv-h">Consumables</h3>${cons.groups.filter((g) => g.kind !== 'ammo').map((g) => `<p class="small"><span class="muted">${esc(g.label)}</span><br>${g.items.map((i) => `${esc(i.name)}${i.qty > 1 ? ` <b>×${i.qty}</b>` : ''}`).join(', ')}</p>`).join('')}${cons.groups.filter((g) => g.kind === 'ammo').map((g) => `<p class="small muted">Ammunition: ${g.items.map((i) => `${esc(i.name)} ×${i.qty}`).join(', ')}</p>`).join('')}</div>` : ''}
     </div>` : ''}
+    ${(() => { const bad = allProblems(ch), todo = allTodos(ch, p.build); return (bad.length ? `<div class="gm-issue-box"><h3 class="inv-h">Build check</h3><ul>${bad.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p class="muted small">The player can fix these in the builder, where they're marked in red.</p></div>` : '')
+      + (todo.length ? `<div class="gm-issue-box todo"><h3 class="inv-h">Still to choose</h3><ul>${todo.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''); })()}
     <div class="row end" style="margin-top:12px"><a class="btn" href="${activeParty && store.user ? `sheet.html?party=${encodeURIComponent(activeParty)}&member=${encodeURIComponent(p.rec.id)}` : `sheet.html?id=${encodeURIComponent(p.rec.id)}`}">Open full sheet</a></div>`;
   wireRefs(db, m.body);
 }

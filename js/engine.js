@@ -205,14 +205,21 @@ export class Engine {
         }
       }
       if (slot.mentalSkill && !mentalSkillFeat(rec)) reasons.push('Skillful Lessons: needs an Int, Wis or Cha skill');
-      out.push({ rec, pre, ok: reasons.length === 0, reasons });
+      const via = this._viaArchetype(rec, slot, ch);
+      if (via && !(rec.traits || []).includes(ch.class?.slug)) {
+        const ded = db.list('feats').find((r) => r.arch === via && (r.traits || []).includes('dedication'));
+        pre = { ...pre, results: [{ text: (ded?.name || via) + ' (an additional feat for this archetype)', ok: true }, ...pre.results] };
+      }
+      out.push({ rec, pre, ok: reasons.length === 0, reasons, via });
     }
     // Class slots: your class feats first, then archetype feats. Archetype slots: grouped by archetype, dedication first.
-    const isArch = (r) => (r.traits || []).includes('archetype') ? 1 : 0;
+    const cls = ch.class?.slug;
+    // An additional feat taken through an archetype sits with that archetype (unless it's one of your own class feats).
+    const isArch = (x) => ((x.rec.traits || []).includes('archetype') || (x.via && !(x.rec.traits || []).includes(cls)) ? 1 : 0);
     const isDed = (r) => (r.traits || []).includes('dedication') ? 0 : 1;
     out.sort((a, b) => (b.ok - a.ok)
-      || (slot.type === 'class' ? isArch(a.rec) - isArch(b.rec) : 0)
-      || (slot.type === 'archetype' || (slot.type === 'class' && isArch(a.rec)) ? (a.rec.arch || '').localeCompare(b.rec.arch || '') || isDed(a.rec) - isDed(b.rec) : 0)
+      || (slot.type === 'class' ? isArch(a) - isArch(b) : 0)
+      || (slot.type === 'archetype' || (slot.type === 'class' && isArch(a)) ? (a.via || a.rec.arch || '').localeCompare(b.via || b.rec.arch || '') || isDed(a.rec) - isDed(b.rec) : 0)
       || (b.rec.level - a.rec.level) || a.rec.name.localeCompare(b.rec.name));
     return out;
   }
@@ -220,14 +227,15 @@ export class Engine {
   // -------------------------------------------------------------------------------- internals
   _fitsSlot(rec, slot, ch) {
     const t = rec.traits || [];
-    if (rec.level > slot.level) return false;
+    const via = this._viaArchetype(rec, slot, ch);
+    if (rec.level > slot.level && !via) return false;
     switch (slot.type) {
       case 'ancestry':
         return rec.cat === 'ancestry' && t.some((x) => ch.ancestryTraits.has(x));
       case 'class':
-        return rec.cat === 'class' && (t.includes(ch.class?.slug) || t.includes('archetype'));
+        return (rec.level <= slot.level && rec.cat === 'class' && (t.includes(ch.class?.slug) || t.includes('archetype'))) || !!via;
       case 'archetype':
-        return t.includes('archetype');
+        return (rec.level <= slot.level && t.includes('archetype')) || !!via;
       case 'skill':
         return rec.cat === 'skill';
       case 'general':
@@ -235,6 +243,19 @@ export class Engine {
       default:
         return false;
     }
+  }
+
+  /** An archetype's "additional feat" (Quick Draw for a dual-weapon warrior, at 4th) that this slot can take: the
+   *  archetype it comes through, once you have that archetype's dedication and the slot is at its level. */
+  _viaArchetype(rec, slot, ch) {
+    if (!rec.addArch || (slot.type !== 'archetype' && slot.type !== 'class')) return null;
+    this._dedSets ||= new WeakMap();
+    let have = this._dedSets.get(ch);
+    if (!have) {
+      have = new Set((ch.feats || []).filter((f) => (f.rec.traits || []).includes('dedication') && f.rec.arch).map((f) => f.rec.arch));
+      this._dedSets.set(ch, have);
+    }
+    return rec.addArch.find((x) => x.l <= slot.level && have.has(x.a))?.a || null;
   }
 
   /** The artifact an archetype feat needs, for archetypes entered by investing an artifact rather than by a
@@ -265,7 +286,7 @@ export class Engine {
       this._dedArch = new Map();
       for (const r of this.db.list('feats')) if ((r.traits || []).includes('dedication') && r.arch) this._dedArch.set(r.name.toLowerCase().replace(/ dedication$/, ''), r.arch);
     }
-    const out = new Set();
+    const out = new Set((rec.addArch || []).map((x) => x.a));
     if (rec.arch && rec.arch !== 'shared-archetype-feats') out.add(rec.arch);
     for (const p of rec.prereq || []) {
       const parts = String(p).split(/\bDedication\b/);

@@ -2,6 +2,7 @@
 // Level 1 is character creation; every later level has its own tab with just that level's choices.
 // Every pick opens in the drawer. Spells, Equipment and Details have their own sections.
 import { characterValues } from './formula.js';
+import * as T from './todo.js';
 import { DB, refOf } from './data.js';
 import { Engine, newBuild, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
@@ -157,60 +158,29 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 // ------------------------------------------------------------------ what's left at each level
-const featureLevel = (slug) => (ch.class?.items || []).find((i) => refParts(i.ref)[1] === slug)?.level || 1;
-function keyLevel(key) {
-  const root = key.split('>')[0].split('#')[0];
-  if (root.startsWith('cf:')) return featureLevel(root.slice(3));
-  if (root.startsWith('feat:')) return ch.slots.find((s) => s.id === root.slice(5))?.level || 1;
-  return 1;
-}
-function boostDone(slot) {
-  const b = build.boosts;
-  if (slot.id === 'ancestry') return slot.options.every((_, i) => b.ancestry[i]);
-  if (slot.id === 'ancestryAlt') return (b.ancestryAlt || []).filter(Boolean).length >= 2;
-  if (slot.id === 'background') return slot.options.every((o, i) => o.length <= 1 || b.background[i]);
-  if (slot.id === 'class') return (slot.options[0] || []).length <= 1 || !!b.class;
-  return (b[slot.id] || []).filter(Boolean).length >= 4;
-}
-const boostSlotsAt = (lv) => ch.boostSlots.filter((x) => (lv === 1 ? (!/^\d+$/.test(x.id) || x.id === '1') : x.id === String(lv)));
-function classSkillsLeft() { return Math.max(0, ch.classSkillPicks - (build.skills.class || []).filter(Boolean).length); }
-function intLeft(lv) { return Math.max(0, (ch.intPicks[lv] || 0) - (build.skills.int[lv] || []).filter(Boolean).length); }
-function langsLeft() { return Math.max(0, ch.languageSlots - (build.languages || []).filter(Boolean).length); }
-function levelTodos(n) {
-  const t = [];
-  if (n === 1) {
-    if (!build.ancestry) t.push('Ancestry');
-    if (build.ancestry && !build.heritage) t.push('Heritage');
-    if (!build.background) t.push('Background');
-    if (!build.class) t.push('Class');
-    if (ch.class && classSkillsLeft()) t.push('Class skills');
-    if (langsLeft()) t.push('Languages');
-  }
-  for (const s of boostSlotsAt(n)) if (!boostDone(s)) t.push(s.label);
-  if (intLeft(n)) t.push('Intelligence skills');
-  if (ch.increaseLevels.includes(n) && !build.skills.inc[n]) t.push('Skill increase');
-  for (const s of ch.slots.filter((x) => x.level === n)) if (!build.feats[s.id]) t.push(s.label);
-  for (const d of ch.dedicationProblems || []) if (d.level === n) t.push(`${d.name}: too soon after ${d.prevName}`);
-  for (const c of ch.pending) if (keyLevel(c.key) === n) t.push(c.prompt);
-  return t;
-}
-function spellTodo() {
-  const s = ch.spellcasting;
-  return s.entries.reduce((n, e) => n + e.warnings.length, 0) + s.picks.filter((p) => !p.value).length;
-}
+const keyLevel = (key) => T.keyLevel(ch, key);
+const boostDone = (slot) => T.boostDone(build, slot);
+const boostSlotsAt = (lv) => T.boostSlotsAt(ch, lv);
+const classSkillsLeft = () => T.classSkillsLeft(ch, build);
+const intLeft = (lv) => T.intLeft(ch, build, lv);
+const langsLeft = () => T.langsLeft(ch, build);
+const levelTodos = (n) => T.todosAt(ch, build, n);
+const levelProblems = (n) => T.problemsAt(ch, n);
+const spellTodo = () => T.spellTodo(ch);
 
 // ------------------------------------------------------------------ chrome: context, section switcher, stats, level rail
 function renderChrome() {
   $('#ctx').textContent = [build.name || 'New character', `Level ${ch.level}${ch.class ? ' ' + ch.class.name : ''}`].join(' · ');
   const v = view();
   const st = spellTodo();
-  const buildLeft = Array.from({ length: ch.level }, (_, i) => levelTodos(i + 1).length).reduce((a, b) => a + b, 0);
+  const buildLeft = Array.from({ length: ch.level }, (_, i) => levelTodos(i + 1).length + levelProblems(i + 1).length).reduce((a, b) => a + b, 0);
+  const buildBad = Array.from({ length: ch.level }, (_, i) => levelProblems(i + 1).length).some(Boolean);
   $('#seg').innerHTML = [
-    ['level-' + currentLevel, 'Build', v.kind === 'build', buildLeft, 'data-build'],
+    ['level-' + currentLevel, 'Build', v.kind === 'build', buildLeft, 'data-build', buildBad],
     ...(ch.spellcasting.any ? [['spells', 'Spells', v.kind === 'spells', st, '']] : []),
     ['gear', 'Equipment', v.kind === 'gear', 0, ''],
     ['details', 'Details', v.kind === 'details', 0, ''],
-  ].map(([h, l, cur, n, attr]) => `<a href="#${h}" ${attr} ${cur ? 'aria-current="page"' : ''}>${l}${n ? `<span class="count" aria-label="${n} to do">${n}</span>` : ''}</a>`).join('');
+  ].map(([h, l, cur, n, attr, bad]) => `<a href="#${h}" ${attr} ${cur ? 'aria-current="page"' : ''}>${l}${n ? `<span class="count ${bad ? 'bad' : ''}" aria-label="${n} to do${bad ? ', with rule problems' : ''}">${n}</span>` : ''}</a>`).join('');
   const e0 = ch.spellcasting.entries[0];
   const ss = (k, v2, cls = '') => `<span class="ss ${cls}"><span class="k">${k}</span><span class="v">${v2}</span></span>`;
   $('#stats').innerHTML = [ss('HP', ch.hp.max), ss('AC', ch.ac.total), ss('Fort', signed(ch.saves.fortitude.total)), ss('Ref', signed(ch.saves.reflex.total)), ss('Will', signed(ch.saves.will.total)),
@@ -223,8 +193,8 @@ function renderChrome() {
   if (v.kind === 'build') {
     let html = '';
     for (let n = 1; n <= ch.level; n++) {
-      const todo = levelTodos(n).length;
-      html += `<a class="lv-chip" href="#level-${n}" data-level="${n}" ${currentLevel === n ? 'aria-current="true"' : ''} aria-label="Level ${n}${todo ? `, ${todo} to choose` : ', done'}">${n}<span class="dot ${todo ? 'todo' : ''}"></span></a>`;
+      const todo = levelTodos(n).length, bad = levelProblems(n).length;
+      html += `<a class="lv-chip" href="#level-${n}" data-level="${n}" ${currentLevel === n ? 'aria-current="true"' : ''} aria-label="Level ${n}${bad ? `, ${bad} rule problem${bad > 1 ? 's' : ''}` : ''}${todo ? `, ${todo} to choose` : bad ? '' : ', done'}">${n}<span class="dot ${bad ? 'bad' : todo ? 'todo' : ''}"></span></a>`;
     }
     if (ch.level < 20) html += `<button type="button" class="lv-chip add" id="addLevel" title="Add level ${ch.level + 1}">+ ${ch.level + 1}</button>`;
     rail.innerHTML = html;
@@ -730,7 +700,7 @@ function pickChooseOne(key) {
 
 // ------------------------------------------------------------------ the planner: every level, one under another
 function levelSection(n) {
-  const todos = levelTodos(n);
+  const todos = levelTodos(n), problems = levelProblems(n);
   const cls = ch.class;
   let rows = '';
   if (n === 1) {
@@ -794,10 +764,10 @@ function levelSection(n) {
   const hp = n === 1 ? ch.hp.max - (ch.level - 1) * ((cls?.hp || 0) + ch.attrs.con) : (cls?.hp || 0) + ch.attrs.con;
   const features = n > 1 ? (cls?.items || []).filter((i) => i.level === n) : [];
   return `<section class="lvl-sec" id="lvl-${n}" data-level="${n}" aria-labelledby="lvlh-${n}">
-    <header class="lvl-bar ${todos.length ? '' : 'done'}"><span class="lvl-badge">${n}</span>
+    <header class="lvl-bar ${todos.length || problems.length ? '' : 'done'} ${problems.length ? 'bad' : ''}"><span class="lvl-badge">${n}</span>
       <div class="lvl-titles"><h2 id="lvlh-${n}">Level ${n}${n === 1 ? ' <span class="muted" style="font-weight:500;font-size:14px">· character creation</span>' : ''}</h2>
         <div class="gain-chips">${cls ? `<span class="gain-chip">+${Math.max(0, hp)} HP</span>` : ''}${features.map((f) => `<span class="gain-chip feature" data-show="${esc(f.ref)}" role="button" tabindex="0">${esc(f.name.replace(/^\(Choice\) /, ''))}</span>`).join('')}</div></div>
-      <span class="lvl-status ${todos.length ? 'warn' : 'ok'}" title="${esc(todos.join(', '))}">${todos.length ? `${todos.length} to choose` : '✓ Done'}</span></header>
+      <span class="lvl-status-wrap">${problems.length ? `<span class="lvl-status bad" title="${esc(problems.join('; '))}">${problems.length} ${problems.length > 1 ? 'problems' : 'problem'}</span>` : ''}${todos.length || !problems.length ? `<span class="lvl-status ${todos.length ? 'warn' : 'ok'}" title="${esc(todos.join(', '))}">${todos.length ? `${todos.length} to choose` : '✓ Done'}</span>` : ''}</span></header>
     <div class="lvl-list">${rows}</div></section>`;
 }
 function summaryHtml() {
@@ -958,11 +928,7 @@ function openFormulaPicker(after) {
 }
 
 RENDER.details = (root) => {
-  const w = [];
-  for (let n = 1; n <= ch.level; n++) for (const t of levelTodos(n)) w.push(`Level ${n}: ${t}`);
-  for (const p of ch.prereqProblems) w.push(`${p.feat}: prerequisites not met`);
-  const st = spellTodo();
-  if (st) w.push(`Spells: ${st} to choose`);
+  const bad = T.allProblems(ch), w = T.allTodos(ch, build);
   root.insertAdjacentHTML('beforeend', `
   <div class="lvl-head"><div><h1>Details</h1><div class="lvl-sub">Name, table options, notes and export</div></div></div>
   <div class="planner">
@@ -979,7 +945,8 @@ RENDER.details = (root) => {
       <label class="check"><input type="checkbox" id="optRare" ${build.options.showRare ? 'checked' : ''}><span><b>Show uncommon and rare options</b><br><span class="muted small">Ask your GM before taking them.</span></span></label>
       <label class="check"><input type="checkbox" id="optPre" ${build.options.ignorePrereqs ? 'checked' : ''}><span><b>Allow feats without meeting prerequisites</b><br><span class="muted small">For GM-approved exceptions.</span></span></label>
       ${ch.ownedSlugs?.has('sticky-bomb') ? `<label class="check"><input type="checkbox" id="optSticky" ${build.options.legacyStickyBomb !== false ? 'checked' : ''}><span><b>Pre-remaster Sticky Bomb</b><br><span class="muted small">On by default. Persistent damage equals the splash the bomb actually deals (with Field Discovery and Expanded Splash). Untick for the remaster rule: the splash in the bomb's stat block.</span></span></label>` : ''}</div>`)}
-    ${group('Still to do', w.length ? `<ul class="small" style="margin:4px 12px 10px;padding-left:16px">${[...new Set(w)].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty-note ok">✓ Everything is filled in.</p>')}
+    ${bad.length ? group('Rule problems', `<ul class="small bad" style="margin:4px 12px 10px;padding-left:16px">${[...new Set(bad)].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+    ${group('Still to do', w.length ? `<ul class="small warn" style="margin:4px 12px 10px;padding-left:16px">${[...new Set(w)].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty-note ok">✓ Everything is filled in.</p>')}
     ${group('Export', `<div class="pad"><p class="small muted" style="margin-top:0">Download this character as a file you can import again later or send to your GM.</p><button type="button" class="btn" id="exportBtn">Download JSON</button></div>`)}
   </div>`);
   const bind = (id, fn) => { $(id).onchange = (e) => { fn(e.target); update(); }; };
