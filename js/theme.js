@@ -7,7 +7,7 @@ const SKIN_KEY = 'pf2e.skin';
 export const SKINS = [
   { id: '', name: 'Default', mode: null, color: null, note: 'The standard look, light or dark' },
   { id: 'tome', name: 'Tome', mode: 'light', color: '#f4ead2', note: 'Old manuscript, notes in the margins' },
-  { id: 'grove', name: 'Grove', mode: 'dark', color: '#20160e', note: 'Wood, vines and leaves' },
+  { id: 'grove', name: 'Grove', mode: 'dark', color: '#1a1610', note: 'An old forest at golden hour: leaves, vines and fireflies' },
   { id: 'cosmos', name: 'Cosmos', mode: 'dark', color: '#0d0b1c', note: 'Stars, a ringed world and the void' },
   { id: 'alchemy', name: 'Alchemy', mode: 'dark', color: '#0c181b', note: 'A laboratory: glassware, formulas and medicine' },
   { id: 'steel', name: 'Blood & Steel', mode: 'dark', color: '#111316', note: 'Blades, blood and sharp edges' },
@@ -16,6 +16,7 @@ export const SKINS = [
   { id: 'mirror', name: 'Mirrorshard', mode: 'dark', color: '#11101a', note: 'Shattered mirrors, glass and fractured reality' },
   { id: 'clockwork', name: 'Clockwork', mode: 'dark', color: '#17110b', note: 'Brass and cogs, and the threads of Fate' },
   { id: 'eclipse', name: 'Eclipse', mode: 'dark', color: '#060608', note: 'A black sun, a white corona and white flame' },
+  { id: 'abyss', name: 'Abyssal Depths', mode: 'dark', color: '#051321', note: 'The deep ocean: glowing jellyfish, rising bubbles, light from far above' },
 ];
 const saved = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
 // The theme picker is hidden until it's unlocked on a device (a secret: tap the "App & offline" title 5 times).
