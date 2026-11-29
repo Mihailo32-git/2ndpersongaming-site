@@ -102,15 +102,25 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   });
   // Available first, keeping the engine's order inside each group.
   items.sort((a, b) => (a.disabled - b.disabled));
-  const chips = slot.type === 'class' ? [{ id: 'all', label: 'All' }, { id: 'class', label: cls?.name || 'Class', test: (i) => !(i.rec.traits || []).includes('archetype') }, { id: 'arch', label: 'Archetype', test: (i) => (i.rec.traits || []).includes('archetype') }]
+  // Dedications and the feats that follow them get tabs of their own, each with how many you can take.
+  const isDed = (i) => (i.rec.traits || []).includes('dedication');
+  const isArch = (i) => (i.rec.traits || []).includes('archetype');
+  const counted = (label, test) => { const n = items.filter((i) => !i.disabled && test(i)).length; return `${label} · ${n}`; };
+  const dedChip = { id: 'ded', label: counted('Dedications', isDed), test: isDed };
+  const archChip = { id: 'arch', label: counted('Archetype feats', (i) => isArch(i) && !isDed(i)), test: (i) => isArch(i) && !isDed(i) };
+  const chips = slot.type === 'class' ? [{ id: 'all', label: 'All' }, { id: 'class', label: cls?.name || 'Class', test: (i) => !isArch(i) }, dedChip, archChip]
     : slot.type === 'general' ? [{ id: 'all', label: 'All' }, { id: 'general', label: 'General', test: (i) => i.rec.cat === 'general' }, { id: 'skill', label: 'Skill', test: (i) => i.rec.cat === 'skill' }]
-    : slot.type === 'archetype' ? [{ id: 'all', label: 'All' }, { id: 'ded', label: 'Dedications', test: (i) => (i.rec.traits || []).includes('dedication') }] : [];
+    : slot.type === 'archetype' ? [dedChip, archChip] : [];
+  // Open on the tab holding the current choice; for an empty archetype slot, on archetype feats once you have some to take.
+  const cur = items.find((i) => i.key === current);
+  const chip = slot.type !== 'archetype' ? (cur && slot.type === 'class' && isArch(cur) ? (isDed(cur) ? 'ded' : 'arch') : undefined)
+    : cur ? (isDed(cur) ? 'ded' : 'arch') : (items.some((i) => !i.disabled && isArch(i) && !isDed(i)) ? 'arch' : 'ded');
   return openDrawer({
     title: `${SLOT_TITLE[slot.type] || slot.label} · level ${slot.level}`, subtitle: `${items.filter((i) => !i.disabled).length} available`,
-    db, items, selected: current, chips, hideDisabled: true, placeholder: 'Search feats…', onClose,
+    db, items, selected: current, chips, chip, hideDisabled: true, placeholder: 'Search feats…', onClose,
     detail: (it) => {
       const x = it.x;
-      return recDetail(it.rec, `${it.rec.prereq?.length ? `<p class="small"><b>Prerequisites</b> ${x.pre.results.map((r) => `<span class="${r.ok === false ? 'bad' : r.ok === null ? 'warn' : 'ok'}">${esc(r.text)}${r.via ? ` <span class="muted">(${esc(r.via)})</span>` : ''}${r.ok === false ? ' ✗' : r.ok === null ? ' ?' : ' ✓'}</span>`).join('; ')}</p>` : ''}
+      return recDetail(it.rec, `${x.pre.results.length ? `<p class="small"><b>Prerequisites</b> ${x.pre.results.map((r) => `<span class="${r.ok === false ? 'bad' : r.ok === null ? 'warn' : 'ok'}">${esc(r.text)}${r.via ? ` <span class="muted">(${esc(r.via)})</span>` : ''}${r.ok === false ? ' ✗' : r.ok === null ? ' ?' : ' ✓'}</span>`).join('; ')}</p>` : ''}
         ${x.reasons.length ? `<p class="bad small">${esc(x.reasons.join(' · '))}</p>` : ''}`);
     },
     textRef: (it) => refOf(it.rec),

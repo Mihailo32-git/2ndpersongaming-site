@@ -177,18 +177,33 @@ export class Engine {
     const taken = new Map();
     for (const f of this.compute(build).feats) taken.set(f.rec.slug, (taken.get(f.rec.slug) || 0) + 1);
     const out = [];
-    const dedicationBlock = this._dedicationBlock(build, slot);
     for (const rec of db.list('feats')) {
       if (!this._fitsSlot(rec, slot, ch)) continue;
       if (q && !rec.name.toLowerCase().includes(q)) continue;
-      const pre = checkAll(rec.prereq, ch, db, rec);
+      let pre = checkAll(rec.prereq, ch, db, rec);
+      // Artifact archetypes (Gelid Shard, Splinter of Finality, Ursine Avenger Hood) have no dedication: their feats
+      // are open only to whoever carries the artifact.
+      const art = this._artifactArch(rec);
+      if (art) {
+        const has = (build.inventory || []).some((it) => it.ref === art.ref);
+        pre = { ...pre, ok: pre.ok && has, results: [{ text: `The ${art.name} invested (an artifact your GM gives you)`, ok: has }, ...pre.results] };
+      }
       const max = rec.max ?? 1;
       const already = (taken.get(rec.slug) || 0) - (build.feats[slot.id] === rec.slug ? 1 : 0);
       const reasons = [];
       if (!pre.ok) reasons.push('Prerequisites not met');
       if (already >= max) reasons.push('Already taken');
       if (rec.onlyL1 && slot.level > 1) reasons.push('Only at 1st level');
-      if ((rec.traits || []).includes('dedication') && dedicationBlock) reasons.push(dedicationBlock);
+      if ((rec.traits || []).includes('dedication') && rec.arch) {
+        // Judge the whole build with this dedication in the slot, so a dedication already taken at a later level counts too.
+        const issues = this._dedicationIssues({ ...build.feats, [slot.id]: rec.slug }).filter((i) => i.id === slot.id || i.prev === slot.id);
+        for (const i of issues) {
+          const other = i.id === slot.id ? { name: i.prevName + ' Dedication', level: i.prevLevel } : { name: i.name, level: i.level };
+          reasons.push(other.level === slot.level ? `${other.name} is already taken at level ${slot.level}`
+            : i.id === slot.id ? `Take two more ${i.prevName} feats before another dedication`
+            : `Your ${i.name} at level ${i.level} needs two ${rec.name.replace(/ Dedication$/, '')} feats before it`);
+        }
+      }
       if (slot.mentalSkill && !mentalSkillFeat(rec)) reasons.push('Skillful Lessons: needs an Int, Wis or Cha skill');
       out.push({ rec, pre, ok: reasons.length === 0, reasons });
     }
@@ -222,19 +237,73 @@ export class Engine {
     }
   }
 
-  /** "You can't select another dedication feat until you have gained two other feats from your current archetype." */
-  _dedicationBlock(build, slot) {
-    const db = this.db;
-    const byLevel = Object.entries(build.feats)
-      .map(([id, slug]) => ({ id, level: Number(id.split('-').pop()), rec: db.get('@feats/' + slug) }))
-      .filter((f) => f.rec && f.level <= slot.level && f.id !== slot.id)
-      .sort((a, b) => a.level - b.level);
-    for (const d of byLevel) {
-      if (!(d.rec.traits || []).includes('dedication') || !d.rec.arch) continue;
-      const others = byLevel.filter((f) => f.rec.arch === d.rec.arch && f !== d && f.level >= d.level && !(f.rec.traits || []).includes('dedication')).length;
-      if (others < 2) return `Take two more ${d.rec.name.replace(/ Dedication$/, '')} feats before another dedication`;
+  /** The artifact an archetype feat needs, for archetypes entered by investing an artifact rather than by a
+   *  dedication: no dedication feat, and none of its feats asks for one. { ref, name } or null. */
+  _artifactArch(rec) {
+    if (!rec.arch || rec.arch === 'shared-archetype-feats' || !(rec.traits || []).includes('archetype')) return null;
+    if (!this._artifactArchs) {
+      const feats = this.db.list('feats');
+      const withDed = new Set(feats.filter((r) => (r.traits || []).includes('dedication') && r.arch).map((r) => r.arch));
+      const asksDed = new Set(feats.filter((r) => r.arch && (r.prereq || []).some((p) => /\bDedication\b/.test(String(p)))).map((r) => r.arch));
+      const small = new Set(['of', 'the', 'and', 'a', 'an']);
+      this._artifactArchs = new Map();
+      for (const r of feats) {
+        if (!r.arch || r.arch === 'shared-archetype-feats' || withDed.has(r.arch) || asksDed.has(r.arch) || this._artifactArchs.has(r.arch)) continue;
+        const name = r.arch.split('-').map((w, i) => (i && small.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
+        this._artifactArchs.set(r.arch, { ref: '@equipment/' + r.arch, name });
+      }
     }
-    return null;
+    return this._artifactArchs.get(rec.arch) || null;
+  }
+
+  /** Archetypes a feat counts toward: its own, plus each one whose dedication its prerequisites name
+   *  (shared feats such as Evasiveness: "Rogue Dedication or Swashbuckler Dedication"). */
+  _featArchs(rec) {
+    this._archCache ||= new Map();
+    if (this._archCache.has(rec.slug)) return this._archCache.get(rec.slug);
+    if (!this._dedArch) {
+      this._dedArch = new Map();
+      for (const r of this.db.list('feats')) if ((r.traits || []).includes('dedication') && r.arch) this._dedArch.set(r.name.toLowerCase().replace(/ dedication$/, ''), r.arch);
+    }
+    const out = new Set();
+    if (rec.arch && rec.arch !== 'shared-archetype-feats') out.add(rec.arch);
+    for (const p of rec.prereq || []) {
+      const parts = String(p).split(/\bDedication\b/);
+      // Every piece before a "Dedication" ends in one or more names: "Acrobat, Celebrity, Dandy, or Gladiator".
+      for (const part of parts.slice(0, -1)) {
+        for (const chunk of part.split(/,|\bor\b|\band\b/)) {
+          const words = chunk.trim().split(/\s+/).filter(Boolean);
+          for (let n = Math.min(4, words.length); n >= 1; n--) {
+            const a = this._dedArch.get(words.slice(-n).join(' ').toLowerCase());
+            if (a) { out.add(a); break; }
+          }
+        }
+      }
+    }
+    this._archCache.set(rec.slug, out);
+    return out;
+  }
+
+  /** "You can't select another dedication feat until you have gained two other feats from your current archetype."
+   *  Each dedication after the first is checked against the one before it: [{ id, prev, name, prevName, level, have }]. */
+  _dedicationIssues(feats) {
+    const list = Object.entries(feats || {})
+      .map(([id, slug]) => ({ id, level: Number(id.split('-').pop()), rec: slug ? this.db.get('@feats/' + slug) : null }))
+      .filter((f) => f.rec);
+    const isDed = (f) => !!((f.rec.traits || []).includes('dedication') && f.rec.arch);
+    // Within a level, the other feats come first: one of them can be the second feat the earlier archetype needs.
+    list.sort((a, b) => a.level - b.level || isDed(a) - isDed(b));
+    const out = [];
+    let cur = null;
+    for (const f of list) {
+      if (!isDed(f)) continue;
+      if (cur) {
+        const have = list.filter((g) => !isDed(g) && g.level >= cur.level && g.level <= f.level && this._featArchs(g.rec).has(cur.rec.arch)).length;
+        if (have < 2) out.push({ id: f.id, prev: cur.id, name: f.rec.name, prevName: cur.rec.name.replace(/ Dedication$/, ''), level: f.level, prevLevel: cur.level, have });
+      }
+      cur = f;
+    }
+    return out;
   }
 
   _pass(build, state, seedOptions, prevFlags = null) {
@@ -1232,10 +1301,16 @@ export class Engine {
       if (rec && n > (rec.max ?? 1)) ch.warnings.push(`${rec.name} is taken ${n} times (allowed ${rec.max ?? 1})`);
     }
     if (armor && !(R.defenses[armor.rec.cat] > 0)) ch.warnings.push(`Not trained in ${armor.rec.cat} armor — no proficiency bonus to AC while wearing ${armor.rec.name}`);
+    // Dedications taken too soon after the last one (an import, or one picked before an earlier level was filled in).
+    const inBuild = Object.fromEntries(Object.entries(ch.build.feats || {}).filter(([id]) => Number(id.split('-').pop()) <= L));
+    ch.dedicationProblems = this._dedicationIssues(inBuild).map((i) => ({ ...i, text: `${i.name} (level ${i.level}): take two more ${i.prevName} feats first — you have ${i.have}` }));
+    for (const p of ch.dedicationProblems) ch.warnings.push(p.text);
     ch.prereqProblems = [];
     if (!ch.build.options?.ignorePrereqs) {
       for (const f of ch.feats.filter((f) => f.slot)) {
-        const res = checkAll(f.rec.prereq, ch, db, f.rec);
+        let res = checkAll(f.rec.prereq, ch, db, f.rec);
+        const art = this._artifactArch(f.rec);
+        if (art && !(ch.build.inventory || []).some((it) => it.ref === art.ref)) res = { ...res, ok: false, results: [{ text: `The ${art.name} invested`, ok: false }, ...res.results] };
         if (!res.ok) ch.prereqProblems.push({ feat: f.rec.name, slot: f.slot, results: res.results });
       }
     }

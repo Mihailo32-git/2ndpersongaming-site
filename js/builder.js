@@ -190,6 +190,7 @@ function levelTodos(n) {
   if (intLeft(n)) t.push('Intelligence skills');
   if (ch.increaseLevels.includes(n) && !build.skills.inc[n]) t.push('Skill increase');
   for (const s of ch.slots.filter((x) => x.level === n)) if (!build.feats[s.id]) t.push(s.label);
+  for (const d of ch.dedicationProblems || []) if (d.level === n) t.push(`${d.name}: too soon after ${d.prevName}`);
   for (const c of ch.pending) if (keyLevel(c.key) === n) t.push(c.prompt);
   return t;
 }
@@ -277,10 +278,12 @@ function featRow(s) {
   const slug = build.feats[s.id];
   const rec = slug ? db.get('@feats/' + slug) : null;
   const problem = ch.prereqProblems.find((p) => p.slot.id === s.id);
+  const ded = (ch.dedicationProblems || []).find((p) => p.id === s.id);
   const granted = rec ? ch.items.filter((i) => i.key.startsWith('feat:' + s.id + '>') && !['actions', 'deities'].includes(i.pack) && i.key.split('>').length === 2) : [];
   const note = rec ? [actionGlyph(rec) ? `<span style="color:var(--accent)">${actionGlyph(rec)}</span>` : '', rec.arch && s.type !== 'archetype' ? esc(titleCase(rec.arch) + ' archetype') : '',
-    granted.length ? 'grants ' + granted.map((g) => esc(g.rec.name)).join(', ') : '', problem ? 'Prerequisites not met' : ''].filter(Boolean).join(' · ') : '';
-  return crow({ label: s.label, value: rec ? esc(rec.name) + rarityBadge(rec) : 'Choose…', note, noteBad: !!problem, todo: !rec, icon: rec ? (s.type[0] || 'F').toUpperCase() : '!', act: { t: 'feat', slot: s.id }, clear: rec ? { t: 'feat', slot: s.id } : null })
+    granted.length ? 'grants ' + granted.map((g) => esc(g.rec.name)).join(', ') : '', problem ? 'Prerequisites not met' : '',
+    ded ? esc(`Too soon: take two more ${ded.prevName} feats first (you have ${ded.have})`) : ''].filter(Boolean).join(' · ') : '';
+  return crow({ label: s.label, value: rec ? esc(rec.name) + rarityBadge(rec) : 'Choose…', note, noteBad: !!(problem || ded), todo: !rec, icon: rec ? (s.type[0] || 'F').toUpperCase() : '!', act: { t: 'feat', slot: s.id }, clear: rec ? { t: 'feat', slot: s.id } : null })
     + (rec ? choiceRows(ch, ['feat:' + s.id]) : '');
 }
 function featureRows(levelN) {
