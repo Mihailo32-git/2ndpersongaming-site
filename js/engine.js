@@ -91,6 +91,8 @@ class UnionSet {
 
 // Rules a worn item may add to the character (no choices, nothing that changes proficiency).
 const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness'];
+// Conditions whose numbers the engine works out itself (_conditionMods).
+const SHEET_CONDITIONS = ['frightened', 'sickened', 'clumsy', 'enfeebled', 'drained', 'stupefied', 'off-guard', 'fatigued', 'prone', 'encumbered'];
 
 /** Reads "cleric.firstDoctrine" from flags stored either flat ("cleric.firstDoctrine") or nested ({cleric:{…}}). */
 function flagValue(flags, path) {
@@ -401,6 +403,15 @@ export class Engine {
       }
       if (rules.length) this._item(ch, { ...rec, name: rec.name + ' runes', slug: rec.slug + '-runes', rules }, 'runes:' + it.id, rec.name, 1);
     }
+    // Effects on the character (mutagens, spells, feats' effects) work like items: their choices (kept with the effect on
+    // the sheet), granted actions and conditions, extra Strikes, senses, resistances, weaknesses and size all apply.
+    ch.effectSel = {};
+    (state?.effects || []).forEach((e, i) => {
+      const rec = db.get(e.ref);
+      if (!rec) return;
+      ch.effectSel['effect:' + i] = e.sel || {};
+      this._item(ch, rec, 'effect:' + i, rec.name.replace(/^(Spell )?Effect: /, ''), 1);
+    });
 
     this._attributes(ch);
     this._proficiencies(ch);
@@ -541,10 +552,14 @@ export class Engine {
       const flag = r.flag || camelCase(inst.rec.slug);
       const opts = this._choiceOptions(ch, r, inst);
       if (!opts) return;
-      let saved = build.choices?.[inst.key]?.[flag];
+      const isEffect = inst.key.startsWith('effect:');
+      let saved = isEffect ? ch.effectSel?.[inst.key]?.[flag] : build.choices?.[inst.key]?.[flag];
       // Only one option fits this character (Sprite's Spark follows your heritage): it's chosen for you.
       const avail = opts.filter((x) => x.available !== false);
       if (saved === undefined && Array.isArray(r.choices) && avail.length === 1 && opts.length > 1) saved = avail[0].value;
+      // An effect works straight away: its weapon is the first one equipped, a list (Energy Mutagen's energy) its first entry.
+      if (isEffect && (saved === undefined || !opts.some((x) => sameValue(x.value, saved))) && (r.choices?.ownedItems || Array.isArray(r.choices)) && avail.length)
+        saved = (r.choices?.ownedItems && avail.find((x) => x.equipped)) ? avail.find((x) => x.equipped).value : avail[0].value;
       const match = saved !== undefined ? opts.find((x) => sameValue(x.value, saved)) : null;
       // An object option is used as it is now, with any detail it gained since it was saved.
       if (match && match.value && typeof match.value === 'object') saved = match.value;
@@ -562,6 +577,12 @@ export class Engine {
       const uuid = this._subst(r.uuid, ch, inst);
       if (!uuid || uuid.includes('{')) return;
       const child = this._resolve(uuid);
+      // A condition an effect brings (encumbered, clumsy) is applied like the player's own conditions on the sheet; only the
+      // ones that has no rule for (blinded: −4 Perception) keep their own rules.
+      if (child && child._pack === 'conditions' && inst.key.startsWith('effect:') && SHEET_CONDITIONS.includes(child.slug)) {
+        this._item(ch, { ...child, rules: [] }, inst.key + '>' + child.slug, inst.rec.name, depth + 1);
+        return;
+      }
       if (child) this._item(ch, child, inst.key + '>' + child.slug, inst.rec.name, depth + 1);
       return;
     }
@@ -611,7 +632,14 @@ export class Engine {
         return Object.keys(SKILLS).map((s) => ({ value: s, label: titleCase(s), available: true }));
       }
       if (c.config === 'weaponGroups') return WEAPON_GROUPS.map((g) => ({ value: g, label: titleCase(g), available: true }));
-      if (c.ownedItems) return null;
+      // "Select a weapon" (War Blood Mutagen): one of the character's own weapons, by its id in the inventory. Effects only.
+      if (c.ownedItems) {
+        if (!inst.key.startsWith('effect:')) return null;
+        const types = c.types || ['weapon'];
+        return (ch.build.inventory || []).map((it) => ({ it, rec: db.get(it.ref) }))
+          .filter((x) => x.rec && types.includes(x.rec.type) && !(x.rec.traits || []).includes('bomb'))
+          .map((x) => ({ value: x.it.id, label: x.it.name || x.rec.name, equipped: !!x.it.equipped, available: true }));
+      }
       if (c.filter || c.itemType) {
         const type = c.itemType || 'feat';
         const packs = type === 'feat' ? FEAT_PACKS : type === 'spell' ? ['spells'] : type === 'ancestry' ? ['ancestries']
@@ -845,6 +873,8 @@ export class Engine {
       const m = path.match(/^system\.skills\.([\w-]+)\.rank$/);
       if (m) {
         const val = this._value(ch, inst, r.value);
+        // Losing a skill for a while (Silvertongue Mutagen: the skill you chose drops to untrained).
+        if ((r.mode === 'override' || r.mode === 'downgrade') && val === 0 && inst.key.startsWith('effect:')) { (ch.skillDowns ||= []).push({ skill: m[1], src: inst.rec.name }); continue; }
         if (r.mode === 'upgrade' || r.mode === 'override') {
           if (val <= 1) {
             const t = train(m[1], inst.rec.name);
@@ -1023,7 +1053,8 @@ export class Engine {
         }
       }
       if (!value) continue;
-      const mod = { label: r.label || inst.rec.name, value, type: r.type || 'untyped', source: inst.rec.name };
+      const nm = inst.rec.name.replace(/^(Spell )?Effect: /, '');
+      const mod = { label: r.label && !/^PF2E\.|\{item\}/.test(r.label) ? r.label : nm, value, type: r.type || 'untyped', source: nm };
       if (r.damageType && typeof r.damageType === 'string' && !r.damageType.includes('{')) mod.damageType = r.damageType;
       if (adjType) mod.damageType = adjType;
       if (r.damageCategory) mod.category = r.damageCategory;
@@ -1039,6 +1070,11 @@ export class Engine {
   _derive(ch, state) {
     const L = ch.level, A = ch.attrs, R = ch.ranks, db = this.db;
     state = state || {};
+    // Conditions an effect brings with it (Deadweight Mutagen: encumbered; Hydra Mutagen: clumsy 1) count like the player's own.
+    ch.effectConditions = ch.items.filter((i) => i.pack === 'conditions' && i.key.startsWith('effect:'))
+      .map((i) => ({ slug: i.rec.slug, value: 1, source: i.source, effectKey: i.key.split('>')[0] }));
+    const extra = ch.effectConditions.filter((c) => !(state.conditions || []).some((x) => x.slug === c.slug));
+    if (extra.length) state = { ...state, conditions: [...(state.conditions || []), ...extra.map(({ slug, value }) => ({ slug, value }))] };
     ch.state = state;
     // Options from live state (conditions, toggles) so situational modifiers can apply on the sheet.
     ch.stateOptions = [];
@@ -1061,11 +1097,16 @@ export class Engine {
       if (on && r.option === 'target:mark:devise-a-stratagem') ch.stateOptions.push('devise-a-stratagem:attack');
     }
     ch.effectRules = [];
-    for (const e of state.effects || []) {
-      const rec = db.get(e.ref);
-      if (!rec) continue;
-      ch.stateOptions.push('self:effect:' + rec.slug.replace(/^(spell-|feat-|equipment-)?effect-/, ''));
-      for (const r of rec.rules || []) if (r.key === 'FlatModifier') ch.effectRules.push({ r, inst: { rec, sel: {}, key: 'effect:' + rec.slug } });
+    for (const e of state.effects || []) { const rec = db.get(e.ref); if (rec) ch.stateOptions.push('self:effect:' + rec.slug.replace(/^(spell-|feat-|equipment-)?effect-/, '')); }
+    // "Target is off-guard": offered when something adds damage against off-guard targets (Sneak Attack, Martial Mayhem
+    // Mutagen). Turned on, that damage goes into the Strikes' damage instead of a note under them.
+    {
+      const OG = 'target:condition:off-guard';
+      if (ch.rules.some(({ r }) => (r.key === 'DamageDice' || r.key === 'FlatModifier') && JSON.stringify(r.predicate || []).includes(OG))) {
+        const on = !!(state.toggles || {})[OG];
+        ch.toggles.push({ option: OG, label: 'Target is off-guard', source: 'Adds the damage that needs an off-guard target', subs: [], on });
+        if (on) ch.stateOptions.push(OG);
+      }
     }
     const cond = this._conditionMods(state.conditions || []);
     // Situational modifiers the player ticked on the sheet (state.situational[stat] = [note ids]) count as applied.
@@ -1073,7 +1114,7 @@ export class Engine {
     const statMods = (stat, attr, extraSel = []) => {
       const sel = [stat, ...extraSel, 'all', attr ? attr + '-based' : null].filter(Boolean);
       const { mods, notes } = this._mods(ch, sel, state);
-      const out = stat === 'land-speed' ? mods : [...mods, ...cond(stat, attr)];
+      const out = [...mods, ...cond(stat, attr)];
       const on = ticked[stat] || [];
       for (const n of notes) {
         n.id = noteId(n);
@@ -1158,9 +1199,11 @@ export class Engine {
     ch.skills = {};
     // House rules: a skill can use another attribute when the GM allows it (build.skillAttrs, e.g. {medicine: 'int'}).
     const altAttr = (ch.build && ch.build.skillAttrs) || {};
+    for (const d of ch.skillDowns || []) if (R.skills[d.skill] !== undefined) R.skills[d.skill] = 0;
     for (const [skill, defaultAttr] of Object.entries(SKILLS)) {
       const attr = ATTRS.includes(altAttr[skill]) ? altAttr[skill] : defaultAttr;
-      const { mods, notes } = statMods(skill, attr, ['skill-check']);
+      // Foundry's skill selectors: the skill, "<attribute>-skill-check" (Hydra Mutagen: Int and Wis skills), "skill-check", "check".
+      const { mods, notes } = statMods(skill, attr, ['skill-check', `${attr}-skill-check`, 'check']);
       if (checkPen && (attr === 'str' || attr === 'dex') && !((armor.rec.traits || []).includes('flexible') && (skill === 'acrobatics' || skill === 'athletics'))) mods.push({ label: 'Armor check penalty', value: checkPen, type: 'untyped' });
       const s = profAdjust(stackMods(mods), rankBonus(R.skills[skill], L));
       ch.skills[skill] = { total: A[attr] + rankBonus(R.skills[skill], L) + s.total, rank: R.skills[skill], attr, defaultAttr, mods: s.used, notes, source: ch.skillSources[skill] };
@@ -1169,7 +1212,7 @@ export class Engine {
     // for Medicine checks (when that's better).
     if (ch.items.some((i) => i.rec.slug === 'chirurgeon') && ch.skills.medicine && ch.skills.crafting) {
       const med = ch.skills.medicine, cAttr = ch.skills.crafting.attr;
-      const { mods, notes } = statMods('medicine', cAttr, ['skill-check']);
+      const { mods, notes } = statMods('medicine', cAttr, ['skill-check', `${cAttr}-skill-check`, 'check']);
       if (checkPen && (cAttr === 'str' || cAttr === 'dex')) mods.push({ label: 'Armor check penalty', value: checkPen, type: 'untyped' });
       const s = profAdjust(stackMods(mods), rankBonus(R.skills.crafting, L));
       const total = A[cAttr] + rankBonus(R.skills.crafting, L) + s.total;
@@ -1179,7 +1222,7 @@ export class Engine {
     }
     ch.lores = {};
     for (const [name, rank] of Object.entries(R.lores)) {
-      const { mods } = statMods('lore', 'int', ['skill-check', sluggify(name)]);
+      const { mods } = statMods('lore', 'int', ['skill-check', 'lore-skill-check', 'int-skill-check', 'check', sluggify(name)]);
       const s = profAdjust(stackMods(mods), rankBonus(rank, L));
       ch.lores[name] = { total: A.int + rankBonus(rank, L) + s.total, rank };
     }
@@ -1243,12 +1286,22 @@ export class Engine {
       let size = norm(ch.ancestry?.size) || 'med', reach = ch.ancestry?.reach || 5, from = ch.ancestry?.name || null;
       for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'CreatureSize')) {
         if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
-        const v = norm(this._subst(r.value, ch, inst));
+        const raw = this._subst(r.value, ch, inst);
+        const SIZES = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg'];
+        // A number grows or shrinks you that many sizes (Applereed Mutagen: one size larger).
+        const v = typeof raw === 'number' ? SIZES[Math.max(0, Math.min(5, SIZES.indexOf(size) + raw))] : norm(raw);
         if (!v) continue;
         size = v; from = inst.rec.name;
         const rr = r.reach || {};
         if (rr.override != null) reach = Number(rr.override) || reach;
         if (rr.upgrade != null) reach = Math.max(reach, Number(rr.upgrade) || 0);
+        if (rr.add) reach += Number(rr.add) || 0;
+      }
+      // Longer arms (Bendy-Arm Mutagen: +5 feet of reach).
+      for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'ActiveEffectLike' && x.r.path === 'system.attributes.reach.base')) {
+        if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
+        const n = Number(this._value(ch, inst, r.value)) || 0;
+        if (r.mode === 'add') reach += n; else if (r.mode === 'upgrade') reach = Math.max(reach, n); else if (r.mode === 'override') reach = n;
       }
       ch.size = size; ch.sizeFrom = from; ch.reach = reach;
       ch.sizeLabel = { tiny: 'Tiny', sm: 'Small', med: 'Medium', lg: 'Large', huge: 'Huge', grg: 'Gargantuan' }[size];
@@ -1311,7 +1364,7 @@ export class Engine {
     ch.features = ch.items.filter((i) => i.pack === 'classfeatures' || i.pack === 'ancestryfeatures');
     ch.actions = ch.items.filter((i) => i.pack === 'actions');
     ch.itemActions = this._itemActions(ch);
-    ch.pending = ch.choices.filter((c) => c.value === null);
+    ch.pending = ch.choices.filter((c) => c.value === null && !c.key.startsWith('effect:'));
     ch.ownedSlugs = new Set(ch.items.map((i) => i.rec.slug));
     ch.ownedNames = new Set(ch.items.map((i) => i.rec.name.toLowerCase()));
     // Duplicate feats and untrained armor
@@ -1340,12 +1393,14 @@ export class Engine {
   _conditionMods(conditions) {
     const v = (slug) => conditions.find((c) => c.slug === slug)?.value || (conditions.some((c) => c.slug === slug) ? 1 : 0);
     const frightened = v('frightened'), sickened = v('sickened'), clumsy = v('clumsy'), enfeebled = v('enfeebled'),
-      drained = v('drained'), stupefied = v('stupefied'), offGuard = v('off-guard'), fatigued = v('fatigued'), prone = v('prone');
+      drained = v('drained'), stupefied = v('stupefied'), offGuard = v('off-guard'), fatigued = v('fatigued'), prone = v('prone'), encumbered = v('encumbered');
     return (stat, attr) => {
+      // Speed: only encumbered changes it (−10 feet); the other conditions don't touch Speed.
+      if (stat === 'land-speed') return encumbered ? [{ label: 'Encumbered', value: -10, type: 'untyped' }] : [];
       const m = [];
       const status = Math.max(frightened, sickened);
       if (status) m.push({ label: frightened >= sickened ? 'Frightened' : 'Sickened', value: -status, type: 'status' });
-      if (clumsy && attr === 'dex') m.push({ label: 'Clumsy', value: -clumsy, type: 'status' });
+      if ((clumsy || encumbered) && attr === 'dex') m.push({ label: clumsy >= encumbered ? 'Clumsy' : 'Encumbered (clumsy 1)', value: -Math.max(clumsy, encumbered ? 1 : 0), type: 'status' });
       if (enfeebled && attr === 'str') m.push({ label: 'Enfeebled', value: -enfeebled, type: 'status' });
       if (drained && attr === 'con') m.push({ label: 'Drained', value: -drained, type: 'status' });
       if (stupefied && ['int', 'wis', 'cha'].includes(attr)) m.push({ label: 'Stupefied', value: -stupefied, type: 'status' });
@@ -1445,6 +1500,14 @@ export class Engine {
       const potency = item ? (item.potency ?? rec.runes?.potency ?? 0) : 0;
       const striking = item ? (item.striking ?? rec.runes?.striking ?? 0) : 0;
       const wOpts = new Set(itemOptions({ ...rec, cat: rec.cat }, 'equipment'));
+      // The roll's selectors, as Foundry builds them: this weapon (by its id in the inventory and by slug), its base type and
+      // group, unarmed or weapon, melee or ranged ("melee-strike-damage": Martial Mayhem Mutagen), its proficiency rank.
+      const mr = ranged ? 'ranged' : 'melee';
+      const uw = rec.cat === 'unarmed' ? 'unarmed' : 'weapon';
+      const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
+      const atkSel = [rec.base && `${rec.base}-base-attack-roll`, rec.group && `${rec.group}-group-attack-roll`, item?.id && `${item.id}-attack`,
+        `${rec.slug}-attack`, `${rec.slug}-attack-roll`, `${uw}-attack-roll`, `${mr}-attack-roll`, `${mr}-strike-attack-roll`,
+        'strike-attack-roll', 'attack-roll', 'attack', `${RANKS[rank] || 'untrained'}-attack`].filter(Boolean);
       wOpts.add(ranged ? 'item:ranged' : 'item:melee');
       if (thrown) wOpts.add('item:thrown');
       if (rec.usage) wOpts.add('item:hands-held:' + (/two-hands/.test(rec.usage) ? 2 : 1));
@@ -1456,7 +1519,7 @@ export class Engine {
       // (strategic strike damage, Scalpel's Point, Certain Stratagem…).
       {
         const aOpts = new Set([...ch.options, ...(ch.stateOptions || []), ...wOpts]);
-        const aSel = ['strike-attack-roll', 'attack', 'attack-roll', rec.slug + '-attack', rec.group ? rec.group + '-group-attack-roll' : null];
+        const aSel = atkSel;
         for (const { r, inst } of ch.rules) {
           if (r.key !== 'FlatModifier' || r.type !== 'ability' || !ATTRS.includes(r.ability)) continue;
           if (![].concat(this._subst(r.selector, ch, inst) || []).some((x) => aSel.includes(x))) continue;
@@ -1465,8 +1528,9 @@ export class Engine {
           if (attr === r.ability && JSON.stringify(r.predicate || []).includes('devise-a-stratagem')) wOpts.add('check:substitution:devise-a-stratagem');
         }
       }
-      this._weaponCtx = { level: rec.level || 0, dice: rec.damage?.dice || 1, potency, splash: rec.splash || 0 };
-      const am = this._mods(ch, ['attack', 'attack-roll', 'strike-attack-roll', rec.slug + '-attack', attr + '-based'], state, wOpts);
+      // the weapon's damage dice, striking runes included (Serene Mutagen: a damage penalty equal to them)
+      this._weaponCtx = { level: rec.level || 0, dice: (rec.damage?.dice || 1) * (1 + striking), potency, splash: rec.splash || 0 };
+      const am = this._mods(ch, [...atkSel, `${attr}-attack`, `${attr}-based`], state, wOpts);
       const mods = [...am.mods, ...this._conditionMods(state.conditions || [])('attack', attr)];
       // A bonus that depends only on the weapon itself (Burn It!: alchemical items that deal fire) either applies or doesn't;
       // only ones that depend on the situation (the target, a stance…) are shown as situational.
@@ -1484,11 +1548,14 @@ export class Engine {
       else if (traits.includes('propulsive') && A.str > 0) { dmgMod += Math.floor(A.str / 2); dmgParts.push('½ Str'); }
       if (spec[rank] && !traits.includes('bomb')) { dmgMod += spec[rank]; dmgParts.push('Weapon spec.'); }
       const isAlchBomb = traits.includes('bomb') && traits.includes('alchemical');
-      const dSel = ['strike-damage', 'damage', rec.slug + '-damage'];
-      if (rec.base) dSel.push(rec.base + '-base-type-damage');
+      const uwd = traits.includes('unarmed') ? 'unarmed' : 'weapon';
+      const dSel = [item?.id && `${item.id}-damage`, item?.id && `${item.id}-${mr}-damage`, `${rec.slug}-damage`, `${rec.slug}-${mr}-damage`,
+        `${mr}-strike-damage`, `${mr}-damage`, `${uwd}-damage`, rec.group && `${rec.group}-weapon-group-damage`, rec.base && `${rec.base}-base-damage`,
+        'attack-damage', 'strike-damage', 'damage', `${RANKS[rank] || 'untrained'}-damage`].filter(Boolean);
+      if (rec.base) dSel.push(rec.base + '-base-type-damage', rec.base + '-damage');
       if (isAlchBomb) dSel.push('alchemical-bomb-damage');
       if (rec.srcSlug) dSel.push('{item|_id}-damage');
-      const dm = this._mods(ch, dSel, state, wOpts);
+      const dm = this._mods(ch, dSel, state, wOpts, ['weapon-specialization']); // specialization is added above, by rank
       // Extra damage dice (Strategic Strike: +3d6 precision while Devising a Stratagem). Only ones whose conditions
       // are all known here; ones that depend on the target (sneak attack) stay out, as before.
       const extraDice = [], diceNotes = [];
@@ -1505,7 +1572,7 @@ export class Engine {
             return null; });
           return w.every(Boolean) ? w.join(' and ') : 'some targets';
         };
-        for (const { r: r0, inst } of ch.rules) {
+        for (const { r: r0, inst } of [...ch.rules, ...(ch.effectRules || [])]) {
           let r = r0;
           if (r.key !== 'DamageDice' || r.brackets) continue;
           const dsel = [].concat(this._subst(r.selector, ch, inst) || [], r.selectors || []);
@@ -1515,8 +1582,10 @@ export class Engine {
           const pred = this._subst(r.predicate || [], ch, inst);
           if (/\{(item|actor)\|/.test(JSON.stringify(pred))) continue;
           // Dice that depend on the target (Sneak Attack against off-guard targets) are shown as a note.
-          const tgt = Array.isArray(pred) ? pred.filter((x) => typeof x === 'string' && /^target:/.test(x)) : [];
-          const rest = tgt.length ? pred.filter((x) => !tgt.includes(x)) : pred;
+          const tgt0 = Array.isArray(pred) ? pred.filter((x) => typeof x === 'string' && /^target:/.test(x)) : [];
+          const rest = tgt0.length ? pred.filter((x) => !tgt0.includes(x)) : pred;
+          // Target conditions the player has said are true ("Target is off-guard") count as met.
+          const tgt = tgt0.filter((x) => !dOpts.has(x));
           if (rest.length && !test(rest, dOpts)) continue;
           if (tgt.length && (r.override || r.critical === true)) continue;
           // A bigger die for an item's own Strikes (Animal instinct at 7th: d10 → d12). Other overrides are left out.
@@ -1529,10 +1598,13 @@ export class Engine {
           const dieSize = (r.dieSize ? String(this._subst(r.dieSize, ch, inst)) : '') || (r.critical === true ? (rec.damage?.die || '') : '');
           if (n <= 0 || !/^d\d+$/.test(dieSize)) continue;
           r = { ...r, dieSize };
-          const what = `${n}${r.dieSize} ${r.damageType || (r.category === 'precision' ? 'precision' : rec.damage?.type || '')}`.trim();
-          if (tgt.length) diceNotes.push({ label: inst.rec.name, text: `+${what} against ${against(tgt)}.` });
-          else if (r.critical === true) diceNotes.push({ label: inst.rec.name, text: `Critical hit: also ${what}.`, crit: true });
-          else extraDice.push({ text: ` + ${what}`, source: inst.rec.name });
+          const dType = r.damageType ? String(this._subst(r.damageType, ch, inst)) : '';
+          if (/\{(item|actor)\|/.test(dType)) continue; // a type still to be chosen
+          const what = `${n}${r.dieSize} ${dType || (r.category === 'precision' ? 'precision' : rec.damage?.type || '')}`.trim();
+          const src = inst.rec.name.replace(/^(Spell )?Effect: /, '');
+          if (tgt.length) diceNotes.push({ label: src, text: `+${what} against ${against(tgt)}.` });
+          else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${what}.`, crit: true });
+          else extraDice.push({ text: ` + ${what}`, source: src });
         }
         // Notes for stratagem Strikes (Certain Stratagem: on a miss, half your strategic strike damage).
         const OUT = { success: 'Hit', criticalSuccess: 'Critical hit', failure: 'Miss', criticalFailure: 'Critical miss' };

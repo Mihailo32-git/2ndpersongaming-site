@@ -1046,6 +1046,9 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
 .gm-cond { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); border: 1px solid #5a4720; }
 button.gm-cond { cursor: pointer; min-height: 30px; }
 .gm-cond.bad { background: rgba(232, 93, 93, .14); color: var(--bad); border-color: rgba(232, 93, 93, .4); }
+.cond-row.eff.has-pick { flex-wrap: wrap; row-gap: 6px; }
+.eff-pick { order: 9; flex: 1 1 100%; max-width: 100%; min-width: 0; font-size: 13px; padding: 5px 8px; }
+span.eff-pick { padding: 0 2px; }
 .gm-issues { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 .gm-issue-box { margin-top: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(232, 93, 93, .4); background: rgba(232, 93, 93, .07); }
 .gm-issue-box h3 { color: var(--bad); margin-top: 0; }
