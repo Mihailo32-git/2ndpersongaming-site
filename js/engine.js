@@ -41,6 +41,7 @@ export function newBuild() {
     boosts: { ancestry: [], ancestryAlt: [], background: [], class: null, 1: [], 5: [], 10: [], 15: [], 20: [] },
     skills: { class: [], int: {}, inc: {} },
     languages: [],
+    customLanguages: [], // campaign or homebrew languages added by hand
     feats: {},
     choices: {},
     // rep/sig: class repertoire + signature spells; book: spellbook/familiar; arch: per-archetype {rep, book};
@@ -74,6 +75,7 @@ export function normalizeBuild(b0) {
   // Pathbuilder exports an unpicked language slot as "None selected"; older imports saved it as a language.
   b.languages = (b.languages || []).filter((l) => l && !/^none[- ]selected$/i.test(l));
   b.companions = Array.isArray(b.companions) ? b.companions : [];
+  b.customLanguages = Array.isArray(b.customLanguages) ? b.customLanguages.filter((l) => typeof l === 'string' && l.trim()) : [];
   return b;
 }
 

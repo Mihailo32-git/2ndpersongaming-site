@@ -604,6 +604,14 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
 
 /* Skill and language lists: tap to mark, the new rank shows next to the old one */
 .sk-list { display: flex; flex-direction: column; gap: 4px; }
+.lg-add { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(var(--ov), .18); background: rgba(var(--ov), .03); }
+.lg-lbl { display: block; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.lg-in { display: flex; gap: 8px; }
+.lg-in input { flex: 1; min-width: 0; }
+.lg-in .btn { white-space: nowrap; }
+.lg-own { display: flex; gap: 6px; align-items: stretch; }
+.lg-own .sk-row { flex: 1; }
+.lg-del { padding: 0 14px; font-size: 1.2em; line-height: 1; }
 .sk-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 9px 12px; border-radius: 10px;
   background: rgba(var(--ov), .03); border: 1px solid var(--glass-line); }
 .sk-row:hover:not(:disabled) { background: rgba(var(--ov), .06); }

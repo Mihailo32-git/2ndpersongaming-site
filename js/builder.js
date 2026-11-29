@@ -455,25 +455,64 @@ function pickIncrease(lv) {
 }
 function pickLanguages() {
   const all = [...new Set(db.list('ancestries').flatMap((a) => [...a.languages, ...a.addLanguages]))].sort();
+  const key = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
   openDrawer({
     title: 'Languages', narrow: true,
     custom: (body, api) => {
+      body.innerHTML = `<p class="small" style="margin-top:0" id="lgHead"></p>
+        <form class="lg-add" id="lgAdd" autocomplete="off">
+          <label class="lg-lbl tiny muted" for="lgNew">Campaign or homebrew language</label>
+          <div class="lg-in"><input type="text" id="lgNew" placeholder="e.g. Old Thassilonian" maxlength="40">
+          <button type="submit" class="btn" id="lgBtn" disabled>+ Add</button></div>
+        </form>
+        <div class="sk-list" id="lgList"></div>`;
+      const inp = $('#lgNew', body), btn = $('#lgBtn', body);
+      const known = () => [...new Set([...(ch.ancestry?.languages || []), ...(ch.grantedLanguages || [])])];
+      const customs = () => (build.customLanguages ||= []);
+      const save = (arr) => { build.languages = arr; ch = engine.compute(build); markDirty(); draw(); };
       const draw = () => {
         const anc = ch.ancestry;
-        const base = anc ? anc.languages : [];
+        const base = known();
         const cur = (build.languages || []).filter(Boolean);
         const n = ch.languageSlots;
-        body.innerHTML = `<p class="small" style="margin-top:0">You know ${esc(base.map(titleCase).join(', ') || '—')}. Choose <b>${n}</b> more. <span class="${cur.length < n ? 'warn' : 'ok'}">${cur.length} of ${n} chosen.</span>${anc?.addLanguages?.length ? `<br><span class="muted">★ usual choices for ${esc(anc.name)}</span>` : ''}</p>
-          <div class="sk-list">${all.filter((l) => !base.includes(l)).map((l) => {
-            const on = cur.includes(l), dis = !on && cur.length >= n;
-            return `<button type="button" class="sk-row ${on ? 'on' : ''} ${dis ? 'dis' : ''}" data-l="${esc(l)}"><span class="sk-nm"><span class="t">${esc(titleCase(l))}</span>${anc?.addLanguages?.includes(l) ? ' <span class="tiny warn">★</span>' : ''}</span><span class="sk-check">${on ? '✓' : ''}</span></button>`;
-          }).join('')}</div>`;
+        $('#lgHead', body).innerHTML = `You know ${esc(base.map(titleCase).join(', ') || '—')}. Choose <b>${n}</b> more. <span class="${cur.length < n ? 'warn' : 'ok'}">${cur.length} of ${n} chosen.</span>${anc?.addLanguages?.length ? `<br><span class="muted">★ usual choices for ${esc(anc.name)}</span>` : ''}`;
+        // Your own languages first (added here, or brought in by an import), then the official list.
+        const mine = [...new Set([...customs(), ...cur.filter((l) => !all.includes(l))])];
+        const row = (l, own) => {
+          const on = cur.includes(l), dis = !on && cur.length >= n;
+          const tick = `<button type="button" class="sk-row ${on ? 'on' : ''} ${dis ? 'dis' : ''}" data-l="${esc(l)}"><span class="sk-nm"><span class="t">${esc(titleCase(l))}</span>${anc?.addLanguages?.includes(l) ? ' <span class="tiny warn">★</span>' : ''}${own ? ' <span class="tiny muted">custom</span>' : ''}</span><span class="sk-check">${on ? '✓' : ''}</span></button>`;
+          return own ? `<div class="lg-own">${tick}<button type="button" class="btn ghost lg-del" data-del="${esc(l)}" aria-label="Remove ${esc(l)}" title="Remove from this character">×</button></div>` : tick;
+        };
+        $('#lgList', body).innerHTML = mine.map((l) => row(l, true)).join('') + all.filter((l) => !base.includes(l) && !mine.includes(l)).map((l) => row(l, false)).join('');
         $$('.sk-row', body).forEach((b) => (b.onclick = () => {
           const l = b.dataset.l;
-          let arr = cur.filter((x) => x !== l);
-          if (!cur.includes(l)) { if (arr.length >= n) return; arr.push(l); }
-          build.languages = arr; ch = engine.compute(build); markDirty(); draw();
+          const arr = cur.filter((x) => x !== l);
+          if (!cur.includes(l)) { if (arr.length >= n) { toast('No language slots left — untick one first'); return; } arr.push(l); }
+          save(arr);
         }));
+        $$('.lg-del', body).forEach((b) => (b.onclick = () => {
+          const l = b.dataset.del;
+          build.customLanguages = customs().filter((x) => x !== l);
+          save(cur.filter((x) => x !== l));
+        }));
+      };
+      inp.oninput = () => { btn.disabled = !inp.value.trim(); };
+      $('#lgAdd', body).onsubmit = (e) => {
+        e.preventDefault();
+        const name = inp.value.trim().replace(/\s+/g, ' ');
+        if (!name) return;
+        const cur = (build.languages || []).filter(Boolean);
+        const k = key(name);
+        const knownHit = known().find((l) => key(l) === k);
+        if (knownHit) { toast(`You already know ${titleCase(knownHit)}`); return; }
+        // A name that's already on the list (any spelling) just ticks that one.
+        const l = [...all, ...customs(), ...cur].find((x) => key(x) === k) || name;
+        if (!all.includes(l) && !customs().includes(l)) customs().push(l);
+        inp.value = ''; btn.disabled = true;
+        if (cur.includes(l)) { draw(); toast(`${titleCase(l)} is already ticked`); return; }
+        if (cur.length >= ch.languageSlots) { markDirty(); draw(); toast(`Added ${titleCase(l)} — untick another language to learn it`); return; }
+        save([...cur, l]);
+        if (all.includes(l)) toast(`${titleCase(l)} was already on the list — ticked it`);
       };
       draw();
       const foot = document.createElement('div');
