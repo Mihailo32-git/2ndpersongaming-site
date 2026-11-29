@@ -17,6 +17,7 @@ export const SKINS = [
   { id: 'clockwork', name: 'Clockwork', mode: 'dark', color: '#17110b', note: 'Brass and cogs, and the threads of Fate' },
   { id: 'eclipse', name: 'Eclipse', mode: 'dark', color: '#060608', note: 'A black sun, a white corona and white flame' },
   { id: 'abyss', name: 'Abyssal Depths', mode: 'dark', color: '#051321', note: 'The deep ocean: glowing jellyfish, rising bubbles, light from far above' },
+  { id: 'surgeon', name: 'Field Surgeon', mode: 'light', color: '#e6e8ea', note: 'A Victorian army doctor: parchment notes on steel, blood, surgical tools and spent brass' },
 ];
 const saved = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
 // The theme picker is hidden until it's unlocked on a device (a secret: tap the "App & offline" title 5 times).
