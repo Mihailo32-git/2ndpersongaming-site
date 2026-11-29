@@ -262,6 +262,24 @@ const tileStat = (key) => (key === 'ac' ? ch.ac : key === 'perception' ? ch.perc
 const tile = (key, label, value, rank, cls = '') => `<button type="button" class="tile ${cls} ${sitOn(tileStat(key)) ? 'sit-on' : ''}" ${key ? `data-bd="${key}"` : ''}><div class="tile-head">${icon(key)}<span class="label">${esc(label)}</span>${sitOn(tileStat(key)) ? '<span class="sit-mark" title="A situational bonus is on">✓</span>' : ''}${rank != null ? rankBadge(rank) : ''}</div><div class="tile-value">${value}</div></button>`;
 const initials = (n) => String(n || '').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 const mainEntry = () => ch.spellcasting.entries.find((e) => e.id === 'class') || ch.spellcasting.entries[0] || null;
+// Resistances, weaknesses and immunities, shown as chips under AC and saves. The same kind and type counts once,
+// at its highest value (resistances don't stack); the tooltip says where each comes from.
+function defStrip(ch) {
+  const seen = new Map();
+  for (const d of ch.defensesList || []) {
+    const k = d.kind + '|' + d.type + '|' + (d.except || []).join(',');
+    const old = seen.get(k);
+    if (!old || (d.value ?? 0) > (old.value ?? 0)) seen.set(k, { ...d, sources: [...new Set([...(old?.sources || []), d.source])] });
+    else old.sources = [...new Set([...old.sources, d.source])];
+  }
+  if (!seen.size) return '';
+  const order = { Immunity: 0, Resistance: 1, Weakness: 2 };
+  const word = { Immunity: 'Immune', Resistance: 'Resist', Weakness: 'Weak' };
+  const cls = { Immunity: 'imm', Resistance: 'res', Weakness: 'weak' };
+  const chips = [...seen.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.type.localeCompare(b.type))
+    .map((d) => `<span class="def-chip ${cls[d.kind]}" title="${esc(d.kind + ' · from ' + d.sources.filter(Boolean).join(', '))}">${word[d.kind]} ${esc(d.type.replace(/-/g, ' '))}${d.value != null ? ` <b class="mono">${esc(String(d.value))}</b>` : ''}${d.except?.length ? ` <span class="def-ex">except ${esc(d.except.join(', '))}</span>` : ''}</span>`);
+  return `<div class="def-strip" aria-label="Resistances, weaknesses and immunities">${chips.join('')}</div>`;
+}
 const effName = (rec, ref) => (rec?.name || ref).replace(/^(Spell )?Effect: /, '');
 
 function render() {
@@ -309,6 +327,7 @@ function render() {
         ${tile('ac', 'AC', ch.ac.total, ch.ac.rank, 'ac')}
         ${Object.keys(SAVES).map((s) => tile(s, { fortitude: 'Fort', reflex: 'Ref', will: 'Will' }[s] || titleCase(s), signed(ch.saves[s].total), ch.saves[s].rank)).join('')}
       </div>
+      ${defStrip(ch)}
       <div class="hero-conds">
         <div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Conditions</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addCond">+ Add</button>'}</div>
         <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
@@ -337,7 +356,6 @@ function render() {
         <div class="info-line"><span>Initiative</span> Perception ${signed(ch.initiative.total)}</div>
         <div class="info-line"><span>Languages</span> ${esc(ch.languages.map(titleCase).join(', ') || '—')}</div>
         ${ch.senses.length ? `<div class="info-line"><span>Senses</span> ${esc(ch.senses.map((s) => titleCase(s.type) + (s.range ? ' ' + s.range + ' ft' : '')).join(', '))}</div>` : ''}
-        ${ch.defensesList.length ? `<div class="info-line"><span>Defenses</span> ${esc(ch.defensesList.map((d) => `${d.kind} ${d.type}${d.value != null ? ' ' + d.value : ''}`).join(', '))}</div>` : ''}
         <div class="info-line"><span>Bulk</span> ${ch.bulk.total} / ${ch.bulk.encumbered}${ch.bulk.total > ch.bulk.encumbered ? ' <span class="bad">encumbered</span>' : ''}</div>
       </div>
     </div>

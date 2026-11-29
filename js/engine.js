@@ -761,6 +761,16 @@ export class Engine {
   }
 
   // -------------------------------------------------------------------------------- proficiencies
+  /** An item's level for its formulas. A spell effect you put on yourself from one of your cantrips or focus spells
+   *  (Ghostly Shift: resistance "ceil(@item.level/2)") takes the rank those are heightened to: half your level, rounded up. */
+  _effectLevel(ch, inst) {
+    const rec = inst?.rec, lv = rec?.level ?? 0;
+    if (!String(inst?.key || '').startsWith('effect:') || rec?._pack !== 'spell-effects') return lv;
+    const spell = this.db.findSlug?.(String(rec.slug || '').replace(/^spell-effect-/, ''), ['spells']);
+    const t = spell?.traits || [];
+    return t.includes('cantrip') || t.includes('focus') ? Math.max(lv, Math.ceil((ch.level || 1) / 2)) : lv;
+  }
+
   _resolver(ch, inst) {
     return (path) => {
       if (path === 'actor.level' || path === 'actor.system.details.level.value') return ch.level;
@@ -768,7 +778,7 @@ export class Engine {
       if (m) return ch.attrs?.[m[1]] ?? 0;
       m = path.match(/^actor\.(?:system\.)?attributes\.(\w+)\.mod$/);
       if (m) return ch.attrs?.[m[1]] ?? 0;
-      if (path === 'item.level') return inst?.rec?.level ?? 0;
+      if (path === 'item.level') return this._effectLevel(ch, inst);
       // A value picked in one of the item's choices (Aldori Duelist Dedication: "@item.flags.system.rulesSelections.skill.rank",
       // 2 when the skill was already trained), walking into an object choice.
       m = path.match(/^item\.flags\.(?:system|pf2e)\.rulesSelections\.(\w+)((?:\.\w+)*)$/);
@@ -1322,7 +1332,10 @@ export class Engine {
           }
           types = types.map((t) => (t === 'custom' ? label : t)).filter(Boolean);
         }
-        return types.length ? { kind: x.r.key, type: types.join(', '), value: x.r.value != null ? this._value(ch, x.inst, x.r.value) : null, source: x.inst.rec.name } : null;
+        // Exceptions: "except adamantine", "except force, vitality, ghost touch"; a custom one by its label.
+        const except = [].concat(x.r.exceptions || []).map((e) => (typeof e === 'string' ? e : /NonWeapons$/.test(e?.label || '') ? 'non-weapons' : /^PF2E\./.test(e?.label || '') ? '' : e?.label || ''))
+          .filter((e) => e && !String(e).includes('{')).map((e) => String(e).replace(/-/g, ' '));
+        return types.length ? { kind: x.r.key, type: types.join(', '), value: x.r.value != null ? this._value(ch, x.inst, x.r.value) : null, source: x.inst.rec.name, except } : null;
       }).filter(Boolean)
       // The same resistance (or weakness) twice doesn't stack: only the highest counts (Mental Buffer: half your
       // level, or your level while your psyche is unleashed).
