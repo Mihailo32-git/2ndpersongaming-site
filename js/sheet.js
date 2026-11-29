@@ -9,7 +9,7 @@ import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './a
 import { modal, toast, confirmBox, showRef, wireRefs, traitChips, actionGlyph, rankBadge, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk } from './util.js';
 import { test, itemOptions } from './predicate.js';
-import { slotRows, ordinal, spellList, isCantrip, attrLabel } from './casting.js';
+import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
 import { openSpellPicker, rarityBadge } from './pickers.js';
 import { openDrawer } from './drawer.js';
 import { renderCompanions } from './companion-ui.js';
@@ -56,7 +56,7 @@ if (!readOnly && charRec.id && store.conflictFor(charRec.id)) {
 }
 const build = normalizeBuild(charRec.build);
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
-  used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], alchemy: {}, toggles: {}, staff: null }, charRec.state || {});
+  used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
 for (const k of ['used', 'prep', 'innateUsed', 'dailyUsed', 'companions', 'freqUsed', 'situational', 'alchemy', 'toggles']) state[k] = asObj(state[k]);
 for (const k of Object.keys(state.prep)) state.prep[k] = asObj(state.prep[k]);
@@ -971,6 +971,42 @@ const invIcon = (k) => `<svg class="inv-ic" viewBox="0 0 24 24" aria-hidden="tru
 const POTION_CATS = ['potion', 'elixir', 'mutagen', 'poison', 'oil', 'drug'];
 const MAGIC_CATS = ['scroll', 'talisman', 'wand', 'fulu', 'catalyst'];
 const BOMB_CATS = ['snare', 'gadget', 'toolkit'];
+// Wands and scrolls hold one spell, picked when you get them (it.spell, a spell slug): see spellHolder in casting.js.
+const heldSpell = (it) => (it?.spell ? db.findSlug(it.spell, ['spells']) : null);
+const itemName = (it) => holderName(it.rec, heldSpell(it));
+// What a row opens when tapped: the spell inside a wand or scroll, else the item.
+const rowRef = (it) => (heldSpell(it) ? refOf(heldSpell(it)) : it.ref);
+function pickHeldSpell(id) {
+  const it = build.inventory.find((x) => x.id === id); const rec = it && db.get(it.ref); const h = spellHolder(rec);
+  if (!h) return;
+  const TRADS = ['arcane', 'divine', 'occult', 'primal'];
+  const fits = (r) => !isCantrip(r) && !(r.traits || []).includes('focus') && !r.ritual && (r.rank || 0) >= 1 && (r.rank || 0) <= h.rank
+    && (!h.cyrusian || ((r.trad || []).includes('arcane') && (r.traits || []).includes('illusion')))
+    && (!h.widening || /burst|cone|line/i.test(r.area || ''));
+  const items = db.list('spells').filter(fits).map((r) => ({
+    key: r.slug, name: r.name, level: r.rank, rarity: r.rarity, rec: r,
+    group: r.rank === h.rank ? `${ordinal(h.rank)}-rank spells` : `Lower ranks (cast heightened to ${ordinal(h.rank)})`,
+    meta: (r.trad || []).map(titleCase).join(', ') || 'No tradition',
+  })).sort((a, b) => (a.level === h.rank) !== (b.level === h.rank) ? (a.level === h.rank ? -1 : 1) : a.name.localeCompare(b.name));
+  const mine = [...new Set(ch.spellcasting.entries.map((e) => e.trad).filter(Boolean))];
+  openDrawer({
+    title: h.kind === 'scroll' ? 'Spell on the scroll' : 'Spell in the wand', db, placeholder: 'Search spells…', items, selected: it.spell || null,
+    subtitle: `${rec.name}: ${h.kind === 'scroll' ? 'cast once, then the scroll is used up' : 'cast once a day (plus overcharge)'}, at ${ordinal(h.rank)} rank.${h.cyrusian ? ' Arcane illusion spells only.' : h.widening ? ' Spells with a burst, cone or line.' : ''}`,
+    chips: [{ id: 'all', label: 'All' }, ...TRADS.map((t) => ({ id: t, label: titleCase(t), test: (x) => (x.rec.trad || []).includes(t) }))],
+    chip: mine.length === 1 && TRADS.includes(mine[0]) ? mine[0] : 'all',
+    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">${ordinal(x.level)} rank${x.level < h.rank ? `, heightened to ${ordinal(h.rank)}` : ''} · ${esc(x.meta)}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
+    textRef: (x) => refOf(x.rec), pickLabel: (x) => 'Put ' + x.name + (h.kind === 'scroll' ? ' on it' : ' in it'),
+    onPick: (x) => {
+      // One spell per item: a stack of blank ones gives up one item for the spell.
+      if ((it.qty || 1) > 1 && it.spell !== x.key) {
+        it.qty -= 1;
+        build.inventory.push({ ...it, id: Math.random().toString(36).slice(2, 10), qty: 1, equipped: false, invested: false, spell: x.key });
+      } else it.spell = x.key;
+      saveBuild(); change(); toast(`${itemName({ rec, spell: x.key })}`, 'ok');
+      return true;
+    },
+  });
+}
 const CONS_TABS = [
   { id: 'all', label: 'All' },
   { id: 'potion', label: 'Potions & elixirs' },
@@ -1095,7 +1131,7 @@ function openShop() {
       if (!free && (build.money ?? 0) < r.price) { toast('Not enough money. Tick “Add without paying” to add it anyway.', 'error'); return false; }
       if (!free) build.money = (build.money ?? 0) - r.price;
       const stack = !['weapon', 'armor', 'shield'].includes(r.type) || (r.traits || []).includes('consumable');
-      const existing = stack && build.inventory.find((y) => y.ref === x.key);
+      const existing = stack && build.inventory.find((y) => y.ref === x.key && !y.spell);
       if (existing) existing.qty = (existing.qty || 1) + (r.per > 1 ? r.per : 1);
       else build.inventory.push({ id: Math.random().toString(36).slice(2, 10), ref: x.key, qty: r.per > 1 ? r.per : 1, equipped: false, invested: false });
       saveBuild(); change(); refreshSub();
@@ -1119,13 +1155,28 @@ TAB_RENDER.equipment = (el) => {
   const runes = runeBadges;
   const runeBtn = (it) => (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
   const qty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
-  const row = ({ it, k }, sub, actions) => `<div class="inv-item" data-row-show="${esc(it.ref)}">${invIcon(k.icon)}
-    <div class="inv-main"><div class="inv-name">${esc(it.rec.name)}${qty(it)} ${runes(it)}</div><div class="inv-sub">${sub}</div></div>
+  const row = ({ it, k }, sub, actions) => `<div class="inv-item" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}">${invIcon(k.icon)}
+    <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${qty(it)} ${runes(it)}</div><div class="inv-sub">${sub}</div></div>
     <div class="inv-acts no-print">${actions}</div></div>`;
   const bulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
   const btn = (attr, id, label, cls = '') => `<button type="button" class="btn small ${cls}" ${attr}="${esc(id)}">${label}</button>`;
   const investBtn = (it) => ((it.rec.traits || []).includes('invested') ? `<button type="button" class="inv-toggle ${it.invested ? 'on' : ''}" data-invest="${esc(it.id)}" aria-pressed="${!!it.invested}">${it.invested ? 'Invested' : 'Invest'}</button>` : '');
-  const consSub = ({ it, k }) => [it.rec.level ? 'Level ' + it.rec.level : '', it.rec.cat && it.rec.cat !== 'other' ? titleCase(it.rec.cat) : '', bulk(it.rec)].filter(Boolean).join(' · ');
+  const consSub = ({ it, k }) => {
+    const h = spellHolder(it.rec);
+    const hs = h ? (heldSpell(it) ? (h.kind === 'wand' && state.wandUsed?.[it.id] ? '<span class="warn-text">used today</span>' : '') : '<span class="warn-text">no spell chosen yet</span>') : '';
+    return [hs, it.rec.level ? 'Level ' + it.rec.level : '', it.rec.cat && it.rec.cat !== 'other' ? titleCase(it.rec.cat) : '', bulk(it.rec)].filter(Boolean).join(' · ');
+  };
+  // A wand or scroll: choose its spell first; then a wand is cast once a day and a scroll is used up.
+  const consActs = (x) => {
+    const h = spellHolder(x.it.rec);
+    if (!h) return btn('data-use', x.it.id, x.k.cons === 'ammo' ? 'Shoot' : 'Use', 'primary');
+    if (!x.it.spell) return btn('data-wspell', x.it.id, 'Choose spell', 'primary');
+    const used = h.kind === 'wand' && state.wandUsed?.[x.it.id];
+    return btn('data-wspell', x.it.id, 'Change')
+      + (h.kind === 'wand'
+        ? `<button type="button" class="btn small ${used ? '' : 'primary'}" data-wcast="${esc(x.it.id)}" aria-pressed="${!!used}" title="${used ? 'Used today: tap to undo. Casting again today overcharges it (DC 10 flat check: broken on a success, destroyed on a failure).' : 'Cast the spell (once a day)'}">${used ? 'Used' : 'Cast'}</button>`
+        : btn('data-use', x.it.id, 'Cast', 'primary'));
+  };
   const consShown = cons.filter((x) => invF.cons === 'all' || x.k.cons === invF.cons);
   const consCount = (id) => (id === 'all' ? cons.length : cons.filter((x) => x.k.cons === id).length);
 
@@ -1142,7 +1193,7 @@ TAB_RENDER.equipment = (el) => {
   let pack = '';
   if (invF.tab === 'cons') {
     pack = `<div class="inv-chips" role="group" aria-label="Kind of consumable">${CONS_TABS.filter((t) => t.id === 'all' || consCount(t.id)).map((t) => `<button type="button" class="chip-btn ${invF.cons === t.id ? 'on' : ''}" data-cons="${t.id}">${t.label} <span class="n">${consCount(t.id)}</span></button>`).join('')}</div>
-      ${consShown.map((x) => row(x, consSub(x), readOnly ? '' : btn('data-use', x.it.id, x.k.cons === 'ammo' ? 'Shoot' : 'Use', 'primary'))).join('') || '<p class="muted small">No consumables here.</p>'}`;
+      ${consShown.map((x) => row(x, consSub(x), readOnly ? '' : consActs(x))).join('') || '<p class="muted small">No consumables here.</p>'}`;
   } else if (invF.tab === 'gear') {
     pack = gear.map((x) => {
       const act = x.k.slot === 'armor' ? btn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? btn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? btn('data-equip', x.it.id, 'Wear') : '';
@@ -1212,11 +1263,20 @@ TAB_RENDER.equipment = (el) => {
     if (!it.invested && build.inventory.filter((x) => x.invested).length >= 10) { toast('You can invest at most 10 items.'); return; }
     it.invested = !it.invested; commit();
   }));
+  $$('[data-wspell]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pickHeldSpell(b.dataset.wspell); }));
+  $$('[data-wcast]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const it = find(b.dataset.wcast); if (!it) return;
+    state.wandUsed = state.wandUsed || {};
+    if (state.wandUsed[it.id]) delete state.wandUsed[it.id];
+    else { state.wandUsed[it.id] = true; toast(`${itemName({ ...it, rec: db.get(it.ref) })}: used for today`); }
+    change();
+  }));
   $$('[data-use]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const it = find(b.dataset.use); if (!it) return;
     it.qty = (it.qty || 1) - 1;
-    toast(`${db.get(it.ref)?.name || 'Item'}: ${it.qty > 0 ? it.qty + ' left' : 'used up'}`);
+    toast(`${itemName({ ...it, rec: db.get(it.ref) || { name: 'Item' } })}: ${it.qty > 0 ? it.qty + ' left' : 'used up'}`);
     if (it.qty <= 0) build.inventory = build.inventory.filter((x) => x !== it);
     commit();
   }));
@@ -1251,12 +1311,12 @@ TAB_RENDER.inventory = (el) => {
   const count = (id) => (id === 'all' ? rows.length : rows.filter((r) => r.kind === id).length);
   const draw = () => {
     const q = invL.q.trim().toLowerCase();
-    let shown = rows.filter((r) => (invL.kind === 'all' || r.kind === invL.kind) && (!q || r.it.rec.name.toLowerCase().includes(q)));
-    const by = { name: (a, b) => a.it.rec.name.localeCompare(b.it.rec.name), bulk: (a, b) => b.bulk - a.bulk, value: (a, b) => b.value - a.value, where: (a, b) => a.where.localeCompare(b.where) || a.it.rec.name.localeCompare(b.it.rec.name) }[invL.sort];
+    let shown = rows.filter((r) => (invL.kind === 'all' || r.kind === invL.kind) && (!q || itemName(r.it).toLowerCase().includes(q)));
+    const by = { name: (a, b) => itemName(a.it).localeCompare(itemName(b.it)), bulk: (a, b) => b.bulk - a.bulk, value: (a, b) => b.value - a.value, where: (a, b) => a.where.localeCompare(b.where) || itemName(a.it).localeCompare(itemName(b.it)) }[invL.sort];
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
-    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(r.it.ref)}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(r.it.rec.name)}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span></div>
+    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}">
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span></div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
@@ -1267,11 +1327,12 @@ TAB_RENDER.inventory = (el) => {
     wireRunesShop(el);
     const find = (id) => build.inventory.find((x) => x.id === id);
     $$('[data-qup]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = find(b.dataset.qup); if (!it) return; it.qty = (it.qty || 1) + 1; saveBuild(); change(); }));
+    $$('[data-wspell]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pickHeldSpell(b.dataset.wspell); }));
     $$('[data-qdown]', el).forEach((b) => (b.onclick = async (e) => {
       e.stopPropagation();
       const it = find(b.dataset.qdown); if (!it) return;
       if ((it.qty || 1) <= 1) {
-        if (!(await confirmBox(`Remove ${db.get(it.ref)?.name || 'this item'} from the inventory?`))) return;
+        if (!(await confirmBox(`Remove ${itemName({ ...it, rec: db.get(it.ref) || { name: 'this item' } })} from the inventory?`))) return;
         build.inventory = build.inventory.filter((x) => x !== it);
       } else it.qty -= 1;
       saveBuild(); change();
@@ -1300,7 +1361,14 @@ TAB_RENDER.inventory = (el) => {
 
 // Re-wires the shared bits (details on tap) after the inventory redraws itself.
 function wireInv(el) {
-  $$('.inv-item[data-row-show], .il-row[data-row-show]', el).forEach((r) => (r.onclick = (e) => { if (!e.target.closest('button, a')) showRef(db, r.dataset.rowShow); }));
+  $$('.inv-item[data-row-show], .il-row[data-row-show]', el).forEach((r) => (r.onclick = (e) => {
+    if (e.target.closest('button, a')) return;
+    const it = r.dataset.holder && build.inventory.find((x) => x.id === r.dataset.holder);
+    const h = it && spellHolder(db.get(it.ref));
+    if (!h) { showRef(db, r.dataset.rowShow); return; }
+    const rec = db.get(it.ref);
+    showRef(db, r.dataset.rowShow, { extraHtml: `<p class="notice small">In your <a class="ref" data-ref="${esc(refOf(rec).slice(1))}">${esc(rec.name)}</a>: cast at <b>${ordinal(h.rank)} rank</b>, ${h.kind === 'scroll' ? 'once, then the scroll is used up' : 'once a day; casting again overcharges it'}. You use your own spell attack and DC, and the spell must be on your spell list.</p>` });
+  }));
   if (readOnly) $$('.no-print', el).forEach((b) => b.remove());
 }
 
@@ -1625,7 +1693,7 @@ function wire() {
   const pBtn = $('#portraitBtn');
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   $('#restBtn').onclick = () => {
-    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.raging = false; state.unleashed = false; state.shieldRaised = false;
+    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.raging = false; state.unleashed = false; state.shieldRaised = false;
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
     prepareStaff(wieldedStaves()[0] || carriedStaves()[0]);
     // Limited uses come back too, except weekly (and longer) ones.

@@ -1562,3 +1562,4 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .money-set-row { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
 .money-set-row .field { flex: 1; margin: 0; }
 .money-set-row .field span { text-transform: uppercase; }
+.warn-text { color: var(--warn); font-weight: 600; }

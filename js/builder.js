@@ -14,7 +14,7 @@ import { openDrawer } from './drawer.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
-import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions } from './casting.js';
+import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions, holderName } from './casting.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
 (async () => {
@@ -850,7 +850,7 @@ RENDER.gear = (root) => {
         if (!free && (build.money ?? 0) < r.price) { toast('Not enough money (tick “Add without paying” to add anyway)', 'error'); return; }
         if (!free) build.money = (build.money ?? 0) - r.price;
         const stack = !['weapon', 'armor', 'shield'].includes(r.type) || (r.traits || []).includes('consumable');
-        const existing = stack && build.inventory.find((x) => x.ref === refOf(r));
+        const existing = stack && build.inventory.find((x) => x.ref === refOf(r) && !x.spell);
         if (existing) existing.qty = (existing.qty || 1) + (r.per > 1 ? r.per : 1);
         else build.inventory.push({ id: uid(), ref: refOf(r), qty: r.per > 1 ? r.per : 1, equipped: ['armor', 'shield'].includes(r.type) ? !build.inventory.some((x) => db.get(x.ref)?.type === r.type && x.equipped) : r.type === 'weapon', invested: false });
         update(false); drawInv(); toast('Added ' + r.name, 'ok');
@@ -897,7 +897,8 @@ RENDER.gear = (root) => {
       it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '', ...itemRunes(db, it).filter((x) => x.fits).map((x) => b(x.name, 'rune-badge')),
       it.material && it.material.type ? b(materialLabel(db, it.material), 'mat-badge') : ''].filter(Boolean).join(' ')}</span>
         <button type="button" class="btn small" data-runeman="${esc(it.id)}">Runes</button>` : '';
-    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(it.ref)}">${esc(r.name)}</span> <span class="muted small">${esc(formatPrice(r.price))} · ${esc(formatBulk(r.bulk))}</span>
+    const sp = it.spell ? db.findSlug(it.spell, ['spells']) : null;
+    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price))} · ${esc(formatBulk(r.bulk))}</span>
       <div class="row small" style="margin-top:4px">
         <input type="number" class="num" min="0" value="${it.qty || 1}" data-qty="${esc(it.id)}" aria-label="Quantity">
         ${canEquip ? `<label class="check"><input type="checkbox" data-equip="${esc(it.id)}" ${it.equipped ? 'checked' : ''}> ${r.type === 'weapon' ? 'held' : 'worn'}</label>` : ''}

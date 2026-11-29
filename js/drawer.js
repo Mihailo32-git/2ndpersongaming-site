@@ -110,11 +110,13 @@ export function openDrawer(opts) {
     if (lf && st.maxLvl < lf.max) { const keep = st.maxLvl; st.maxLvl = lf.max; above = visible().length - items.length; st.maxLvl = keep; }
     if (above > 0) html += `<button type="button" class="dr-more">${above} more above level ${st.maxLvl} — show ${above === 1 ? 'it' : 'them'}</button>`;
     // Searching inside one tab: say what the other tabs have ("2 in Dedications — show").
-    if (st.q.trim()) {
+    // Only matches you can't already see count, and a tab that shows everything ("All") needs no hints.
+    if (st.q.trim() && o.chips.find((c) => c.id === st.chip)?.test) {
       const here = st.chip;
+      const seen = new Set(visible().map((x) => x.key));
       for (const c of o.chips) {
         if (c.id === here || !c.test) continue;
-        st.chip = c.id; const n = visible().length; st.chip = here;
+        st.chip = c.id; const n = visible().filter((x) => !seen.has(x.key)).length; st.chip = here;
         if (n) html += `<button type="button" class="dr-more" data-goto="${esc(c.id)}">${n} in ${esc(c.label.replace(/ · \d+$/, ''))} — show</button>`;
       }
     }

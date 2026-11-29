@@ -61,6 +61,21 @@ export const isCantrip = (rec) => (rec?.traits || []).includes('cantrip');
 export const isFocusLike = (rec) => !!rec && ((rec.traits || []).includes('focus') || (rec.traits || []).some((t) => CLASS_TRAITS.has(t)));
 
 export function attrLabel(a) { return { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }[a] || a; }
+// Wands and scrolls that hold a spell you pick: "Magic Wand (2nd-Rank Spell)", "Scroll of 3rd-rank Spell", and the
+// specialty wands that take any spell (Continuation, Widening, Cyrusian). Wands with their own fixed spell aren't included.
+const HOLDER_RE = /^(Magic Wand|Scroll of|Wand of Continuation|Wand of Widening|Cyrusian Wand)\b.*?(\d+)(?:st|nd|rd|th)-rank spell/i;
+export function spellHolder(rec) {
+  const m = rec && String(rec.name || '').match(HOLDER_RE);
+  if (!m) return null;
+  return { kind: /^Scroll/i.test(m[1]) ? 'scroll' : 'wand', rank: Number(m[2]), base: m[1], cyrusian: /Cyrusian/i.test(m[1]), widening: /Widening/i.test(m[1]) };
+}
+/** The item's name with the spell in it: "Wand of Heal (2nd rank)", "Scroll of Fireball (3rd rank)", "Wand of Widening: Fireball (3rd rank)". */
+export function holderName(rec, spell) {
+  const h = spellHolder(rec);
+  if (!h || !spell) return rec?.name || '';
+  const base = /^Magic Wand$/i.test(h.base) ? 'Wand of ' + spell.name : /^Scroll of$/i.test(h.base) ? 'Scroll of ' + spell.name : `${rec.name.replace(/\s*\(.*\)\s*$/, '')}: ${spell.name}`;
+  return `${base} (${ordinal(h.rank)} rank)`;
+}
 export function ordinal(n) { n = Number(n); return n === 0 ? 'Cantrip' : n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); }
 
 /** Spells a caster of this tradition could put in a slot of `rank` (or cantrips when rank = 0). */
