@@ -405,11 +405,14 @@ export class Engine {
     }
     // Effects on the character (mutagens, spells, feats' effects) work like items: their choices (kept with the effect on
     // the sheet), granted actions and conditions, extra Strikes, senses, resistances, weaknesses and size all apply.
-    ch.effectSel = {};
+    ch.effectSel = {}; ch.effectOrigin = {}; ch.effectLvl = {};
     (state?.effects || []).forEach((e, i) => {
       const rec = db.get(e.ref);
       if (!rec) return;
       ch.effectSel['effect:' + i] = e.sel || {};
+      // From an item you used: which one (Bravo's Brew (Greater) picks the greater brew's numbers) and its level.
+      if (e.origin) ch.effectOrigin['effect:' + i] = e.origin;
+      if (e.lvl) ch.effectLvl['effect:' + i] = e.lvl;
       this._item(ch, rec, 'effect:' + i, rec.name.replace(/^(Spell )?Effect: /, ''), 1);
     });
 
@@ -550,9 +553,14 @@ export class Engine {
     if (r.key === 'ChoiceSet') {
       if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) return;
       const flag = r.flag || camelCase(inst.rec.slug);
-      const opts = this._choiceOptions(ch, r, inst);
-      if (!opts) return;
       const isEffect = inst.key.startsWith('effect:');
+      // An effect from an item you used offers the choice for that item ("parent:origin:item:slug:bravos-brew-greater").
+      const origin = isEffect ? ch.effectOrigin?.[inst.key] : null;
+      const tmp = origin ? ['parent:origin:item', 'parent:origin:item:slug:' + origin].filter((o) => !ch.options.has(o)) : [];
+      tmp.forEach((o) => ch.options.add(o));
+      const opts = this._choiceOptions(ch, r, inst);
+      tmp.forEach((o) => ch.options.delete(o));
+      if (!opts) return;
       let saved = isEffect ? ch.effectSel?.[inst.key]?.[flag] : build.choices?.[inst.key]?.[flag];
       // Only one option fits this character (Sprite's Spark follows your heritage): it's chosen for you.
       const avail = opts.filter((x) => x.available !== false);
@@ -765,6 +773,7 @@ export class Engine {
    *  (Ghostly Shift: resistance "ceil(@item.level/2)") takes the rank those are heightened to: half your level, rounded up. */
   _effectLevel(ch, inst) {
     const rec = inst?.rec, lv = rec?.level ?? 0;
+    if (ch.effectLvl?.[inst?.key]) return ch.effectLvl[inst.key];
     if (!String(inst?.key || '').startsWith('effect:') || rec?._pack !== 'spell-effects') return lv;
     const spell = this.db.findSlug?.(String(rec.slug || '').replace(/^spell-effect-/, ''), ['spells']);
     const t = spell?.traits || [];

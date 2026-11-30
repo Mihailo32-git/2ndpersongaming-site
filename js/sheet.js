@@ -280,6 +280,15 @@ function defStrip(ch) {
     .map((d) => `<span class="def-chip ${cls[d.kind]}" title="${esc(d.kind + ' · from ' + d.sources.filter(Boolean).join(', '))}">${word[d.kind]} ${esc(d.type.replace(/-/g, ' '))}${d.value != null ? ` <b class="mono">${esc(String(d.value))}</b>` : ''}${d.except?.length ? ` <span class="def-ex">except ${esc(d.except.join(', '))}</span>` : ''}</span>`);
   return `<div class="def-strip" aria-label="Resistances, weaknesses and immunities">${chips.join('')}</div>`;
 }
+// How long an effect lasts, from its data: "1 min", "10 min", "1 hour", "until next turn"; none for unlimited ones.
+function effDuration(rec) {
+  const d = rec?.duration; if (!d || !d.unit || d.unit === 'unlimited' || d.unit === 'encounter') return d?.unit === 'encounter' ? 'this fight' : '';
+  const n = Number(d.value);
+  if (d.unit === 'rounds') return n <= 1 ? (d.expiry === 'turn-end' ? 'until end of turn' : 'until next turn') : `${n} rounds`;
+  return `${n} ${{ minutes: 'min', hours: n === 1 ? 'hour' : 'hours', days: n === 1 ? 'day' : 'days' }[d.unit] || d.unit}`;
+}
+// Effects a night's rest outlasts: anything of rounds or minutes, or up to 8 hours.
+const shortEffect = (rec) => { const d = rec?.duration; return !!d && (d.unit === 'rounds' || d.unit === 'minutes' || (d.unit === 'hours' && Number(d.value) <= 8)); };
 const effName = (rec, ref) => (rec?.name || ref).replace(/^(Spell )?Effect: /, '');
 
 function render() {
@@ -332,13 +341,19 @@ function render() {
         <div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Conditions</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addCond">+ Add</button>'}</div>
         <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
         </div><div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Effects</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addEff">+ Add</button>'}</div>
-        <div class="cond-list">${state.effects.map((e, i) => { const rec = db.get(e.ref); const nm = esc(effName(rec, e.ref)); const fav = state.favEffects.includes(e.ref); const choice = (ch.choices || []).find((c) => c.key === 'effect:' + i);
+        <div class="cond-list">${state.effects.map((e, i) => { const rec = db.get(e.ref); const fav = state.favEffects.includes(e.ref);
+          // From an item you used: named after it ("Bravo's Brew (Moderate)"), and its strength needs no picker.
+          const org = e.origin ? db.findSlug(e.origin, ['equipment']) : null, en = effName(rec, e.ref);
+          const nm = esc(org && org.name.toLowerCase().startsWith(en.toLowerCase()) ? org.name : en);
+          const choice0 = (ch.choices || []).find((c) => c.key === 'effect:' + i);
+          const choice = choice0 && !(e.origin && choice0.options.filter((o) => o.available !== false).length <= 1) ? choice0 : null;
           const granted = (ch.effectConditions || []).filter((c) => c.effectKey === 'effect:' + i);
           const pick = choice ? (readOnly || !choice.options.length
             ? `<span class="eff-pick muted small">${esc(choice.options.find((o) => o.value === choice.value)?.label || 'no weapon')}</span>`
             : `<select class="eff-pick" data-esel="${i}" data-flag="${esc(choice.flag)}" aria-label="${esc(choice.prompt)}" title="${esc(choice.prompt)}">${choice.value == null ? `<option value="" selected>${esc(choice.prompt.replace(/\.$/, ''))}…</option>` : ''}${choice.options.filter((o) => o.available !== false && !(choice.options.every((x) => ch.skills[x.value]) && !(ch.skills[o.value].rank >= 1 || o.value === choice.value))).map((o) => `<option value="${esc(String(o.value))}" ${o.value === choice.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`) : '';
           const also = granted.length ? `<span class="eff-pick muted small">Also: ${granted.map((c) => esc(titleCase(c.slug))).join(', ')}</span>` : '';
-          return `<div class="cond-row eff ${choice || also ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}</button>${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
+          const dur = effDuration(rec);
+          return `<div class="cond-row eff ${choice || also ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}${dur ? ` <span class="eff-dur muted small">${esc(dur)}</span>` : ''}</button>${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
         ${!readOnly && state.favEffects.some((r) => !state.effects.some((e) => e.ref === r)) ? `<div class="fav-effs">${state.favEffects.filter((r) => !state.effects.some((e) => e.ref === r)).map((r) => `<button type="button" class="chip-btn small" data-efq="${esc(r)}" title="Add ${esc(effName(db.get(r), r))}">★ ${esc(effName(db.get(r), r))}</button>`).join('')}</div>` : ''}
       </div>
       </div>
@@ -1344,12 +1359,23 @@ TAB_RENDER.equipment = (el) => {
     else { state.wandUsed[it.id] = true; toast(`${itemName({ ...it, rec: db.get(it.ref) })}: used for today`); }
     change();
   }));
-  $$('[data-use]', el).forEach((b) => (b.onclick = (e) => {
+  $$('[data-use]', el).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation();
     const it = find(b.dataset.use); if (!it) return;
+    const rec = db.get(it.ref) || { name: 'Item' };
+    const before = { qty: it.qty || 1, idx: build.inventory.indexOf(it), item: it };
     it.qty = (it.qty || 1) - 1;
-    toast(`${itemName({ ...it, rec: db.get(it.ref) || { name: 'Item' } })}: ${it.qty > 0 ? it.qty + ' left' : 'used up'}`);
     if (it.qty <= 0) build.inventory = build.inventory.filter((x) => x !== it);
+    const used = await useConsumable(rec);
+    const name = itemName({ ...it, rec });
+    const left = it.qty > 0 ? it.qty + ' left' : 'used up';
+    toast(`${name}: ${used.notes.length ? used.notes.join(', ') + ' · ' : ''}${left}`, used.notes.length ? 'ok' : 'info', {
+      action: 'Undo', onAction: () => {
+        it.qty = before.qty;
+        if (!build.inventory.includes(it)) build.inventory.splice(Math.max(0, Math.min(before.idx, build.inventory.length)), 0, it);
+        used.undo(); saveBuild(); change();
+      },
+    });
     commit();
   }));
 };
@@ -1488,6 +1514,31 @@ const alchKind = (r) => (ALCH_KINDS.find(([t]) => (r.traits || []).includes(t)) 
 const alchChips = () => [{ id: 'all', label: 'All' }, ...ALCH_KINDS.map(([t, label]) => ({ id: t, label, test: (it) => (it.rec.traits || []).includes(t) })), { id: 'other', label: 'Other', test: (it) => alchKind(it.rec) === 'Other' }];
 
 /** Mutagenist: using a mutagen gives Int + half your level temporary HP. Returns true when it did. */
+// Using a consumable: its effect goes on (an effect it already gave is refreshed; a mutagen replaces the one you're under,
+// as polymorph effects don't stack) and temporary HP is given; for healing, the message says what to roll. Returns the notes for the toast and
+// an undo.
+async function useConsumable(rec) {
+  const snap = { effects: JSON.parse(JSON.stringify(state.effects)), hp: state.hp, temp: state.temp, dying: state.dying, wounded: state.wounded };
+  const notes = [];
+  if (rec.effect) {
+    await db.load(['spell-effects', 'feat-effects', 'equipment-effects']);
+    const eff = db.get(rec.effect);
+    if (eff) {
+      const poly = (rec.traits || []).includes('polymorph');
+      const isMut = (e) => e.poly || /mutagen/.test(db.get(e.ref)?.slug || '');
+      const replaced = state.effects.filter((e) => e.ref !== rec.effect && poly && isMut(e)).map((e) => effName(db.get(e.ref), e.ref));
+      state.effects = state.effects.filter((e) => e.ref !== rec.effect && !(poly && isMut(e)));
+      state.effects.push({ ref: rec.effect, origin: rec.slug, ...(rec.level ? { lvl: rec.level } : {}), ...(poly ? { poly: true } : {}) });
+      const en = effName(eff, rec.effect);
+      notes.push(`${rec.name.toLowerCase().startsWith(en.toLowerCase()) ? 'effect' : en} on${replaced.length ? `, replacing ${replaced.join(', ')}` : ''}`);
+      mutagenTemp(rec.effect);
+    }
+  }
+  // Healing isn't rolled for you: the message says what to roll, to add with Heal.
+  if (rec.heal) notes.push(`roll ${rec.heal} healing and add it with Heal`);
+  if (rec.tempHp && rec.tempHp > state.temp) { state.temp = rec.tempHp; notes.push(`${rec.tempHp} temporary HP`); }
+  return { notes, undo: () => Object.assign(state, snap) };
+}
 function mutagenTemp(ref) {
   const rec = db.get(ref);
   if (!rec || !/mutagen/.test(rec.slug) || !ch.ownedSlugs.has('mutagenist')) return false;
@@ -1766,7 +1817,8 @@ function wire() {
   const pBtn = $('#portraitBtn');
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   $('#restBtn').onclick = () => {
-    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.raging = false; state.unleashed = false; state.shieldRaised = false;
+    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.raging = false;
+  const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
     prepareStaff(wieldedStaves()[0] || carriedStaves()[0]);
     // Limited uses come back too, except weekly (and longer) ones.
@@ -1778,7 +1830,8 @@ function wire() {
     state.dying = 0; state.wounded = 0;
     state.conditions = state.conditions.filter((c) => !['frightened', 'off-guard', 'sickened', 'stunned', 'slowed', 'quickened', 'fatigued'].includes(c.slug));
     const d = state.conditions.find((c) => c.slug === 'drained'); if (d) { d.value -= 1; if (d.value <= 0) state.conditions = state.conditions.filter((c) => c !== d); }
-    toast(hasAlchemy(ch) ? 'Rested: HP, vials and focus restored. Your alchemy picks are ready again; change them on the Alchemy tab.' : 'Rested: HP, slots and focus restored. Prepared spells stay — change them on the Spells tab.', 'ok');
+    toast((hasAlchemy(ch) ? 'Rested: HP, vials and focus restored. Your alchemy picks are ready again; change them on the Alchemy tab.' : 'Rested: HP, slots and focus restored. Prepared spells stay — change them on the Spells tab.')
+      + (shortGone ? ` ${shortGone} short ${shortGone === 1 ? 'effect' : 'effects'} ended.` : ''), 'ok');
     change();
   };
   $$('[data-cup]', main).forEach((b) => (b.onclick = () => { state.conditions[Number(b.dataset.cup)].value++; change(); }));

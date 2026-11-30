@@ -1581,3 +1581,10 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .ps-slot:not(.on) .ps-pick { color: var(--muted); }
 .ps-x { border: 0; background: transparent; color: var(--faint); font-size: 16px; padding: 0 12px; cursor: pointer; }
 .ps-x:hover { color: var(--bad-ink); }
+.toast.has-act { display: flex; align-items: center; gap: 12px; }
+.toast.has-act > span { flex: 1; }
+.toast-act { flex: 0 0 auto; background: transparent; border: 1px solid currentColor; color: inherit; font: inherit; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; min-height: 36px; }
+.eff-dur { font-weight: 400; margin-left: 4px; white-space: nowrap; }
+/* Effect names wrap instead of being cut off; how long it lasts sits under the name. */
+.cond-row.eff .cond-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; padding-top: 6px; padding-bottom: 6px; }
+.cond-row.eff .eff-dur { display: block; margin-left: 0; font-size: 12px; }

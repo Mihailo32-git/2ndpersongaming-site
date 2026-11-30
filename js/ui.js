@@ -27,13 +27,16 @@ export function h(html) {
   return t.content.firstElementChild;
 }
 
-export function toast(msg, kind = 'info') {
+/** A short message at the bottom. With { action, onAction } it carries a button (Undo) and stays a little longer. */
+export function toast(msg, kind = 'info', { action = '', onAction = null } = {}) {
   let box = document.getElementById('toasts');
   if (!box) { box = h('<div id="toasts"></div>'); document.body.appendChild(box); }
-  const el = h(`<div class="toast ${kind}">${esc(msg)}</div>`);
+  const el = h(`<div class="toast ${kind}${action ? ' has-act' : ''}"><span>${esc(msg)}</span>${action ? `<button type="button" class="toast-act">${esc(action)}</button>` : ''}</div>`);
   box.appendChild(el);
+  const close = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); };
+  if (action) el.querySelector('.toast-act').onclick = () => { close(); if (onAction) onAction(); };
   setTimeout(() => el.classList.add('show'), 10);
-  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 2800);
+  setTimeout(close, action ? 7000 : 2800);
 }
 
 /** Opens a modal. Returns {el, body, close}. */
