@@ -1588,3 +1588,7 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 /* Effect names wrap instead of being cut off; how long it lasts sits under the name. */
 .cond-row.eff .cond-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; padding-top: 6px; padding-bottom: 6px; }
 .cond-row.eff .eff-dur { display: block; margin-left: 0; font-size: 12px; }
+/* A trait you can tap for its rules text, inside a line of text (stat block strikes, the sheet's Strikes). */
+.trait-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: rgba(var(--ov), .35); }
+.trait-link:hover { color: var(--link); text-decoration-color: currentColor; }
+.trait { cursor: pointer; }

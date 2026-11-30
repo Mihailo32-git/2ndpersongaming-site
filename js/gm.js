@@ -3,7 +3,7 @@ import { DB, bucketOf } from './data.js';
 import { Engine, normalizeBuild } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
 import { mountAccount } from './account.js';
-import { modal, toast, confirmBox, wireRefs, traitChips, esc } from './ui.js';
+import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, esc } from './ui.js';
 import { signed, titleCase, uid } from './util.js';
 import { slotRows, ordinal } from './casting.js';
 import { openCreatureEditor, blankCreature } from './creature-editor.js';
@@ -20,7 +20,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main');
 
 const db = await new DB({ base: 'data/' }).init();
-await db.load(['equipment', 'item-actions', 'creatures', 'creatureBooks', 'conditions']);
+await Promise.all([db.load(['equipment', 'item-actions', 'creatures', 'creatureBooks', 'conditions']), db.loadTraits()]);
 await loadRunes(db);
 const engine = new Engine(db);
 const store = await new Store().init();
@@ -825,7 +825,7 @@ function statblockHtml(sb, c, preview = false) {
       ${by('defensive').map(abil).join('')}
       <hr>
       <p><b>Speed</b> ${sb.speed} feet${sb.speeds?.length ? ', ' + esc(sb.speeds.join(', ')) : ''}</p>
-      ${(sb.strikes || []).map((s) => `<p class="sb-strike"><b>${s.ranged ? 'Ranged' : 'Melee'}</b> <span class="glyph">◆</span> ${esc(s.name)} ${signed(s.bonus + k)}${s.traits?.length ? ` <span class="muted">(${esc(s.traits.join(', ').replace(/-/g, ' '))}${s.range ? `, range ${s.range} ft` : ''})</span>` : ''}, <b>Damage</b> ${esc(dmg(s.damage || ''))}${s.effects?.length ? ' plus ' + esc(s.effects.join(', ')) : ''}</p>`).join('')}
+      ${(sb.strikes || []).map((s) => `<p class="sb-strike"><b>${s.ranged ? 'Ranged' : 'Melee'}</b> <span class="glyph">◆</span> ${esc(s.name)} ${signed(s.bonus + k)}${s.traits?.length ? ` <span class="muted">(${s.traits.map((t) => traitLink(t, false, db.traits)).join(', ')}${s.range ? `, range ${s.range} ft` : ''})</span>` : ''}, <b>Damage</b> ${esc(dmg(s.damage || ''))}${s.effects?.length ? ' plus ' + esc(s.effects.join(', ')) : ''}</p>`).join('')}
       ${(sb.spellcasting || []).map((e) => `<p class="sb-spells"><b>${esc(e.name)}</b> ${e.dc ? `DC ${e.dc + k}` : ''}${e.atk ? `, attack ${signed(e.atk + k)}` : ''}; ${Object.entries(e.ranks || {}).sort((a, b) => Number(b[0]) - Number(a[0])).map(([r, list]) => `<b>${r === '0' ? `Cantrips (${ordinal(e.cantripRank)})` : ordinal(r)}</b> ${list.map((x) => (x.r ? `<a class="ref" data-ref="${esc(x.r)}">${esc(x.n)}</a>` : esc(x.n))).join(', ')}`).join('; ')}</p>`).join('')}
       ${by('offensive').map(abil).join('')}
       ${sb.blurb ? `<details class="sb-lore"><summary>About</summary><p>${esc(sb.blurb)}</p></details>` : ''}

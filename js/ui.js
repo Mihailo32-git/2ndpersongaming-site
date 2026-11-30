@@ -69,6 +69,37 @@ export function modal(title, { wide = false, onClose, cls = '' } = {}) {
   return { el, body: el.querySelector('.modal-body'), close, setTitle: (t) => (el.querySelector('h2').textContent = t) };
 }
 
+/** A trait's entry in traits.json: as written ("agile"), or without its number or die ("deadly-d10" → deadly,
+ *  "reload-1" → reload, "versatile-p" → versatile, "thrown-20" → thrown). */
+export function traitKey(traits, t) {
+  if (!traits || !t) return null;
+  t = String(t).toLowerCase();
+  if (traits[t]) return t;
+  const base = t.replace(/-(?:d\d+|\d+(?:-ft)?|[a-z]{1,2}|[a-z]+-\d+)$/, '');
+  return base !== t && traits[base] ? base : null;
+}
+/** "deadly-d10" → "Deadly d10", "versatile-p" → "Versatile P", "reload-1" → "Reload 1". */
+export function traitLabel(t) {
+  const m = String(t).match(/^(.*?)-(d\d+|\d+|[a-z]{1,2})$/);
+  if (!m) return titleCase(String(t).replace(/-/g, ' '));
+  return titleCase(m[1].replace(/-/g, ' ')) + ' ' + (/^d\d+$|^\d+$/.test(m[2]) ? m[2] : m[2].toUpperCase());
+}
+/** A trait as a link that opens its rules text (lower case, as in stat blocks: "agile, deadly d10"). */
+// With the trait list at hand, a trait that has no rules text (an ancestry name like Jotunborn) stays plain text.
+export function traitLink(t, cap = false, traits = null) {
+  const l = esc(cap ? traitLabel(t) : traitLabel(t).toLowerCase());
+  return traits && !traitKey(traits, t) ? l : `<button type="button" class="trait-link" data-trait="${esc(t)}">${l}</button>`;
+}
+/** The rules text of a trait, in a window like a spell's. */
+export async function showTrait(db, t) {
+  await db.loadTraits();
+  const key = traitKey(db.traits, t);
+  const m = modal(traitLabel(t), { cls: 'trait-modal' });
+  const val = key && key !== String(t).toLowerCase() ? String(t).slice(key.length + 1) : '';
+  m.body.innerHTML = `<p class="muted small">Trait${val ? ` · ${esc(traitLabel(t))}` : ''}</p>`
+    + (key ? db.traits[key].split(/\n+/).map((x) => `<p>${esc(x)}</p>`).join('') : '<p class="muted">No rules text for this trait.</p>');
+}
+
 export function traitChips(traits, rarity) {
   const list = [];
   if (rarity && rarity !== 'common') list.push(`<span class="trait rarity-${esc(rarity)}" data-trait="${esc(rarity)}">${esc(titleCase(rarity))}</span>`);
@@ -157,12 +188,8 @@ export function wireRefs(db, root, m = null, currentRef = null) {
       else showRef(db, r);
     };
   });
-  root.querySelectorAll('.trait[data-trait]').forEach((t) => {
-    t.onclick = async () => {
-      await db.loadTraits();
-      const d = db.traits[t.dataset.trait];
-      if (d) toast(titleCase(t.dataset.trait) + ': ' + d.slice(0, 220));
-    };
+  root.querySelectorAll('.trait[data-trait], .trait-link[data-trait]').forEach((t) => {
+    t.onclick = (e) => { e.preventDefault(); e.stopPropagation(); showTrait(db, t.dataset.trait); };
   });
 }
 

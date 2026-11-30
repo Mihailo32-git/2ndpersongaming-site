@@ -6,7 +6,7 @@ import { Engine, normalizeBuild, asObj } from './engine.js';
 import { Store, api } from './store.js';
 import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER } from './actions.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
-import { modal, toast, confirmBox, showRef, wireRefs, traitChips, actionGlyph, rankBadge, esc } from './ui.js';
+import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
@@ -26,7 +26,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main');
 
 const db = await new DB({ base: 'data/' }).init();
-await db.load(['equipment', 'item-actions']);
+await Promise.all([db.load(['equipment', 'item-actions']), db.loadTraits()]); // traits: which ones can be tapped for their text
 const engine = new Engine(db);
 const store = await new Store().init();
 
@@ -532,7 +532,7 @@ TAB_RENDER.actions = (el) => {
     ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
     : `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><input type="checkbox" data-tog="${esc(t.option)}" ${t.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}><span>${esc(t.label)}</span></label>`)).join('')}</div>` : ''}${ch.strikes.map((s) => `
     <div class="strike"><div class="s-name" ${s.rec._pack ? `data-show="${esc(refOf(s.rec))}" role="button"` : ''}><b>${esc(s.name)}${s.item && s.item.qty > 1 ? ` <span class="muted small">×${s.item.qty}</span>` : ''}</b>${s.item && s.item.left != null ? ` <span class="badge ${s.item.left ? '' : 'warn'}">${s.item.left} left${s.item.infused ? ' · infused' : ''}</span>` : ''}
-      <div class="s-traits">${esc([s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee', ...s.traits.filter((t) => t !== 'consumable').map(titleCase)].join(' · '))}</div>
+      <div class="s-traits">${[esc(s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee'), ...s.traits.filter((t) => t !== 'consumable').map((t) => traitLink(t, true, db.traits))].join(' · ')}</div>
       ${(s.runes || []).length || s.material ? `<div class="s-runes">${(s.runes || []).map((r) => { const ref = runeRef(db, db.runeData?.weapon?.[r.slug]); return `<span class="badge rune-badge" ${ref ? `data-show="${esc(ref)}" role="button"` : ''}>${esc(r.name)}</span>`; }).join(' ')}${s.material ? ` <span class="badge mat-badge">${esc(materialLabel(db, s.material))}</span>` : ''}</div>` : ''}</div>
       <div class="atk" aria-label="Attack bonuses"><span>${signed(s.attack)}</span><span>${signed(s.map[0])}</span><span>${signed(s.map[1])}</span></div>
       <div class="dmg">${esc(s.damage)}${s.persistent ? `<div class="tiny muted">${esc(s.persistent)}</div>` : ''}${s.splash ? `<div class="tiny muted">${s.splash} splash</div>` : ''}</div>
