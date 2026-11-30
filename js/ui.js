@@ -193,6 +193,34 @@ export function wireRefs(db, root, m = null, currentRef = null) {
   });
 }
 
+// Number pad for hit points (GM screen creatures, the sheet's pinned HP strip): big keys, quick +1/+5/+10/+20.
+export function hpPad(target, mode, onApply) {
+  const titles = { dmg: 'Damage', heal: 'Heal', temp: 'Temp HP', init: 'Initiative' };
+  const go = { dmg: 'Apply damage', heal: 'Heal', temp: 'Set temp HP', init: 'Set initiative' };
+  let val = '';
+  // A keyboard works too (tablets with one, desktops): digits, Backspace, Enter.
+  const key = (e) => {
+    if (/^[0-9]$/.test(e.key)) { val = (val + e.key).replace(/^0+/, '').slice(0, 4); draw(); }
+    else if (e.key === 'Backspace') { val = val.slice(0, -1); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); apply(); }
+  };
+  const m = modal(`${titles[mode]}: ${target}`, { cls: 'hp-pad', onClose: () => document.removeEventListener('keydown', key) });
+  const all = (s) => [...m.body.querySelectorAll(s)];
+  const apply = () => { const n = Number(val) || 0; m.close(); if (n || mode === 'init') onApply(n); };
+  const draw = () => {
+    m.body.innerHTML = `<div class="pad-val ${mode}">${val || '0'}</div>
+      <div class="pad-keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'].map((k) => `<button type="button" class="pad-k" data-k="${k}">${k}</button>`).join('')}</div>
+      ${mode === 'init' ? '<div class="pad-quick"></div>' : `<div class="pad-quick">${[1, 5, 10, 20].map((n) => `<button type="button" class="chip-btn" data-q="${n}">+${n}</button>`).join('')}</div>`}
+      <button type="button" class="btn ${mode === 'dmg' ? 'danger' : 'primary'} pad-go">${go[mode]}</button>`;
+    all('.pad-k').forEach((b) => (b.onclick = () => { const k = b.dataset.k; val = k === 'C' ? '' : k === '⌫' ? val.slice(0, -1) : (val + k).replace(/^0+/, '').slice(0, 4); draw(); }));
+    all('[data-q]').forEach((b) => (b.onclick = () => { val = String((Number(val) || 0) + Number(b.dataset.q)); draw(); }));
+    m.body.querySelector('.pad-go').onclick = apply;
+  };
+  document.addEventListener('keydown', key);
+  draw();
+  return m;
+}
+
 export function confirmBox(text) {
   return new Promise((resolve) => {
     const m = modal('Please confirm', { onClose: () => resolve(false) });

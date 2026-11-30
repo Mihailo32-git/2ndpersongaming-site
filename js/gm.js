@@ -3,7 +3,7 @@ import { DB, bucketOf } from './data.js';
 import { Engine, normalizeBuild } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
 import { mountAccount } from './account.js';
-import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, esc } from './ui.js';
+import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, hpPad, esc } from './ui.js';
 import { signed, titleCase, uid } from './util.js';
 import { slotRows, ordinal } from './casting.js';
 import { openCreatureEditor, blankCreature } from './creature-editor.js';
@@ -834,22 +834,6 @@ function statblockHtml(sb, c, preview = false) {
 }
 
 // ------------------------------------------------------------------ number pad (big buttons for tablets)
-function hpPad(target, mode, onApply) {
-  const titles = { dmg: 'Damage', heal: 'Heal', temp: 'Temp HP', init: 'Initiative' };
-  const go = { dmg: 'Apply damage', heal: 'Heal', temp: 'Set temp HP', init: 'Set initiative' };
-  const m = modal(`${titles[mode]}: ${target}`, { cls: 'hp-pad' });
-  let val = '';
-  const draw = () => {
-    m.body.innerHTML = `<div class="pad-val ${mode}">${val || '0'}</div>
-      <div class="pad-keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'].map((k) => `<button type="button" class="pad-k" data-k="${k}">${k}</button>`).join('')}</div>
-      ${mode === 'init' ? '<div class="pad-quick"></div>' : `<div class="pad-quick">${[1, 5, 10, 20].map((n) => `<button type="button" class="chip-btn" data-q="${n}">+${n}</button>`).join('')}</div>`}
-      <button type="button" class="btn ${mode === 'dmg' ? 'danger' : 'primary'} pad-go">${go[mode]}</button>`;
-    $$('.pad-k', m.body).forEach((b) => (b.onclick = () => { const k = b.dataset.k; val = k === 'C' ? '' : k === '⌫' ? val.slice(0, -1) : (val + k).replace(/^0+/, '').slice(0, 4); draw(); }));
-    $$('[data-q]', m.body).forEach((b) => (b.onclick = () => { val = String((Number(val) || 0) + Number(b.dataset.q)); draw(); }));
-    $('.pad-go', m.body).onclick = () => { const n = Number(val) || 0; m.close(); if (n || mode === 'init') onApply(n); };
-  };
-  draw();
-}
 function applyHp(c, mode, n) {
   if (mode === 'dmg') { const t = Math.min(c.temp, n); c.temp -= t; c.hp = Math.max(0, c.hp - (n - t)); }
   else if (mode === 'heal') c.hp = Math.min(c.max, c.hp + n);
@@ -1144,6 +1128,7 @@ function wireParty() {
 
 // ------------------------------------------------------------------ render
 const colScroll = () => $$('.gm-col').map((el) => el.scrollTop);
+const stacked = () => !window.matchMedia('(min-width: 1000px)').matches;
 async function render() {
   const c = enc.list.find((x) => x.id === enc.sel) || (enc.combat ? null : enc.list[0]) || enc.list[0] || null;
   if (c) enc.sel = c.id;
@@ -1153,9 +1138,11 @@ async function render() {
     <div class="gm-grid">
       <aside class="gm-col gm-party card tight">${partyColumn()}</aside>
       <section class="gm-col gm-enc card tight">${encounterHtml()}</section>
-      <aside class="gm-col gm-sb card tight">${sb ? statblockHtml(sb, c) : c ? `<p class="muted">${esc(c.name)}’s statblock isn’t available (it was deleted from My creatures).</p><button type="button" class="btn small ghost sb-remove" data-remove>✕ Remove from encounter</button>` : '<p class="muted">Select a creature to see its statblock.</p>'}</aside>
+      <aside class="gm-col gm-sb card tight">${c ? '<button type="button" class="btn small ghost sb-back" id="sbBack">↑ Back to the encounter</button>' : ''}${sb ? statblockHtml(sb, c) : c ? `<p class="muted">${esc(c.name)}’s statblock isn’t available (it was deleted from My creatures).</p><button type="button" class="btn small ghost sb-remove" data-remove>✕ Remove from encounter</button>` : '<p class="muted">Select a creature to see its statblock.</p>'}</aside>
     </div>`;
   $$('.gm-col').forEach((el, i) => { el.scrollTop = scroll[i] || 0; });
+  const back = $('#sbBack');
+  if (back) back.onclick = () => { const r = $('.gm-cr.sel') || $('.gm-enc'); if (r) window.scrollTo(0, Math.max(0, r.getBoundingClientRect().top + window.scrollY - 120)); };
   drawSync();
   wireParty();
   wireEnc();
@@ -1193,7 +1180,11 @@ function wireEnc() {
   }));
   $$('.gm-cr[data-cr]').forEach((row) => {
     const cr = enc.list.find((x) => x.id === row.dataset.cr);
-    row.onclick = (e) => { if (e.target.closest('button')) return; enc.sel = cr.id; save(); render(); };
+    // One column (phones, portrait tablets): the statblock sits under the list, so jump down to it.
+    row.onclick = (e) => {
+      if (e.target.closest('button')) return; enc.sel = cr.id; save();
+      render().then(() => { const sb = stacked() && $('.gm-sb'); if (sb) window.scrollTo(0, sb.getBoundingClientRect().top + window.scrollY - 8); });
+    };
     $$('[data-hp]', row).forEach((b) => (b.onclick = () => hpPad(`${cr.name} ${cr.tag}`, b.dataset.hp, (n) => applyHp(cr, b.dataset.hp, n))));
   });
   $$('.gm-cr[data-pcrow]').forEach((row) => (row.onclick = (e) => {

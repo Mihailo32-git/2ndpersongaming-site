@@ -6,7 +6,7 @@ import { Engine, normalizeBuild, asObj } from './engine.js';
 import { Store, api } from './store.js';
 import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER } from './actions.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
-import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, esc } from './ui.js';
+import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, hpPad, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
@@ -171,6 +171,24 @@ function portraitModal() {
   $('[data-prm]', m.body).onclick = async () => { if (!(await confirmBox('Remove this portrait?'))) return; delete build.portrait; saveBuild(); render(); m.close(); };
 }
 function change(rerender = true) { compute(); saveState(); if (rerender) render(); }
+// Hit points: used by the header's controls and the pinned HP strip on phones.
+function takeDamage(d) {
+  if (!d) return;
+  const fromTemp = Math.min(state.temp, d); state.temp -= fromTemp; d -= fromTemp;
+  state.hp = Math.max(0, state.hp - d);
+  if (state.hp === 0 && !state.dying) { state.dying = 1 + state.wounded; toast('Down! Dying ' + state.dying, 'error'); }
+  change();
+}
+function healHp(h) {
+  if (!h) return;
+  const wasDown = state.hp === 0;
+  state.hp = Math.min(ch.hp.max, state.hp + h);
+  if (wasDown && state.dying) { state.dying = 0; state.wounded = Math.min(3, state.wounded + 1); toast('Back up — wounded ' + state.wounded); }
+  change();
+}
+function setTemp(t) { state.temp = Math.max(state.temp, t); change(); }
+// Phones: attributes, speed, languages… fold away under the header so the tabs start higher.
+let heroMore = localStorage.getItem('pf2e.heroMore') === '1';
 // Unleash Psyche: on for 2 rounds; when it subsides, Stupefied 1 for 2 rounds and no unleashing for 2 rounds.
 function toggleUnleash() {
   if (!state.unleashed) {
@@ -259,7 +277,8 @@ const ICON_PATHS = {
 };
 const icon = (k) => ICON_PATHS[k] ? `<svg class="tile-ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[k]}</svg>` : '';
 const tileStat = (key) => (key === 'ac' ? ch.ac : key === 'perception' ? ch.perception : ch.saves?.[key]);
-const tile = (key, label, value, rank, cls = '') => `<button type="button" class="tile ${cls} ${sitOn(tileStat(key)) ? 'sit-on' : ''}" ${key ? `data-bd="${key}"` : ''}><div class="tile-head">${icon(key)}<span class="label">${esc(label)}</span>${sitOn(tileStat(key)) ? '<span class="sit-mark" title="A situational bonus is on">✓</span>' : ''}${rank != null ? rankBadge(rank) : ''}</div><div class="tile-value">${value}</div></button>`;
+const SHORT_LABEL = { Perception: 'Perc.' }; // phones: four tiles to a row
+const tile = (key, label, value, rank, cls = '') => `<button type="button" class="tile ${cls} ${sitOn(tileStat(key)) ? 'sit-on' : ''}" ${key ? `data-bd="${key}"` : ''}><div class="tile-head">${icon(key)}<span class="label"${SHORT_LABEL[label] ? ` data-short="${SHORT_LABEL[label]}"` : ''}>${esc(label)}</span>${sitOn(tileStat(key)) ? '<span class="sit-mark" title="A situational bonus is on">✓</span>' : ''}${rank != null ? rankBadge(rank) : ''}</div><div class="tile-value">${value}</div></button>`;
 const initials = (n) => String(n || '').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 const mainEntry = () => ch.spellcasting.entries.find((e) => e.id === 'class') || ch.spellcasting.entries[0] || null;
 // Resistances, weaknesses and immunities, shown as chips under AC and saves. The same kind and type counts once,
@@ -292,7 +311,7 @@ const shortEffect = (rec) => { const d = rec?.duration; return !!d && (d.unit ==
 const effName = (rec, ref) => (rec?.name || ref).replace(/^(Spell )?Effect: /, '');
 
 function render() {
-  if (!TABS().some((t) => t.id === tab)) tab = 'actions';
+  if (!TABS().some((t) => t.id === tab) || (tab === 'skills' && !window.matchMedia('(max-width: 769px)').matches)) tab = 'actions';
   const A = ch.attrs, L = ch.level;
   const hpPct = Math.max(0, Math.min(100, (state.hp / ch.hp.max) * 100));
   const tempPct = Math.min(100 - hpPct, (state.temp / ch.hp.max) * 100);
@@ -309,7 +328,7 @@ function render() {
         ${ch.shield ? `<button type="button" class="btn small ${state.shieldRaised ? 'primary' : ''}" id="shieldBtn" aria-pressed="${state.shieldRaised}">${state.shieldRaised ? 'Shield raised' : 'Raise shield'}</button>` : ''}
       </div>`;
   main.innerHTML = `
-  <section class="hero-card">
+  <section class="hero-card ${heroMore ? '' : 'hero-less'}">
     <div class="hero-left">
     <div class="hero-top ${pic ? 'has-pic' : ''}">${pic
       ? `<button type="button" class="portrait" id="portraitBtn" aria-label="${readOnly ? 'Show portrait' : 'Portrait: change or remove'}"><img src="${pic}" alt=""></button>`
@@ -339,7 +358,7 @@ function render() {
       ${defStrip(ch)}
       <div class="hero-conds">
         <div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Conditions</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addCond">+ Add</button>'}</div>
-        <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
+        <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small none">None</span>'}</div>
         </div><div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Effects</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addEff">+ Add</button>'}</div>
         <div class="cond-list">${state.effects.map((e, i) => { const rec = db.get(e.ref); const fav = state.favEffects.includes(e.ref);
           // From an item you used: named after it ("Bravo's Brew (Moderate)"), and its strength needs no picker.
@@ -353,7 +372,7 @@ function render() {
             : `<select class="eff-pick" data-esel="${i}" data-flag="${esc(choice.flag)}" aria-label="${esc(choice.prompt)}" title="${esc(choice.prompt)}">${choice.value == null ? `<option value="" selected>${esc(choice.prompt.replace(/\.$/, ''))}…</option>` : ''}${choice.options.filter((o) => o.available !== false && !(choice.options.every((x) => ch.skills[x.value]) && !(ch.skills[o.value].rank >= 1 || o.value === choice.value))).map((o) => `<option value="${esc(String(o.value))}" ${o.value === choice.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`) : '';
           const also = granted.length ? `<span class="eff-pick muted small">Also: ${granted.map((c) => esc(titleCase(c.slug))).join(', ')}</span>` : '';
           const dur = effDuration(rec);
-          return `<div class="cond-row eff ${choice || also ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}${dur ? ` <span class="eff-dur muted small">${esc(dur)}</span>` : ''}</button>${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small">None</span>'}</div>
+          return `<div class="cond-row eff ${choice || also ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}${dur ? ` <span class="eff-dur muted small">${esc(dur)}</span>` : ''}</button>${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small none">None</span>'}</div>
         ${!readOnly && state.favEffects.some((r) => !state.effects.some((e) => e.ref === r)) ? `<div class="fav-effs">${state.favEffects.filter((r) => !state.effects.some((e) => e.ref === r)).map((r) => `<button type="button" class="chip-btn small" data-efq="${esc(r)}" title="Add ${esc(effName(db.get(r), r))}">★ ${esc(effName(db.get(r), r))}</button>`).join('')}</div>` : ''}
       </div>
       </div>
@@ -373,13 +392,23 @@ function render() {
         ${ch.senses.length ? `<div class="info-line"><span>Senses</span> ${esc(ch.senses.map((s) => titleCase(s.type) + (s.range ? ' ' + s.range + ' ft' : '')).join(', '))}</div>` : ''}
         <div class="info-line"><span>Bulk</span> ${ch.bulk.total} / ${ch.bulk.encumbered}${ch.bulk.total > ch.bulk.encumbered ? ' <span class="bad">encumbered</span>' : ''}</div>
       </div>
+      <button type="button" class="hero-more" id="heroMore" aria-expanded="${heroMore}">${heroMore ? 'Less ▴' : 'Attributes, speed, languages… ▾'}</button>
     </div>
   </section>
 
 
   <div class="sheet-cols">
     <section class="col-main" aria-label="Sheet sections">
-      <div class="tabs" role="tablist">${TABS().map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${tab === t.id}">${t.label}</button>`).join('')}</div>
+      <div class="tab-head">
+      <div class="hp-strip" role="group" aria-label="Hit points">
+        <button type="button" class="hs-hp" id="hsTop" title="Back to the top of the sheet">
+          <span class="hs-line"><b class="${hpPct <= 25 ? 'crit' : hpPct <= 50 ? 'low' : ''}">${state.hp}</b><span class="max">/${ch.hp.max}</span>${state.temp ? `<span class="temp">+${state.temp}</span>` : ''}${state.dying ? `<span class="hs-dying">Dying ${state.dying}</span>` : ''}</span>
+          <span class="hs-bar" aria-hidden="true"><i class="${hpPct <= 25 ? 'crit' : hpPct <= 50 ? 'low' : ''}" style="width:${hpPct}%"></i><i class="temp" style="left:${hpPct}%;width:${tempPct}%"></i></span>
+        </button>
+        ${readOnly ? '' : '<button type="button" class="btn small danger" data-pad="dmg">Damage</button><button type="button" class="btn small" data-pad="heal">Heal</button><button type="button" class="btn small ghost" data-pad="temp">Temp</button>'}
+      </div>
+      <div class="tabs" role="tablist">${TABS().map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${tab === t.id}"${t.phone ? ' class="phone-tab"' : ''}>${t.label}</button>`).join('')}</div>
+      </div>
       <div class="tab-body" id="tabPanel" role="tabpanel"></div>
     </section>
 
@@ -398,11 +427,18 @@ function render() {
   </div>`;
   (TAB_RENDER[tab] || TAB_RENDER.actions)($('#tabPanel'));
   wire();
+  // Keep the open tab in view in the (scrolling) tab bar on narrow screens.
+  const bar = $('.tab-head > .tabs'), on = bar && $('[aria-selected=true]', bar);
+  if (on && bar.scrollWidth > bar.clientWidth) {
+    const br = bar.getBoundingClientRect(), r = on.getBoundingClientRect();
+    bar.scrollLeft = Math.max(0, r.left - br.left - (bar.clientWidth - r.width) / 2);
+  }
 }
 
 function TABS() {
   return [
     { id: 'actions', label: 'Actions' },
+    { id: 'skills', label: 'Skills', phone: true }, // phones only: the Skills column sits beside the tabs on wider screens
     ...(hasAlchemy(ch) ? [{ id: 'alchemy', label: 'Alchemy' }] : []),
     ...(ch.spellcasting.any ? [{ id: 'spells', label: 'Spells' }] : []),
     { id: 'feats', label: 'Feats' },
@@ -415,6 +451,13 @@ function TABS() {
 }
 
 const TAB_RENDER = {};
+// Below this width the Skills column would land under everything else, so it becomes a tab.
+const narrowMQ = window.matchMedia('(max-width: 769px)');
+narrowMQ.addListener(() => { if (tab === 'skills' && !narrowMQ.matches) { tab = 'actions'; render(); } });
+TAB_RENDER.skills = (el) => {
+  const aside = $('.sheet-cols > .col-right');
+  el.innerHTML = `<div class="phone-skills">${aside ? aside.innerHTML : ''}</div>`;
+};
 const ACT_TABS = [{ id: 'fav', label: '★ Favorites' }, { id: 'basic', label: 'Basic' }, { id: 'skill', label: 'Skill' }, { id: 'special', label: 'Special' }];
 const COSTS = [{ id: '1', label: '◆', title: 'One action' }, { id: '2', label: '◆◆', title: 'Two actions' }, { id: '3', label: '◆◆◆', title: 'Three actions' },
   { id: 'reaction', label: '⟲', title: 'Reaction' }, { id: 'free', label: '◇', title: 'Free action' }, { id: 'activity', label: 'Longer', title: 'Activities that take longer' }];
@@ -1751,7 +1794,13 @@ function wireShow(root) {
 }
 function wire() {
   wireShow(main);
-  $$('[role=tab][data-tab]', main).forEach((b) => (b.onclick = () => { tab = b.dataset.tab; sessionStorage.setItem('pf2e.sheetTab', tab); render(); }));
+  $$('[role=tab][data-tab]', main).forEach((b) => (b.onclick = () => {
+    // On phones the tab bar sticks to the top; switching tabs from down the page starts the new tab at its top.
+    const head = b.closest('.tab-head'), stuck = window.scrollY > 0 && head.getBoundingClientRect().top <= 1;
+    tab = b.dataset.tab; sessionStorage.setItem('pf2e.sheetTab', tab); render();
+    const col = stuck && $('.sheet-cols > .col-main');
+    if (col) window.scrollTo(0, col.getBoundingClientRect().top + window.scrollY);
+  }));
   $$('[data-bd]', main).forEach((p) => (p.onclick = () => {
     const k = p.dataset.bd;
     const base = (st) => st.total - (st.mods || []).reduce((a, m) => a + m.value, 0);
@@ -1782,23 +1831,22 @@ function wire() {
   $$('[data-cond]', main).forEach((b) => (b.onclick = () => openCondition(Number(b.dataset.cond))));
   $$('.act-row[data-row-show]', main).forEach((r) => (r.onclick = (e) => { if (!e.target.closest('[data-show]')) showRef(db, r.dataset.rowShow, { extras: actionExtras }); }));
   const invPanel = $('#tabPanel'); if (invPanel && (tab === 'equipment' || tab === 'inventory')) wireInv(invPanel);
+  const top = $('#hsTop'); if (top) top.onclick = () => window.scrollTo(0, 0);
+  const more = $('#heroMore');
+  if (more) more.onclick = () => {
+    heroMore = !heroMore; localStorage.setItem('pf2e.heroMore', heroMore ? '1' : '0');
+    $('.hero-card').classList.toggle('hero-less', !heroMore);
+    more.setAttribute('aria-expanded', String(heroMore)); more.textContent = heroMore ? 'Less ▴' : 'Attributes, speed, languages… ▾';
+  };
   if (readOnly) { $$('.no-print', main).forEach((b) => b.remove()); $$('.pip', main).forEach((b) => (b.disabled = true)); return; }
   const amt = () => Math.max(0, Number($('#hpAmt').value) || 0);
-  $('#dmgBtn').onclick = () => {
-    let d = amt(); if (!d) return;
-    const fromTemp = Math.min(state.temp, d); state.temp -= fromTemp; d -= fromTemp;
-    state.hp = Math.max(0, state.hp - d);
-    if (state.hp === 0 && !state.dying) { state.dying = 1 + state.wounded; toast('Down! Dying ' + state.dying, 'error'); }
-    change();
-  };
-  $('#healBtn').onclick = () => {
-    const h = amt(); if (!h) return;
-    const wasDown = state.hp === 0;
-    state.hp = Math.min(ch.hp.max, state.hp + h);
-    if (wasDown && state.dying) { state.dying = 0; state.wounded = Math.min(3, state.wounded + 1); toast('Back up — wounded ' + state.wounded); }
-    change();
-  };
-  $('#tempBtn').onclick = () => { const t = amt(); state.temp = Math.max(state.temp, t); change(); };
+  $('#dmgBtn').onclick = () => takeDamage(amt());
+  $('#healBtn').onclick = () => healHp(amt());
+  $('#tempBtn').onclick = () => setTemp(amt());
+  $$('[data-pad]', main).forEach((b) => (b.onclick = () => {
+    const mode = b.dataset.pad;
+    hpPad(build.name || 'Character', mode, (n) => (mode === 'dmg' ? takeDamage(n) : mode === 'heal' ? healHp(n) : setTemp(n)));
+  }));
   $$('[data-hero]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.hero); state.hero = state.hero >= i ? i - 1 : i; change(); }));
   $$('[data-focus]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.focus); state.focus = state.focus >= i ? i - 1 : i; change(); }));
   $$('[data-dying]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.dying); state.dying = state.dying >= i ? i - 1 : i; change(); }));

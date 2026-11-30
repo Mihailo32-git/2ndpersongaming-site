@@ -1112,7 +1112,7 @@ span.eff-pick { padding: 0 2px; }
 .sb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .sb-head h2 { margin: 0; font-size: 20px; }
 .sb-type { font-weight: 700; font-size: 13px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-.sb-adj { display: flex; gap: 6px; margin: 8px 0; }
+.sb-adj { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .sb-traits { margin-bottom: 8px; }
 .sb-rk { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 10px; border-radius: 10px; background: rgba(240, 180, 76, .08); border: 1px solid rgba(240, 180, 76, .25); font-size: 13px; }
 .sb-rk b { color: var(--hero); }
@@ -1592,3 +1592,99 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .trait-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: rgba(var(--ov), .35); }
 .trait-link:hover { color: var(--link); text-decoration-color: currentColor; }
 .trait { cursor: pointer; }
+
+/* ============================================================ phones
+   The top bar scrolls away with the page so it doesn't eat a third of the screen;
+   each page's own tab or step bar sticks to the top instead. */
+.tabs .phone-tab, .hp-strip, .hero-more { display: none; }
+.sb-back { display: none !important; }
+@media (max-width: 999px) { .sb-back { display: inline-flex !important; margin-bottom: 10px; } }
+@media (max-width: 769px) {
+  .tabs .phone-tab { display: block; }
+  .sheet-cols > .col-right { display: none; } /* the Skills tab shows it */
+}
+@media (max-width: 640px) {
+  .topbar { position: relative; row-gap: 6px; padding: 6px 10px; }
+  .topbar .btn { min-height: 34px; padding: 5px 11px; }
+  .theme-btn { width: 36px; height: 36px; }
+  .acct-btn { padding: 2px; min-height: 34px; } .acct-btn .acct-name { display: none; }
+  .save-state.saved { display: none; } /* the account dot already says it; problems still show */
+  .topbar.long-nav .brand > span { display: none; }
+  .subbar, .steps, .gm-combat { top: 0; }
+  .with-side > .side-col { position: static; max-height: none; }
+  .sheet-cols { margin-top: 10px; }
+  .tab-head { position: sticky; top: 0; z-index: 20; background: var(--header); border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .5); }
+  .tab-head > .tabs { scrollbar-width: none; }
+  .tab-head > .tabs::-webkit-scrollbar { display: none; }
+  .tab-head > .tabs button { padding: 7px 11px; }
+  .hp-strip { display: flex; }
+
+  /* Shorter header: four defenses and four checks per row, points two by two,
+     attributes / speed / languages folded away behind "More". */
+  .tiles.defs, .tiles.checks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .hero-card .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 3px; padding: 6px 7px; }
+  .hero-card .tile .tile-head { display: contents; }
+  .hero-card .tile .tile-ic { display: none; }
+  .hero-card .tile .label { grid-column: 1 / -1; grid-row: 1; font-size: 10px; letter-spacing: .2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-card .tile .label[data-short] { font-size: 0; }
+  .hero-card .tile .label[data-short]::after { content: attr(data-short); font-size: 10px; }
+  .hero-card .tile .tile-value { grid-column: 1; grid-row: 2; font-size: 19px; }
+  .hero-card .tile.ac .tile-value { font-size: 21px; }
+  .hero-card .tile .sit-mark { grid-column: 2; grid-row: 2; margin: 0; }
+  .hero-card .tile .rank { grid-column: 3; grid-row: 2; margin: 0; font-size: 10px; padding: 0 4px; }
+  .hero-card .hero-right { display: contents; }
+  .hero-card .pip-col { order: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .hero-card .pip-row { flex-wrap: wrap; gap: 4px 6px; min-height: 0; }
+  .hero-card .pip-row > .pip-label { width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .hero-card .pip { width: 30px; height: 30px; }
+  .hero-more { display: block; order: 7; }
+  .attr-row { order: 8; } .hero-info { order: 9; }
+  .hero-less .attr-row, .hero-less .hero-info { display: none; }
+  .hero-conds .none { display: none; }
+  .act-seg, .subbar .seg { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .act-seg::-webkit-scrollbar, .subbar .seg::-webkit-scrollbar { display: none; }
+  .act-seg button, .subbar .seg a { flex: 0 0 auto; padding: 6px 11px; }
+  .lu-choice .inline { padding-left: 0; min-width: 0; }
+  .lu-choice .inline select { max-width: 100%; }
+  .gm-enc-top { flex-wrap: wrap; }
+  .gm-enc-top .gm-enc-name { flex: 1 1 100%; }
+}
+/* Phones on their side: same idea — the screen is too short for two sticky bars. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { position: relative; padding: 6px 16px; gap: 10px; }
+  .topbar .btn { min-height: 34px; padding: 5px 11px; }
+  .theme-btn { width: 36px; height: 36px; }
+  .save-state.saved, .brand-x { display: none; }
+  .subbar, .steps, .gm-combat { top: 0; }
+  .with-side > .side-col { top: 56px; max-height: calc(100vh - 66px); }
+  .tab-head { position: sticky; top: 0; z-index: 20; background: var(--header); border-radius: var(--radius) var(--radius) 0 0; }
+  .hp-strip { display: flex; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 900px) { .pick-layout .detail { top: 56px; max-height: calc(100vh - 66px); } }
+
+/* The pinned HP strip in the sheet's tab head (shown on phones, above). */
+.hp-strip { align-items: center; gap: 6px; padding: 6px 8px 6px 4px; border-bottom: 1px solid var(--line); }
+.hs-hp { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 2px 6px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.hs-line { display: flex; align-items: baseline; gap: 3px; font-family: var(--mono); white-space: nowrap; overflow: hidden; }
+.hs-line b { font-size: 17px; } .hs-line b.low { color: var(--hero); } .hs-line b.crit { color: var(--bad); }
+.hs-line .max { color: var(--muted); font-size: 13px; }
+.hs-line .temp { color: var(--accent); font-size: 13px; margin-left: 3px; }
+.hs-dying { margin-left: 6px; font-family: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--bad); }
+.hs-bar { position: relative; display: block; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.hs-bar i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ok); }
+.hs-bar i.low { background: var(--hero); } .hs-bar i.crit { background: var(--bad); } .hs-bar i.temp { background: var(--accent); opacity: .85; }
+.hp-strip .btn { flex: 0 0 auto; min-height: 36px; padding: 5px 10px; }
+.hero-more { width: 100%; padding: 9px 10px; border: 1px dashed var(--line2); border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.hero-more:hover { color: var(--ink); }
+@media print { .hp-strip, .hero-more { display: none !important; } }
+/* Number pad on a phone held sideways: keys on the right, the total and the button on the left, so it fits without scrolling. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .modal.hp-pad { width: min(580px, calc(100vw - 24px)); }
+  .modal.hp-pad header { padding: 8px 14px; }
+  .hp-pad .modal-body, .modal.hp-pad .modal-body { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; column-gap: 14px; padding: 10px 14px; }
+  .hp-pad .pad-val { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+  .hp-pad .pad-quick { grid-column: 1; grid-row: 2; flex-wrap: wrap; }
+  .hp-pad .pad-go { grid-column: 1; grid-row: 3; align-self: end; }
+  .hp-pad .pad-keys { grid-column: 2; grid-row: 1 / 4; gap: 6px; }
+  .hp-pad .pad-k { min-height: 44px; }
+}
