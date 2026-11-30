@@ -278,6 +278,15 @@ const ICON_PATHS = {
 const icon = (k) => ICON_PATHS[k] ? `<svg class="tile-ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[k]}</svg>` : '';
 const tileStat = (key) => (key === 'ac' ? ch.ac : key === 'perception' ? ch.perception : ch.saves?.[key]);
 const SHORT_LABEL = { Perception: 'Perc.' }; // phones: four tiles to a row
+/** Spell effects whose numbers grow with the rank they're cast at (Heroism +1/+2/+3): the ranks to choose from. */
+function effRanks(rec) {
+  if (!rec || rec._pack !== 'spell-effects' || !/item\.level/.test(JSON.stringify(rec.rules || []))) return null;
+  const spell = db.findSlug(String(rec.slug || '').replace(/^spell-effect-/, ''), ['spells']);
+  const lo = Math.max(1, spell?.level || rec.level || 1);
+  return Array.from({ length: 11 - lo }, (_, k) => lo + k);
+}
+// New effects start at the rank you last picked for that spell.
+const addEffect = (ref) => { const lvl = (state.effRanks || {})[ref]; state.effects.push({ ref, ...(lvl ? { lvl } : {}) }); };
 const tile = (key, label, value, rank, cls = '') => `<button type="button" class="tile ${cls} ${sitOn(tileStat(key)) ? 'sit-on' : ''}" ${key ? `data-bd="${key}"` : ''}><div class="tile-head">${icon(key)}<span class="label"${SHORT_LABEL[label] ? ` data-short="${SHORT_LABEL[label]}"` : ''}>${esc(label)}</span>${sitOn(tileStat(key)) ? '<span class="sit-mark" title="A situational bonus is on">✓</span>' : ''}${rank != null ? rankBadge(rank) : ''}</div><div class="tile-value">${value}</div></button>`;
 const initials = (n) => String(n || '').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 const mainEntry = () => ch.spellcasting.entries.find((e) => e.id === 'class') || ch.spellcasting.entries[0] || null;
@@ -371,8 +380,11 @@ function render() {
             ? `<span class="eff-pick muted small">${esc(choice.options.find((o) => o.value === choice.value)?.label || 'no weapon')}</span>`
             : `<select class="eff-pick" data-esel="${i}" data-flag="${esc(choice.flag)}" aria-label="${esc(choice.prompt)}" title="${esc(choice.prompt)}">${choice.value == null ? `<option value="" selected>${esc(choice.prompt.replace(/\.$/, ''))}…</option>` : ''}${choice.options.filter((o) => o.available !== false && !(choice.options.every((x) => ch.skills[x.value]) && !(ch.skills[o.value].rank >= 1 || o.value === choice.value))).map((o) => `<option value="${esc(String(o.value))}" ${o.value === choice.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`) : '';
           const also = granted.length ? `<span class="eff-pick muted small">Also: ${granted.map((c) => esc(titleCase(c.slug))).join(', ')}</span>` : '';
+          const rk = e.origin ? null : effRanks(rec), lvNow = rk && (e.lvl || engine._effectLevel(ch, { rec, key: 'effect:' + i }));
+          const rank = !rk ? '' : readOnly ? `<span class="eff-pick muted small">${ordinal(lvNow)} rank</span>`
+            : `<select class="eff-pick eff-rank" data-erank="${i}" aria-label="Spell rank" title="The rank it was cast at">${rk.map((r) => `<option value="${r}" ${r === lvNow ? 'selected' : ''}>${ordinal(r)} rank</option>`).join('')}</select>`;
           const dur = effDuration(rec);
-          return `<div class="cond-row eff ${choice || also ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}${dur ? ` <span class="eff-dur muted small">${esc(dur)}</span>` : ''}</button>${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small none">None</span>'}</div>
+          return `<div class="cond-row eff ${choice || also || rank ? 'has-pick' : ''}"><button type="button" class="cond-name" data-show="${esc(e.ref)}">${nm}${dur ? ` <span class="eff-dur muted small">${esc(dur)}</span>` : ''}</button>${rank}${pick}${also}${readOnly ? '' : `<button type="button" class="step fav ${fav ? 'on' : ''}" data-efav="${esc(e.ref)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" title="${fav ? 'Favorite: one tap to add it again' : 'Favorite it, to add it again with one tap'}">${fav ? '★' : '☆'}</button><button type="button" class="step x" data-erm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small none">None</span>'}</div>
         ${!readOnly && state.favEffects.some((r) => !state.effects.some((e) => e.ref === r)) ? `<div class="fav-effs">${state.favEffects.filter((r) => !state.effects.some((e) => e.ref === r)).map((r) => `<button type="button" class="chip-btn small" data-efq="${esc(r)}" title="Add ${esc(effName(db.get(r), r))}">★ ${esc(effName(db.get(r), r))}</button>`).join('')}</div>` : ''}
       </div>
       </div>
@@ -1894,7 +1906,13 @@ function wire() {
     state.favEffects = state.favEffects.includes(r) ? state.favEffects.filter((x) => x !== r) : [...state.favEffects, r];
     saveState(); render();
   }));
-  $$('[data-efq]', main).forEach((b) => (b.onclick = () => { state.effects.push({ ref: b.dataset.efq }); mutagenTemp(b.dataset.efq); change(); }));
+  $$('[data-efq]', main).forEach((b) => (b.onclick = () => { addEffect(b.dataset.efq); mutagenTemp(b.dataset.efq); change(); }));
+  $$('[data-erank]', main).forEach((sel) => (sel.onchange = () => {
+    const e = state.effects[Number(sel.dataset.erank)]; if (!e) return;
+    e.lvl = Number(sel.value);
+    (state.effRanks || (state.effRanks = {}))[e.ref] = e.lvl;
+    change();
+  }));
   $('#addCond').onclick = () => {
     const common = ['frightened', 'off-guard', 'prone', 'grabbed', 'sickened', 'clumsy', 'enfeebled', 'stupefied', 'drained', 'slowed', 'stunned', 'quickened', 'concealed', 'hidden', 'fatigued', 'persistent-damage'];
     const items = db.list('conditions').map((c) => ({ key: c.slug, name: c.name, rec: c, group: common.includes(c.slug) ? 'Common in combat' : 'All conditions', meta: c.valued ? 'Has a value' : '' }))
@@ -1918,7 +1936,7 @@ function wire() {
       title: 'Add an effect', db, items, placeholder: 'Search effects (heroism, inspire, mutagen…)', limit: 300,
       chips: [{ id: 'all', label: 'All' }, { id: 'spell', label: 'Spells', test: (i) => i.rec._pack === 'spell-effects' }, { id: 'feat', label: 'Feats', test: (i) => i.rec._pack === 'feat-effects' }, { id: 'eq', label: 'Items', test: (i) => i.rec._pack === 'equipment-effects' }],
       detail: (it) => `<h3>${esc(it.name)}</h3>`, textRef: (it) => it.key, pickLabel: (it) => 'Add ' + it.name,
-      onPick: (it) => { state.effects.push({ ref: it.key }); if (!mutagenTemp(it.key)) toast('Effect added'); change(); },
+      onPick: (it) => { addEffect(it.key); if (!mutagenTemp(it.key)) toast('Effect added'); change(); },
     });
   };
 }
