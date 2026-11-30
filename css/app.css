@@ -1610,6 +1610,13 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
   .acct-btn { padding: 2px; min-height: 34px; } .acct-btn .acct-name { display: none; }
   .save-state.saved { display: none; } /* the account dot already says it; problems still show */
   .topbar.long-nav .brand > span { display: none; }
+  .nav .nav-long { display: none; }
+  /* Pages with a menu: logo and menu on the first line (the menu scrolls sideways if it must), buttons below. */
+  .topbar.long-nav .nav { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  .topbar.long-nav .nav::-webkit-scrollbar { display: none; }
+  .topbar.long-nav .nav a { flex: 0 0 auto; padding: 5px 8px; }
+  .topbar.long-nav .spacer { flex: 0 0 100%; height: 0; }
+  .topbar.long-nav { justify-content: flex-end; }
   .subbar, .steps, .gm-combat { top: 0; }
   .with-side > .side-col { position: static; max-height: none; }
   .sheet-cols { margin-top: 10px; }
@@ -1688,3 +1695,83 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
   .hp-pad .pad-keys { grid-column: 2; grid-row: 1 / 4; gap: 6px; }
   .hp-pad .pad-k { min-height: 44px; }
 }
+
+/* ============================================================ World (a party's shared pages) */
+.world-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.world-head h1 { margin: 0 0 2px; font-size: 24px; }
+.world-head select { min-height: 32px; padding: 3px 8px; font: inherit; font-size: 13px; max-width: 100%; }
+.world-off { font-size: 12px; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 3px 10px; }
+.world-empty { max-width: 640px; }
+.world-grid { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.world-side { margin: 0; position: sticky; top: 72px; max-height: calc(100vh - 88px); display: flex; flex-direction: column; min-width: 0; }
+.world-main { margin: 0; min-width: 0; min-height: 320px; }
+.wl-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+.wl-tools input { flex: 1; min-width: 0; }
+.wl-tools .btn { flex: 0 0 auto; }
+.wl-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.wl-chips .chip-btn { font-size: 12px; padding: 3px 9px; min-height: 28px; }
+.wl-chips .chip-btn .n { font-size: 11px; opacity: .7; margin-left: 2px; }
+.wl-chips .chip-btn[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.wl-list { overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
+.wl-group { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); padding: 10px 8px 4px; }
+.wl-row { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; color: var(--ink); text-decoration: none; min-height: 40px; }
+.wl-row:hover { background: rgba(var(--ov), .05); color: var(--ink); }
+.wl-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.wl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.wl-meta { display: inline-flex; gap: 5px; align-items: center; flex: 0 1 auto; min-width: 0; }
+.wl-by { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+.wl-hidden { font-size: 11px; font-weight: 600; color: var(--warn); border: 1px dashed var(--warn); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+.wl-new { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 7px; }
+.wl-none { padding: 8px; }
+.wl-usage { padding: 8px 8px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.wp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 30px 6px; }
+.wp-head { padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.wp-head h2 { margin: 2px 0 4px; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.wp-back { display: none; margin: -4px 0 6px -8px; }
+.wp-cat { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); }
+.wp-actions { margin-top: 10px; gap: 6px; }
+.danger-text { color: var(--bad-ink) !important; }
+.wp-body { font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.wp-body h2, .wp-preview .rules-text h2 { font-size: 19px; margin: 18px 0 6px; }
+.wp-body h3, .wp-preview .rules-text h3 { font-size: 16px; margin: 14px 0 4px; }
+.wp-body h4, .wp-preview .rules-text h4 { font-size: 14px; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.wp-body blockquote, .wp-preview blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--accent-line); color: var(--ink2); font-style: italic; }
+.wp-fig { margin: 12px 0; }
+.wp-img { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.wp-img img { display: block; max-width: 100%; max-height: 70vh; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+.wp-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 5px; }
+.wp-link { color: var(--link); text-decoration: underline dotted; text-underline-offset: 3px; }
+.wp-link.missing { color: var(--muted); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline dashed; text-underline-offset: 3px; }
+.wp-link.missing:hover { color: var(--link); }
+.wp-secret { margin-top: 18px; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--warn); background: var(--warn-soft); }
+.wp-secret-h { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--warn); margin-bottom: 4px; }
+.wp-title-in { width: 100%; font-size: 20px; font-weight: 700; padding: 8px 10px; margin: 4px 0 8px; }
+.wp-ed-row { gap: 14px; flex-wrap: wrap; }
+.wp-ed-row label { display: inline-flex; align-items: center; gap: 6px; }
+.wp-ed-row select { min-height: 32px; padding: 3px 8px; font: inherit; }
+.wp-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.wp-tabs button { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+.wp-tabs button[aria-selected=true] { background: var(--glass-3, var(--panel3)); color: var(--ink); border-color: var(--line2); }
+.wp-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.wp-tools button { font: inherit; font-size: 13px; min-height: 34px; min-width: 38px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line2); background: rgba(var(--ov), .03); color: var(--ink2); cursor: pointer; }
+.wp-tools button:hover { color: var(--ink); background: rgba(var(--ov), .08); }
+.wp-ta { width: 100%; min-height: 220px; resize: vertical; font: inherit; font-size: 15px; line-height: 1.55; padding: 10px 12px; }
+.wp-ta.small-ta { min-height: 90px; font-size: 14px; }
+.wp-secret-ed { margin-top: 12px; padding: 8px 10px 10px; border-radius: 10px; border: 1px dashed var(--warn); background: var(--warn-soft); }
+.wp-preview { min-height: 200px; }
+.wp-preview h2 { margin-top: 0; }
+.wp-save { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); gap: 8px; }
+.modal.wp-lightbox { width: min(1200px, calc(100vw - 16px)); }
+.wp-lightbox .modal-body { padding: 8px; }
+.wp-lightbox img { display: block; max-width: 100%; max-height: 82vh; margin: 0 auto; border-radius: 8px; }
+/* One column: the list, or the open page with a way back. */
+@media (max-width: 799px) {
+  .world-grid { grid-template-columns: minmax(0, 1fr); }
+  .world-side { position: static; max-height: none; }
+  .world-grid.page-open .world-side { display: none; }
+  .world-grid:not(.page-open) .world-main { display: none; }
+  .wp-back { display: inline-flex; }
+  .wl-list { overflow: visible; }
+  .world-head h1 { font-size: 21px; }
+}
+html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }

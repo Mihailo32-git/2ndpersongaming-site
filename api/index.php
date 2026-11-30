@@ -22,6 +22,14 @@
  *   POST delete {id}
  *   POST share {id,on}          turn a read-only share link on/off
  *   GET  shared&token=T         read-only shared character
+ *
+ * World (a party's shared pages; the GM is the party's owner, players are the owners of its member characters):
+ *   GET  world_parties                       parties you can open the World of, as GM or player
+ *   GET  world&party=P[&since=T]             pages you can see (all of them, or changed since T) + ids of all of them
+ *   POST world_save {party,id,title,category,body,secret?,visible?,version?}   GM: any page; players: their own
+ *   POST world_delete {party,id}
+ *   POST world_upload {party,page,data}      a JPEG picture (base64) for a page; answers its id
+ *   GET  world_file&id=F                     the picture, if you may see the page it is on
  */
 declare(strict_types=1);
 
@@ -88,9 +96,9 @@ function db(): PDO {
     return $pdo;
 }
 
-/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). */
+/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. */
 function ensureSchema(PDO $pdo): void {
-    $want = '5';
+    $want = '6';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -109,6 +117,9 @@ function ensureSchema(PDO $pdo): void {
         "CREATE INDEX IF NOT EXISTS idx_member_char ON party_members(character_id)",
         "CREATE TABLE IF NOT EXISTS encounters (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '', data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, id))",
         "CREATE TABLE IF NOT EXISTS homebrew (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'creature', name TEXT NOT NULL DEFAULT '', data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, id))",
+        "CREATE TABLE IF NOT EXISTS world_pages (party_id INTEGER NOT NULL REFERENCES parties(id) ON DELETE CASCADE, id TEXT NOT NULL, author_id INTEGER NOT NULL, category TEXT NOT NULL DEFAULT 'note', title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', secret TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (party_id, id))",
+        "CREATE TABLE IF NOT EXISTS world_files (id TEXT PRIMARY KEY, party_id INTEGER NOT NULL REFERENCES parties(id) ON DELETE CASCADE, page_id TEXT NOT NULL, uploader_id INTEGER NOT NULL, bytes INTEGER NOT NULL, width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS idx_wf_page ON world_files(party_id, page_id)",
     ] : [
         "CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v VARCHAR(255) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS users (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) NOT NULL UNIQUE, name VARCHAR(100) NOT NULL DEFAULT '', password_hash VARCHAR(255) NOT NULL, created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
@@ -119,6 +130,8 @@ function ensureSchema(PDO $pdo): void {
         "CREATE TABLE IF NOT EXISTS party_members (party_id INT UNSIGNED NOT NULL, character_id INT UNSIGNED NOT NULL, joined_at DATETIME NOT NULL, PRIMARY KEY (party_id, character_id), INDEX idx_member_char (character_id), CONSTRAINT fk_pm_party FOREIGN KEY (party_id) REFERENCES parties(id) ON DELETE CASCADE, CONSTRAINT fk_pm_char FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS encounters (user_id INT UNSIGNED NOT NULL, id VARCHAR(40) NOT NULL, name VARCHAR(120) NOT NULL DEFAULT '', summary VARCHAR(255) NOT NULL DEFAULT '', data MEDIUMTEXT NOT NULL, version INT UNSIGNED NOT NULL DEFAULT 1, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (user_id, id), INDEX idx_enc_updated (user_id, updated_at), CONSTRAINT fk_enc_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
         "CREATE TABLE IF NOT EXISTS homebrew (user_id INT UNSIGNED NOT NULL, id VARCHAR(40) NOT NULL, kind VARCHAR(20) NOT NULL DEFAULT 'creature', name VARCHAR(120) NOT NULL DEFAULT '', data MEDIUMTEXT NOT NULL, version INT UNSIGNED NOT NULL DEFAULT 1, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (user_id, id), CONSTRAINT fk_hb_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS world_pages (party_id INT UNSIGNED NOT NULL, id VARCHAR(40) NOT NULL, author_id INT UNSIGNED NOT NULL, category VARCHAR(20) NOT NULL DEFAULT 'note', title VARCHAR(150) NOT NULL DEFAULT '', body MEDIUMTEXT NOT NULL, secret MEDIUMTEXT NOT NULL, visible TINYINT(1) NOT NULL DEFAULT 0, version INT UNSIGNED NOT NULL DEFAULT 1, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (party_id, id), INDEX idx_wp_updated (party_id, updated_at), CONSTRAINT fk_wp_party FOREIGN KEY (party_id) REFERENCES parties(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS world_files (id CHAR(24) NOT NULL PRIMARY KEY, party_id INT UNSIGNED NOT NULL, page_id VARCHAR(40) NOT NULL, uploader_id INT UNSIGNED NOT NULL, bytes INT UNSIGNED NOT NULL, width SMALLINT UNSIGNED NOT NULL DEFAULT 0, height SMALLINT UNSIGNED NOT NULL DEFAULT 0, created_at DATETIME NOT NULL, INDEX idx_wf_page (party_id, page_id), CONSTRAINT fk_wf_party FOREIGN KEY (party_id) REFERENCES parties(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
     foreach ($ddl as $q) $pdo->exec($q);
     // Upgrades for databases made from the first schema.sql
@@ -231,6 +244,58 @@ function partyOut(array $p): array {
     $st = db()->prepare('SELECT COUNT(*) FROM party_members WHERE party_id = ?');
     $st->execute([$p['id']]);
     return ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'locked' => (bool)$p['locked'], 'members' => (int)$st->fetchColumn()];
+}
+
+// ------------------------------------------------------------------ World
+const WORLD_CATS = ['npc', 'place', 'lore', 'session', 'handout', 'note'];
+const WORLD_QUOTA = 300 * 1024 * 1024; // pictures per party
+/** The party, and whether you are its GM. Players are the owners of its member characters; anyone else gets 403. */
+function worldAccess(int $partyId, int $uid): array {
+    $st = db()->prepare('SELECT * FROM parties WHERE id = ?');
+    $st->execute([$partyId]);
+    $p = $st->fetch();
+    if (!$p) fail(404, 'Party not found');
+    if ((int)$p['owner_id'] === $uid) return [$p, true];
+    $st = db()->prepare('SELECT 1 FROM party_members m JOIN characters c ON c.id = m.character_id WHERE m.party_id = ? AND c.user_id = ? LIMIT 1');
+    $st->execute([$partyId, $uid]);
+    if (!$st->fetchColumn()) fail(403, 'You are not in this party');
+    return [$p, false];
+}
+/** Pictures live outside the website, one folder per party, and are only handed out by world_file. */
+function worldDir(int $partyId): string {
+    global $appDir;
+    $d = "$appDir/world/p$partyId";
+    if (!is_dir($d)) @mkdir($d, 0700, true);
+    return $d;
+}
+function worldPage(int $partyId, string $id): ?array {
+    $st = db()->prepare('SELECT * FROM world_pages WHERE party_id = ? AND id = ?');
+    $st->execute([$partyId, $id]);
+    return $st->fetch() ?: null;
+}
+function worldPageOut(array $w, bool $gm): array {
+    $o = ['id' => $w['id'], 'title' => $w['title'], 'category' => $w['category'], 'body' => $w['body'], 'visible' => (bool)$w['visible'],
+        'author' => (string)$w['author_id'], 'version' => (int)$w['version'], 'created' => iso($w['created_at']), 'updated' => iso($w['updated_at'])];
+    if ($gm) $o['secret'] = $w['secret']; // never sent to players
+    return $o;
+}
+/** Deletes pictures of a page (all of them, or those its text no longer shows). */
+function worldDropFiles(int $partyId, string $pageId, ?string $keepIn = null): void {
+    $st = db()->prepare('SELECT id, created_at FROM world_files WHERE party_id = ? AND page_id = ?');
+    $st->execute([$partyId, $pageId]);
+    foreach ($st->fetchAll() as $f) {
+        // Pictures added in the last hour may belong to an edit that isn't saved yet.
+        if ($keepIn !== null && (str_contains($keepIn, 'img:' . $f['id']) || $f['created_at'] > now(-3600))) continue;
+        @unlink(worldDir($partyId) . '/' . $f['id'] . '.jpg');
+        db()->prepare('DELETE FROM world_files WHERE id = ?')->execute([$f['id']]);
+    }
+}
+function worldPurge(int $partyId): void {
+    global $appDir;
+    $d = "$appDir/world/p$partyId";
+    if (is_dir($d)) { foreach (glob("$d/*") ?: [] as $f) @unlink($f); @rmdir($d); }
+    db()->prepare('DELETE FROM world_files WHERE party_id = ?')->execute([$partyId]);
+    db()->prepare('DELETE FROM world_pages WHERE party_id = ?')->execute([$partyId]);
 }
 
 function siteUrl(): string {
@@ -422,6 +487,9 @@ switch ("$method $route") {
         if (!password_verify((string)(body()['password'] ?? ''), (string)$st->fetchColumn())) { record('login'); fail(401, 'Wrong password'); }
         db()->prepare('DELETE FROM party_members WHERE character_id IN (SELECT id FROM characters WHERE user_id = ?)')->execute([$u['id']]);
         db()->prepare('DELETE FROM party_members WHERE party_id IN (SELECT id FROM parties WHERE owner_id = ?)')->execute([$u['id']]);
+        $st = db()->prepare('SELECT id FROM parties WHERE owner_id = ?');
+        $st->execute([$u['id']]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pid) worldPurge((int)$pid);
         db()->prepare('DELETE FROM parties WHERE owner_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM encounters WHERE user_id = ?')->execute([$u['id']]);
         db()->prepare('DELETE FROM homebrew WHERE user_id = ?')->execute([$u['id']]);
@@ -540,6 +608,7 @@ switch ("$method $route") {
     case 'POST party_delete':
         $u = needUser();
         $p = ownParty((int)(body()['id'] ?? 0), $u['id']);
+        worldPurge((int)$p['id']);
         db()->prepare('DELETE FROM party_members WHERE party_id = ?')->execute([$p['id']]);
         db()->prepare('DELETE FROM parties WHERE id = ?')->execute([$p['id']]);
         ok(['ok' => true]);
@@ -682,6 +751,150 @@ switch ("$method $route") {
         $u = needUser();
         db()->prepare('DELETE FROM homebrew WHERE user_id = ? AND id = ?')->execute([$u['id'], (string)(body()['id'] ?? '')]);
         ok(['ok' => true]);
+
+    // ---------------------------------------------------------------- World
+    case 'GET world_parties':
+        $u = needUser();
+        $out = [];
+        $st = db()->prepare('SELECT p.id, p.name FROM parties p WHERE p.owner_id = ? ORDER BY p.updated_at DESC');
+        $st->execute([$u['id']]);
+        foreach ($st->fetchAll() as $p) $out[] = ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => $u['name'], 'role' => 'gm', 'characters' => []];
+        $st = db()->prepare('SELECT p.id, p.name, g.name AS gm, c.name AS ch FROM party_members m JOIN characters c ON c.id = m.character_id JOIN parties p ON p.id = m.party_id JOIN users g ON g.id = p.owner_id WHERE c.user_id = ? AND p.owner_id <> ? ORDER BY m.joined_at');
+        $st->execute([$u['id'], $u['id']]);
+        $byId = [];
+        foreach ($st->fetchAll() as $r) {
+            $k = (string)$r['id'];
+            if (!isset($byId[$k])) $byId[$k] = ['id' => $k, 'name' => $r['name'], 'gm' => $r['gm'], 'role' => 'player', 'characters' => []];
+            $byId[$k]['characters'][] = $r['ch'];
+        }
+        ok(['parties' => array_merge($out, array_values($byId))]);
+
+    case 'GET world':
+        $u = needUser();
+        [$p, $gm] = worldAccess((int)($_GET['party'] ?? 0), $u['id']);
+        $see = $gm ? '' : ' AND (visible = 1 OR author_id = ?)';
+        $args = $gm ? [$p['id']] : [$p['id'], $u['id']];
+        $ids = db()->prepare("SELECT id FROM world_pages WHERE party_id = ?$see");
+        $ids->execute($args);
+        $since = (string)($_GET['since'] ?? '');
+        $q = "SELECT * FROM world_pages WHERE party_id = ?$see";
+        if (preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', $since)) { $q .= ' AND updated_at >= ?'; $args[] = str_replace(['T', 'Z'], [' ', ''], $since); }
+        $st = db()->prepare($q . ' ORDER BY updated_at DESC');
+        $st->execute($args);
+        $pages = array_map(fn($w) => worldPageOut($w, $gm), $st->fetchAll());
+        // Who wrote what: the GM, or a player's character names in this party.
+        $people = [(string)$p['owner_id'] => ['name' => 'GM', 'gm' => true]];
+        $st = db()->prepare('SELECT c.user_id, c.name, u.name AS player FROM party_members m JOIN characters c ON c.id = m.character_id JOIN users u ON u.id = c.user_id WHERE m.party_id = ? ORDER BY m.joined_at');
+        $st->execute([$p['id']]);
+        foreach ($st->fetchAll() as $r) {
+            $k = (string)$r['user_id'];
+            if ($k === (string)$p['owner_id']) continue;
+            if (!isset($people[$k])) $people[$k] = ['name' => $r['name'], 'player' => $r['player']];
+            else $people[$k]['name'] .= ', ' . $r['name'];
+        }
+        $gmName = db()->prepare('SELECT name FROM users WHERE id = ?');
+        $gmName->execute([$p['owner_id']]);
+        $out = ['party' => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => (string)$gmName->fetchColumn(), 'isGm' => $gm], 'me' => (string)$u['id'],
+            'people' => $people, 'ids' => array_map('strval', $ids->fetchAll(PDO::FETCH_COLUMN)), 'pages' => $pages, 'now' => iso(now())];
+        if ($gm) {
+            $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');
+            $st->execute([$p['id']]);
+            $out['usage'] = ['bytes' => (int)$st->fetchColumn(), 'limit' => WORLD_QUOTA];
+        }
+        ok($out);
+
+    case 'POST world_save':
+        $u = needUser();
+        $b = body();
+        [$p, $gm] = worldAccess((int)($b['party'] ?? 0), $u['id']);
+        $id = (string)($b['id'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9_-]{6,40}$/', $id)) fail(400, 'Bad page id');
+        $title = mb_substr(trim((string)($b['title'] ?? '')), 0, 150) ?: 'Untitled';
+        $cat = in_array($b['category'] ?? '', WORLD_CATS, true) ? $b['category'] : 'note';
+        $text = (string)($b['body'] ?? '');
+        if (strlen($text) > 200000) fail(400, 'This page is too long (200 000 characters at most)');
+        $old = worldPage((int)$p['id'], $id);
+        if ($old) {
+            if (!$gm && (int)$old['author_id'] !== $u['id']) fail(403, 'Only the GM and whoever wrote this page can change it');
+            if (isset($b['version']) && (int)$b['version'] !== (int)$old['version']) fail(409, 'Someone changed this page while you were editing it', ['conflict' => true, 'page' => worldPageOut($old, $gm)]);
+            $secret = $gm && isset($b['secret']) ? mb_substr((string)$b['secret'], 0, 100000) : $old['secret'];
+            $visible = isset($b['visible']) ? (int)(bool)$b['visible'] : (int)$old['visible'];
+            db()->prepare('UPDATE world_pages SET title=?, category=?, body=?, secret=?, visible=?, version=version+1, updated_at=? WHERE party_id=? AND id=?')
+                ->execute([$title, $cat, $text, $secret, $visible, now(), $p['id'], $id]);
+        } else {
+            $st = db()->prepare('SELECT COUNT(*) FROM world_pages WHERE party_id = ?');
+            $st->execute([$p['id']]);
+            if ((int)$st->fetchColumn() >= 3000) fail(400, 'This World is full (3000 pages)');
+            $secret = $gm ? mb_substr((string)($b['secret'] ?? ''), 0, 100000) : '';
+            // The GM's pages start hidden; players' pages start shared with the party.
+            $visible = isset($b['visible']) ? (int)(bool)$b['visible'] : ($gm ? 0 : 1);
+            db()->prepare('INSERT INTO world_pages (party_id, id, author_id, category, title, body, secret, visible, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
+                ->execute([$p['id'], $id, $u['id'], $cat, $title, $text, $secret, $visible, now(), now()]);
+        }
+        $w = worldPage((int)$p['id'], $id);
+        worldDropFiles((int)$p['id'], $id, $w['body'] . "\n" . $w['secret']);
+        ok(['page' => worldPageOut($w, $gm)]);
+
+    case 'POST world_delete':
+        $u = needUser();
+        $b = body();
+        [$p, $gm] = worldAccess((int)($b['party'] ?? 0), $u['id']);
+        $w = worldPage((int)$p['id'], (string)($b['id'] ?? ''));
+        if (!$w) ok(['ok' => true]);
+        if (!$gm && (int)$w['author_id'] !== $u['id']) fail(403, 'Only the GM and whoever wrote this page can delete it');
+        worldDropFiles((int)$p['id'], $w['id']);
+        db()->prepare('DELETE FROM world_pages WHERE party_id = ? AND id = ?')->execute([$p['id'], $w['id']]);
+        ok(['ok' => true]);
+
+    case 'POST world_upload':
+        $u = needUser();
+        $b = body();
+        [$p, $gm] = worldAccess((int)($b['party'] ?? 0), $u['id']);
+        $pageId = (string)($b['page'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9_-]{6,40}$/', $pageId)) fail(400, 'Bad page id');
+        $w = worldPage((int)$p['id'], $pageId);
+        if ($w && !$gm && (int)$w['author_id'] !== $u['id']) fail(403, 'Only the GM and whoever wrote this page can add pictures to it');
+        $bin = base64_decode((string)($b['data'] ?? ''), true);
+        if ($bin === false || strlen($bin) < 100) fail(400, 'That picture did not arrive whole. Try again.');
+        if (strlen($bin) > 3 * 1024 * 1024) fail(400, 'That picture is too big');
+        $info = @getimagesizefromstring($bin);
+        if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] > 4096 || $info[1] > 4096) fail(400, 'Only pictures can be added');
+        // Saved again from scratch when the server can, so only the picture itself is kept.
+        if (function_exists('imagecreatefromstring') && ($im = @imagecreatefromstring($bin))) {
+            ob_start(); imagejpeg($im, null, 86); $re = ob_get_clean(); imagedestroy($im);
+            if (is_string($re) && strlen($re) > 100) $bin = $re;
+        }
+        $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');
+        $st->execute([$p['id']]);
+        if ((int)$st->fetchColumn() + strlen($bin) > WORLD_QUOTA) fail(400, 'This World is out of picture space (300 MB). Delete pages with pictures you no longer need.');
+        $fid = bin2hex(random_bytes(12));
+        if (file_put_contents(worldDir((int)$p['id']) . "/$fid.jpg", $bin) === false) fail(500, 'Could not save the picture');
+        db()->prepare('INSERT INTO world_files (id, party_id, page_id, uploader_id, bytes, width, height, created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$fid, $p['id'], $pageId, $u['id'], strlen($bin), (int)$info[0], (int)$info[1], now()]);
+        ok(['id' => $fid, 'w' => (int)$info[0], 'h' => (int)$info[1], 'bytes' => strlen($bin)]);
+
+    case 'GET world_file':
+        $u = needUser();
+        $fid = (string)($_GET['id'] ?? '');
+        if (!preg_match('/^[a-f0-9]{24}$/', $fid)) fail(404, 'Not found');
+        $st = db()->prepare('SELECT * FROM world_files WHERE id = ?');
+        $st->execute([$fid]);
+        $f = $st->fetch();
+        if (!$f) fail(404, 'Not found');
+        [$p, $gm] = worldAccess((int)$f['party_id'], $u['id']);
+        if (!$gm && (int)$f['uploader_id'] !== $u['id']) {
+            // Players: only pictures shown in the text of a page they can see (never ones in the GM's notes).
+            $w = worldPage((int)$p['id'], $f['page_id']);
+            if (!$w || (!(int)$w['visible'] && (int)$w['author_id'] !== $u['id']) || !str_contains($w['body'], 'img:' . $fid)) fail(404, 'Not found');
+        }
+        $path = worldDir((int)$p['id']) . "/$fid.jpg";
+        if (!is_file($path)) fail(404, 'Not found');
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: private, max-age=31536000, immutable');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
 
     default:
         fail(404, 'Unknown route');
