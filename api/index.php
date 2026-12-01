@@ -247,7 +247,7 @@ function partyOut(array $p): array {
 }
 
 // ------------------------------------------------------------------ World
-const WORLD_CATS = ['npc', 'place', 'lore', 'session', 'handout', 'note'];
+const WORLD_CATS = ['npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // person, location, lore, organization, session, other files, notes
 const WORLD_QUOTA = 300 * 1024 * 1024; // pictures per party
 /** The party, and whether you are its GM. Players are the owners of its member characters; anyone else gets 403. */
 function worldAccess(int $partyId, int $uid): array {

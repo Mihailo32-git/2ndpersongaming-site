@@ -1,4 +1,4 @@
-// World: a party's shared pages — NPCs, places, lore, session recaps, handouts and notes.
+// World: a party's shared pages — people, locations, lore, organizations, session recaps, other files and notes.
 // The GM (the party's owner) writes pages that stay hidden until revealed, and can keep GM-only notes on any page.
 // Players (owners of the party's characters) read what's revealed and write pages of their own, shared with the
 // party or just with the GM. Pictures are shrunk in the browser and stored on the server outside the website.
@@ -17,9 +17,11 @@ const main = $('#main');
 const API = window.PF2E_API_URL || 'api/index.php';
 const fileUrl = (id) => `${API}?r=world_file&id=${id}`;
 
+// Kinds of pages, in this order. The ids stay as first saved (npc, place, handout), the names are what people see.
 const CATS = [
-  { id: 'npc', label: 'NPCs', one: 'NPC' }, { id: 'place', label: 'Places', one: 'Place' }, { id: 'lore', label: 'Lore', one: 'Lore' },
-  { id: 'session', label: 'Sessions', one: 'Session' }, { id: 'handout', label: 'Handouts', one: 'Handout' }, { id: 'note', label: 'Notes', one: 'Note' },
+  { id: 'npc', label: 'People', one: 'Person' }, { id: 'place', label: 'Locations', one: 'Location' }, { id: 'lore', label: 'Lore', one: 'Lore' },
+  { id: 'org', label: 'Organizations', one: 'Organization' }, { id: 'session', label: 'Sessions', one: 'Session' },
+  { id: 'handout', label: 'Other files', one: 'Other files' }, { id: 'note', label: 'Notes', one: 'Notes' },
 ];
 const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
 
@@ -209,7 +211,7 @@ function renderSide() {
       <button type="button" class="btn primary" id="wNew" ${offline ? 'disabled title="Offline"' : ''}>+ New page</button>
     </div>
     <div class="wl-chips" role="group" aria-label="Kinds of pages">${[{ id: 'all', label: 'All' }, ...CATS].map((c) => { const n = count(c.id); return n || c.id === 'all' || c.id === filter.cat ? `<button type="button" class="chip-btn" data-cat="${c.id}" aria-pressed="${filter.cat === c.id}">${c.label} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
-    <nav class="wl-list" aria-label="Pages">${groups || `<p class="muted small wl-none">${pages.size ? 'No pages match.' : isGm() ? 'No pages yet. Start with an NPC, a place, or the recap of your last session. Pages you write stay hidden until you reveal them.' : 'Nothing here yet. Pages your GM reveals show up here, and you can write your own notes with “New page”.'}</p>`}</nav>
+    <nav class="wl-list" aria-label="Pages">${groups || `<p class="muted small wl-none">${pages.size ? 'No pages match.' : isGm() ? 'No pages yet. Start with a person, a location, or the recap of your last session. Pages you write stay hidden until you reveal them.' : 'Nothing here yet. Pages your GM reveals show up here, and you can write your own notes with “New page”.'}</p>`}</nav>
     ${usage}`;
   const q = $('#wQ', el);
   q.oninput = () => { filter.q = q.value; const pos = q.selectionStart; renderSide(); const n = $('#wQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
@@ -231,7 +233,7 @@ function renderMain() {
   el.innerHTML = `
     <div class="wp-head">
       <button type="button" class="btn small ghost wp-back" data-back>‹ All pages</button>
-      <div class="wp-cat">${esc(CAT[p.category]?.one || 'Note')}${!p.visible ? ` · <span class="wl-hidden">${isGm() && p.author === W.me ? 'Hidden from players' : 'Only you and the GM'}</span>` : ''}</div>
+      <div class="wp-cat">${esc(CAT[p.category]?.one || 'Notes')}${!p.visible ? ` · <span class="wl-hidden">${isGm() && p.author === W.me ? 'Hidden from players' : 'Only you and the GM'}</span>` : ''}</div>
       <h2>${esc(p.title)}</h2>
       <div class="wp-meta muted small">${p.author === W.me ? 'You wrote this' : 'By ' + esc(author(p))} · updated ${esc(ago(p.updated))}</div>
       ${mine && !offline ? `<div class="row wp-actions">
@@ -451,7 +453,7 @@ async function save(d, msg) {
 // ------------------------------------------------------------------ start (after everything above is defined)
 if (!store.apiAvailable) return shell(`<div class="card"><h2>World</h2><p class="muted">The World needs accounts, and this copy of the site has none set up.</p></div>`);
 if (!store.user) {
-  shell(`<div class="card world-empty"><h2>World</h2><p>Your party's shared pages: NPCs, places, lore, session recaps and handouts from your GM, and notes from everyone in the party.</p>
+  shell(`<div class="card world-empty"><h2>World</h2><p>Your party's shared pages: people, locations, lore, organizations, session recaps and files from your GM, and notes from everyone in the party.</p>
     <p class="muted">Log in to open your party's World.</p><button type="button" class="btn primary" id="wLogin">Log in</button></div>`);
   $('#wLogin').onclick = () => openAuth(store, { onDone: () => location.reload() });
   return;
@@ -462,7 +464,7 @@ try { parties = (await api('world_parties')).parties || []; offline = false; } c
 }
 writeJson('pf2e.world.parties', parties);
 if (!parties.length) {
-  return shell(`<div class="card world-empty"><h2>World</h2><p>Your party's shared pages live here: NPCs, places, lore, session recaps and handouts from your GM, and notes from everyone in the party.</p>
+  return shell(`<div class="card world-empty"><h2>World</h2><p>Your party's shared pages live here: people, locations, lore, organizations, session recaps and files from your GM, and notes from everyone in the party.</p>
     <p><b>Players:</b> join your GM's party from your character sheet (the <b>Party</b> button at the top), then come back here.</p>
     <p><b>GMs:</b> make a party on the GM screen and give your players its code. Its World is ready as soon as the party exists.</p></div>`);
 }
