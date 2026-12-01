@@ -30,6 +30,13 @@
  *   POST world_delete {party,id}
  *   POST world_upload {party,page,data}      a JPEG picture (base64) for a page; answers its id
  *   GET  world_file&id=F                     the picture, if you may see the page it is on
+ *
+ * Admin (accounts with users.is_admin = 1, or whose email is in config 'admin_emails'):
+ *   GET  admin_overview | admin_users | admin_user&id=U | admin_parties
+ *   POST admin_reset_link {id}               a one-time "set a new password" link for that account (24 hours)
+ *   POST admin_set_admin {id,on}
+ *   POST admin_delete_user {id,email}        email must match, as a typed confirmation
+ *   POST admin_signups {mode,invite?}        open | invite | closed (overrides the config file)
  */
 declare(strict_types=1);
 
@@ -96,9 +103,9 @@ function db(): PDO {
     return $pdo;
 }
 
-/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. */
+/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. */
 function ensureSchema(PDO $pdo): void {
-    $want = '6';
+    $want = '7';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -140,6 +147,8 @@ function ensureSchema(PDO $pdo): void {
     };
     if (!$hasCol('characters', 'version')) $pdo->exec($lite ? "ALTER TABLE characters ADD COLUMN version INTEGER NOT NULL DEFAULT 1" : "ALTER TABLE characters ADD COLUMN version INT UNSIGNED NOT NULL DEFAULT 1");
     if (!$hasCol('login_attempts', 'kind')) $pdo->exec($lite ? "ALTER TABLE login_attempts ADD COLUMN kind TEXT NOT NULL DEFAULT 'login'" : "ALTER TABLE login_attempts ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'login'");
+    if (!$hasCol('users', 'is_admin')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0" : "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0");
+    if (!$hasCol('users', 'last_seen_at')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN last_seen_at TEXT NULL" : "ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -154,10 +163,64 @@ function body(): array {
 }
 function me(): ?array {
     if (empty($_SESSION['uid'])) return null;
-    $st = db()->prepare('SELECT id, email, name FROM users WHERE id = ?');
+    $st = db()->prepare('SELECT id, email, name, is_admin FROM users WHERE id = ?');
     $st->execute([$_SESSION['uid']]);
     $u = $st->fetch();
-    return $u ? ['id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name']] : null;
+    if (!$u) return null;
+    // When people last used the site, for the admin page (written at most once an hour).
+    if (empty($_SESSION['seen']) || $_SESSION['seen'] < time() - 3600) {
+        $_SESSION['seen'] = time();
+        db()->prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')->execute([now(), $u['id']]);
+    }
+    $out = ['id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name']];
+    if (isAdminRow($u)) $out['admin'] = true;
+    return $out;
+}
+function isAdminRow(array $u): bool {
+    global $config;
+    $list = array_map('strtolower', array_map('trim', (array)($config['admin_emails'] ?? [])));
+    return !empty($u['is_admin']) || in_array(strtolower((string)$u['email']), $list, true);
+}
+function needAdmin(): array {
+    $u = needUser();
+    if (empty($u['admin'])) fail(403, 'Only site admins can do this');
+    return $u;
+}
+function meta(string $k, ?string $v = null): ?string {
+    if ($v === null) {
+        $st = db()->prepare('SELECT v FROM app_meta WHERE k = ?');
+        $st->execute([$k]);
+        $r = $st->fetchColumn();
+        return $r === false ? null : (string)$r;
+    }
+    db()->prepare(isSqlite() ? 'INSERT OR REPLACE INTO app_meta (k, v) VALUES (?, ?)' : 'REPLACE INTO app_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
+    return $v;
+}
+/** Who can make an account: set on the admin page, or else by the config file. */
+function signupMode(): string {
+    global $config;
+    $m = meta('signups');
+    if (in_array($m, ['open', 'invite', 'closed'], true)) return $m;
+    return empty($config['allow_register']) ? 'closed' : (!empty($config['invite_code']) ? 'invite' : 'open');
+}
+function inviteCode(): string {
+    global $config;
+    $m = meta('invite_code');
+    return $m !== null && $m !== '' ? $m : (string)($config['invite_code'] ?? '');
+}
+/** Removes an account and everything it owns (characters, parties and their Worlds, encounters, homebrew). */
+function deleteUserData(int $uid): void {
+    db()->prepare('DELETE FROM party_members WHERE character_id IN (SELECT id FROM characters WHERE user_id = ?)')->execute([$uid]);
+    db()->prepare('DELETE FROM party_members WHERE party_id IN (SELECT id FROM parties WHERE owner_id = ?)')->execute([$uid]);
+    $st = db()->prepare('SELECT id FROM parties WHERE owner_id = ?');
+    $st->execute([$uid]);
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pid) worldPurge((int)$pid);
+    db()->prepare('DELETE FROM parties WHERE owner_id = ?')->execute([$uid]);
+    db()->prepare('DELETE FROM encounters WHERE user_id = ?')->execute([$uid]);
+    db()->prepare('DELETE FROM homebrew WHERE user_id = ?')->execute([$uid]);
+    db()->prepare('DELETE FROM characters WHERE user_id = ?')->execute([$uid]);
+    db()->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$uid]);
+    db()->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]);
 }
 function needUser(): array {
     $u = me();
@@ -386,16 +449,18 @@ if ($method === 'POST') {
 switch ("$method $route") {
     case 'GET status':
         db();
-        ok(['configured' => true, 'register' => !empty($config['allow_register']), 'invite' => !empty($config['invite_code']), 'mail' => canMail()]);
+        $mode = signupMode();
+        ok(['configured' => true, 'register' => $mode !== 'closed', 'invite' => $mode === 'invite', 'mail' => canMail()]);
 
     case 'GET me':
         ok(['user' => me()]);
 
     case 'POST register':
-        if (empty($config['allow_register'])) fail(403, 'Sign-ups are closed. Ask your GM for an account.');
+        $mode = signupMode();
+        if ($mode === 'closed') fail(403, 'Sign-ups are closed. Ask your GM for an account.');
         if (tooMany('register', 10)) fail(429, 'Too many sign-ups from here. Try again in 15 minutes.');
         $b = body();
-        if (!empty($config['invite_code']) && !hash_equals((string)$config['invite_code'], trim((string)($b['invite'] ?? '')))) { record('register'); fail(403, 'Wrong or missing invite code'); }
+        if ($mode === 'invite' && (inviteCode() === '' || !hash_equals(inviteCode(), trim((string)($b['invite'] ?? ''))))) { record('register'); fail(403, 'Wrong or missing invite code'); }
         $email = strtolower(trim((string)($b['email'] ?? '')));
         $pass = (string)($b['password'] ?? '');
         $name = mb_substr(trim((string)($b['name'] ?? '')), 0, 100);
@@ -485,17 +550,7 @@ switch ("$method $route") {
         $st = db()->prepare('SELECT password_hash FROM users WHERE id = ?');
         $st->execute([$u['id']]);
         if (!password_verify((string)(body()['password'] ?? ''), (string)$st->fetchColumn())) { record('login'); fail(401, 'Wrong password'); }
-        db()->prepare('DELETE FROM party_members WHERE character_id IN (SELECT id FROM characters WHERE user_id = ?)')->execute([$u['id']]);
-        db()->prepare('DELETE FROM party_members WHERE party_id IN (SELECT id FROM parties WHERE owner_id = ?)')->execute([$u['id']]);
-        $st = db()->prepare('SELECT id FROM parties WHERE owner_id = ?');
-        $st->execute([$u['id']]);
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pid) worldPurge((int)$pid);
-        db()->prepare('DELETE FROM parties WHERE owner_id = ?')->execute([$u['id']]);
-        db()->prepare('DELETE FROM encounters WHERE user_id = ?')->execute([$u['id']]);
-        db()->prepare('DELETE FROM homebrew WHERE user_id = ?')->execute([$u['id']]);
-        db()->prepare('DELETE FROM characters WHERE user_id = ?')->execute([$u['id']]);
-        db()->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$u['id']]);
-        db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u['id']]);
+        deleteUserData($u['id']);
         $_SESSION = [];
         session_destroy();
         ok(['ok' => true]);
@@ -895,6 +950,114 @@ switch ("$method $route") {
         header('Content-Length: ' . filesize($path));
         readfile($path);
         exit;
+
+    // ---------------------------------------------------------------- admin
+    case 'GET admin_overview':
+        needAdmin();
+        $n = fn(string $q, array $a = []) => (function () use ($q, $a) { $st = db()->prepare($q); $st->execute($a); return (int)$st->fetchColumn(); })();
+        ok(['stats' => [
+            'users' => $n('SELECT COUNT(*) FROM users'),
+            'new7' => $n('SELECT COUNT(*) FROM users WHERE created_at > ?', [now(-7 * 86400)]),
+            'new30' => $n('SELECT COUNT(*) FROM users WHERE created_at > ?', [now(-30 * 86400)]),
+            'active7' => $n('SELECT COUNT(*) FROM users WHERE last_seen_at > ?', [now(-7 * 86400)]),
+            'active30' => $n('SELECT COUNT(*) FROM users WHERE last_seen_at > ?', [now(-30 * 86400)]),
+            'characters' => $n('SELECT COUNT(*) FROM characters'),
+            'parties' => $n('SELECT COUNT(*) FROM parties'),
+            'members' => $n('SELECT COUNT(*) FROM party_members'),
+            'pages' => $n('SELECT COUNT(*) FROM world_pages'),
+            'pictures' => $n('SELECT COUNT(*) FROM world_files'),
+            'pictureBytes' => $n('SELECT COALESCE(SUM(bytes), 0) FROM world_files'),
+            'encounters' => $n('SELECT COUNT(*) FROM encounters'),
+            'homebrew' => $n('SELECT COUNT(*) FROM homebrew'),
+        ], 'signups' => ['mode' => signupMode(), 'invite' => inviteCode(), 'fromConfig' => meta('signups') === null], 'mail' => canMail(), 'now' => iso(now())]);
+
+    case 'GET admin_users':
+        $me = needAdmin();
+        $st = db()->query('SELECT u.id, u.name, u.email, u.is_admin, u.created_at, u.last_seen_at,
+            (SELECT COUNT(*) FROM characters c WHERE c.user_id = u.id) AS chars,
+            (SELECT COUNT(*) FROM parties p WHERE p.owner_id = u.id) AS gm,
+            (SELECT COUNT(DISTINCT m.party_id) FROM party_members m JOIN characters c ON c.id = m.character_id WHERE c.user_id = u.id) AS plays
+            FROM users u ORDER BY u.created_at DESC');
+        ok(['users' => array_map(fn($u) => ['id' => (string)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'admin' => isAdminRow($u), 'adminByConfig' => isAdminRow($u) && empty($u['is_admin']),
+            'joined' => iso($u['created_at']), 'seen' => $u['last_seen_at'] ? iso($u['last_seen_at']) : null, 'characters' => (int)$u['chars'], 'gm' => (int)$u['gm'], 'plays' => (int)$u['plays'], 'you' => (int)$u['id'] === $me['id']], $st->fetchAll())]);
+
+    case 'GET admin_user':
+        needAdmin();
+        $id = (int)($_GET['id'] ?? 0);
+        $st = db()->prepare('SELECT id, name, email FROM users WHERE id = ?');
+        $st->execute([$id]);
+        if (!$st->fetch()) fail(404, 'No such account');
+        $st = db()->prepare('SELECT id, name, level, class, ancestry, heritage, updated_at FROM characters WHERE user_id = ? ORDER BY updated_at DESC');
+        $st->execute([$id]);
+        $chars = array_map(fn($c) => ['id' => (string)$c['id'], 'name' => $c['name'], 'level' => (int)$c['level'], 'class' => $c['class'], 'ancestry' => $c['ancestry'], 'heritage' => $c['heritage'], 'updated' => iso($c['updated_at'])], $st->fetchAll());
+        $st = db()->prepare('SELECT p.id, p.name, p.code, (SELECT COUNT(*) FROM party_members m WHERE m.party_id = p.id) AS members FROM parties p WHERE p.owner_id = ? ORDER BY p.updated_at DESC');
+        $st->execute([$id]);
+        $gm = array_map(fn($p) => ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'members' => (int)$p['members']], $st->fetchAll());
+        $st = db()->prepare('SELECT p.id, p.name, g.name AS gm, c.name AS ch FROM party_members m JOIN characters c ON c.id = m.character_id JOIN parties p ON p.id = m.party_id JOIN users g ON g.id = p.owner_id WHERE c.user_id = ? ORDER BY m.joined_at');
+        $st->execute([$id]);
+        $plays = array_map(fn($p) => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => $p['gm'], 'character' => $p['ch']], $st->fetchAll());
+        ok(['characters' => $chars, 'gm' => $gm, 'plays' => $plays]);
+
+    case 'GET admin_parties':
+        needAdmin();
+        $st = db()->query('SELECT p.id, p.name, p.code, p.locked, p.created_at, p.updated_at, u.name AS gm, u.email AS gm_email,
+            (SELECT COUNT(*) FROM world_pages w WHERE w.party_id = p.id) AS pages,
+            (SELECT COALESCE(SUM(f.bytes), 0) FROM world_files f WHERE f.party_id = p.id) AS bytes
+            FROM parties p JOIN users u ON u.id = p.owner_id ORDER BY p.updated_at DESC');
+        $parties = $st->fetchAll();
+        $mem = db()->query('SELECT m.party_id, c.name AS ch, c.level, c.class, u.name AS player FROM party_members m JOIN characters c ON c.id = m.character_id JOIN users u ON u.id = c.user_id ORDER BY m.joined_at')->fetchAll();
+        $by = [];
+        foreach ($mem as $m) $by[(string)$m['party_id']][] = ['character' => $m['ch'], 'level' => (int)$m['level'], 'class' => $m['class'], 'player' => $m['player']];
+        ok(['parties' => array_map(fn($p) => ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'locked' => (bool)$p['locked'], 'gm' => $p['gm'], 'gmEmail' => $p['gm_email'],
+            'members' => $by[(string)$p['id']] ?? [], 'pages' => (int)$p['pages'], 'bytes' => (int)$p['bytes'], 'created' => iso($p['created_at']), 'updated' => iso($p['updated_at'])], $parties)]);
+
+    case 'POST admin_reset_link':
+        needAdmin();
+        $st = db()->prepare('SELECT id, name, email FROM users WHERE id = ?');
+        $st->execute([(int)(body()['id'] ?? 0)]);
+        $t = $st->fetch();
+        if (!$t) fail(404, 'No such account');
+        $token = bin2hex(random_bytes(32));
+        db()->prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?')->execute([$t['id'], now()]);
+        db()->prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)')->execute([hash('sha256', $token), $t['id'], now(86400)]);
+        ok(['link' => siteUrl() . '/reset.html#token=' . $token, 'expires' => iso(now(86400)), 'name' => $t['name'], 'email' => $t['email']]);
+
+    case 'POST admin_set_admin':
+        $me = needAdmin();
+        $b = body();
+        $id = (int)($b['id'] ?? 0);
+        if ($id === $me['id'] && empty($b['on'])) fail(400, 'You can’t remove your own admin rights here (another admin can)');
+        $st = db()->prepare('UPDATE users SET is_admin = ? WHERE id = ?');
+        $st->execute([empty($b['on']) ? 0 : 1, $id]);
+        if (!$st->rowCount()) { $c = db()->prepare('SELECT 1 FROM users WHERE id = ?'); $c->execute([$id]); if (!$c->fetchColumn()) fail(404, 'No such account'); }
+        ok(['ok' => true]);
+
+    case 'POST admin_delete_user':
+        $me = needAdmin();
+        $b = body();
+        $id = (int)($b['id'] ?? 0);
+        if ($id === $me['id']) fail(400, 'Delete your own account from Account settings instead');
+        $st = db()->prepare('SELECT id, email, is_admin FROM users WHERE id = ?');
+        $st->execute([$id]);
+        $t = $st->fetch();
+        if (!$t) fail(404, 'No such account');
+        if (strtolower(trim((string)($b['email'] ?? ''))) !== strtolower($t['email'])) fail(400, 'Type the account’s email exactly to confirm');
+        if (isAdminRow($t)) fail(400, 'Remove this account’s admin rights first');
+        deleteUserData($id);
+        ok(['ok' => true]);
+
+    case 'POST admin_signups':
+        needAdmin();
+        $b = body();
+        $mode = (string)($b['mode'] ?? '');
+        if (!in_array($mode, ['open', 'invite', 'closed'], true)) fail(400, 'Unknown sign-up setting');
+        if ($mode === 'invite') {
+            $code = mb_substr(trim((string)($b['invite'] ?? '')), 0, 60);
+            if (mb_strlen($code) < 4) fail(400, 'Pick an invite code of at least 4 characters');
+            meta('invite_code', $code);
+        }
+        meta('signups', $mode);
+        ok(['mode' => signupMode(), 'invite' => inviteCode()]);
 
     default:
         fail(404, 'Unknown route');

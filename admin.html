@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12151b">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="2nd Person">
+<title>Admin — 2nd Person Gaming</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%3E%3Crect%20width=%2224%22%20height=%2224%22%20rx=%225%22%20fill=%22%2312151b%22/%3E%3Cg%20transform=%22translate%2812%2012%29%20scale%28.86%29%20translate%28-12%20-12%29%22%20fill=%22none%22%20stroke=%22%234fb8e8%22%20stroke-linejoin=%22round%22%20stroke-linecap=%22round%22%3E%3Cpath%20d=%22M12%202%20L20.66%207%20L20.66%2017%20L12%2022%20L3.34%2017%20L3.34%207Z%22%20stroke-width=%222%22/%3E%3Cpath%20d=%22M12%207.2%20L17.4%2016.4%20L6.6%2016.4Z%22%20stroke-width=%221.8%22/%3E%3Cpath%20d=%22M12%207.2%20L12%202%20M12%207.2%20L3.34%207%20M12%207.2%20L20.66%207%20M6.6%2016.4%20L3.34%207%20M6.6%2016.4%20L3.34%2017%20M6.6%2016.4%20L12%2022%20M17.4%2016.4%20L20.66%207%20M17.4%2016.4%20L20.66%2017%20M17.4%2016.4%20L12%2022%22%20stroke-width=%221.2%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{if(localStorage.getItem('pf2e.gmOn')==='1')document.documentElement.dataset.gm='1';}catch(e){}</script>
+<script>try{var t=localStorage.getItem('pf2e.theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'),s=localStorage.getItem('pf2e.skin'),m={tome:'light',grove:'dark',cosmos:'dark',alchemy:'dark',steel:'dark',frost:'light',blast:'dark',mirror:'dark',clockwork:'dark',eclipse:'dark',abyss:'dark',surgeon:'light'};if(m[s]){document.documentElement.dataset.skin=s;t=m[s];}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}</script>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/skins.css">
+<script type="module" src="js/theme.js"></script>
+</head>
+<body>
+<header class="topbar long-nav">
+  <a class="brand" href="index.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4fb8e8" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2 L20.66 7 L20.66 17 L12 22 L3.34 17 L3.34 7Z"/><path d="M12 7.2 L17.4 16.4 L6.6 16.4Z"/><path d="M12 7.2 L12 2 M12 7.2 L3.34 7 M12 7.2 L20.66 7 M6.6 16.4 L3.34 7 M6.6 16.4 L3.34 17 M6.6 16.4 L12 22 M17.4 16.4 L20.66 7 M17.4 16.4 L20.66 17 M17.4 16.4 L12 22" stroke-width="1.3"/></svg><span>2nd Person<span class="brand-x"> Gaming</span></span></a>
+  <nav class="nav" aria-label="Main"><a href="index.html">Characters</a><a href="gm.html">GM screen</a><a href="world.html">World</a><a href="admin.html" aria-current="page">Admin</a></nav>
+  <span class="spacer"></span>
+  <span id="saveState" class="save-state"></span>
+  <span id="account" class="account-slot"></span>
+</header>
+<main class="wrap admin-wrap" id="main"><p class="muted">Loading…</p></main>
+<footer class="footer footer-min"><a href="licenses.html">Licenses &amp; legal</a></footer>
+<script>
+/* Shows a message instead of an endless "Loading…" if the app can't start (e.g. an old cached file). */
+(function () {
+  function stuck() { var m = document.getElementById('main') || document.getElementById('list'); return m && m.children.length === 1 && /Loading/.test(m.textContent) ? m : null; }
+  function fail(why) {
+    var m = stuck(); if (!m) return;
+    m.innerHTML = '<div class="card"><p class="bad"><b>The page didn\u2019t start.</b> ' + why + '</p><p>Your browser may be holding on to an older copy of the site. Do a hard refresh: <b>Ctrl+Shift+R</b> (Windows), <b>Cmd+Shift+R</b> (Mac), or clear this site\u2019s cached files on your phone.</p><button type="button" class="btn primary" onclick="location.reload()">Reload</button></div>';
+  }
+  window.addEventListener('error', function (e) { if (e && e.message) fail(String(e.message).replace(/</g, '&lt;')); });
+  setTimeout(function () { fail('It is taking unusually long to load.'); }, 30000);
+})();
+</script>
+<script type="module" src="js/admin.js"></script>
+<script type="module" src="js/pwa.js"></script>
+</body>
+</html>

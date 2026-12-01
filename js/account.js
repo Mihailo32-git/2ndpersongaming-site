@@ -58,6 +58,7 @@ function toggleMenu(store, el, after) {
   menu.innerHTML = `<div class="acct-who"><b>${esc(store.user.name || '')}</b><span class="muted small">${esc(store.user.email)}</span></div>
     <div class="acct-sync"><i class="sync-dot ${dotClass(st.kind)}"></i><span>${esc(syncLabel(st))}</span></div>
     ${st.pending && st.kind !== 'conflict' ? '<button type="button" role="menuitem" data-a="sync">Upload now</button>' : ''}
+    ${store.user.admin ? '<button type="button" role="menuitem" data-a="admin">Admin panel</button>' : ''}
     <button type="button" role="menuitem" data-a="settings">Account settings</button>
     <button type="button" role="menuitem" data-a="logout">Log out</button>`;
   document.body.appendChild(menu);
@@ -73,6 +74,7 @@ function toggleMenu(store, el, after) {
     if (!a) return;
     close();
     if (a === 'sync') { await store.sync(); toast(store.pendingCount() ? 'Still offline — will try again' : 'All changes uploaded', store.pendingCount() ? 'info' : 'ok'); }
+    if (a === 'admin') location.href = 'admin.html';
     if (a === 'settings') openSettings(store, after);
     if (a === 'logout') {
       const n = store.pendingCount();

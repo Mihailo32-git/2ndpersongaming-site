@@ -165,7 +165,7 @@ export async function openAppPanel() {
 // A "‹ GM screen" / "‹ Sheet" button at the top left when you came here from another page of this site, so the app
 // installed on a tablet (no browser back button) can return, e.g. from a player's read-only sheet to the GM screen.
 // Not on the Characters page, which is home.
-const PAGE_NAMES = { 'index.html': 'Characters', '': 'Characters', 'gm.html': 'GM screen', 'sheet.html': 'Sheet', 'builder.html': 'Builder', 'levelup.html': 'Level up', 'licenses.html': 'Licenses' };
+const PAGE_NAMES = { 'index.html': 'Characters', '': 'Characters', 'gm.html': 'GM screen', 'sheet.html': 'Sheet', 'builder.html': 'Builder', 'levelup.html': 'Level up', 'licenses.html': 'Licenses', 'world.html': 'World', 'admin.html': 'Admin' };
 const startLen = history.length;
 (function backButton() {
   const bar = document.querySelector('.topbar');
