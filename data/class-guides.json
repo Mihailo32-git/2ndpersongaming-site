@@ -1,0 +1,2966 @@
+{
+ "psychic": {
+  "pitch": "A spellcaster whose magic comes straight out of their own mind. Psychics get fewer spells per day than other casters, but their cantrips hit like real spells, and every few rounds they can let their mind off the leash for a burst of extra power.",
+  "key": "Intelligence or Charisma (set by your subconscious mind)",
+  "role": "Ranged damage or control, depending on your conscious mind. You stay at the back, cast every turn, and lean on boosted cantrips so your few spell slots last the whole day.",
+  "good": [
+   "Strong cantrips you can cast all day",
+   "Big damage while your psyche is unleashed",
+   "Lots of Focus Points to boost cantrips with"
+  ],
+  "watch": [
+   "Only a few spell slots per day",
+   "Low Hit Points and no armor: stay out of reach",
+   "Stupefied for 2 rounds after each unleash"
+  ],
+  "how": [
+   {
+    "h": "Two minds",
+    "t": "You choose two things at 1st level. Your **conscious mind** decides what your magic does: it adds spells to your repertoire and gives you your psi cantrips. Your **subconscious mind** decides how you power it: your key attribute (Intelligence or Charisma) and a special psyche action you can use while unleashed."
+   },
+   {
+    "h": "Psi cantrips and amps",
+    "t": "Psi cantrips cost nothing and grow with your level, like any cantrip, but you can **amp** them: spend 1 Focus Point as a free action right before casting, and the cantrip gets its amp effect, such as more damage, more targets or a nasty side effect. You start with 2 Focus Points, 3 from 5th level. Ten minutes of {actions/refocus|Refocus} gets you 2 back, as long as you only spent them on psychic abilities."
+   },
+   {
+    "h": "Unleash Psyche",
+    "t": "At the start of your turn in a fight, if you cast a spell on your previous turn, you can {actions/unleash-psyche|Unleash Psyche} for free. For 2 rounds your damaging spells, cantrips included, deal extra damage equal to **double the spell's rank** (a 5th-level psychic's cantrips are rank 3, so +6), and you can use your psyche action. Afterwards you're **stupefied 1** for 2 rounds: −1 to your spell DC and spell attacks, and about a 1 in 4 chance that each spell you cast fizzles. You can't unleash again until it wears off."
+   },
+   {
+    "h": "Spells",
+    "t": "You're a spontaneous occult caster. You know a set list of spells, your repertoire, and choose which to cast in the moment. From 3rd level, **signature spells** can be cast at any rank you have slots for."
+   }
+  ],
+  "turn": [
+   "**Round 1:** cast a spell (an amped cantrip is fine) and move or Recall Knowledge. Casting now is what lets you unleash next turn.",
+   "**Rounds 2–3:** unleash as your turn starts, then cast your best damaging spell or amped cantrip. Spend the last action on your psyche action or on getting somewhere safe.",
+   "**Rounds 4–5:** you're stupefied. Use cantrips, help allies or reposition, then unleash again once it wears off."
+  ],
+  "choices": [
+   {
+    "h": "Conscious mind: what your magic does",
+    "opts": [
+     {
+      "slug": "the-distant-grasp",
+      "name": "The Distant Grasp:",
+      "t": "telekinesis. Hurl, shove and crush things with your mind. Surface cantrip {spells/telekinetic-rend|Telekinetic Rend}; spells like Kinetic Ram, Gravity Well and Fly."
+     },
+     {
+      "slug": "the-infinite-eye",
+      "name": "The Infinite Eye:",
+      "t": "seeing everything. A support pick that helps the party hit and know what it's facing. Surface cantrip {spells/glimpse-weakness|Glimpse Weakness}; spells like Sure Strike, Clairvoyance and Truesight."
+     },
+     {
+      "slug": "the-oscillating-wave",
+      "name": "The Oscillating Wave:",
+      "t": "fire and ice. The straightforward blaster; your Frostbite reaches 120 feet. Surface cantrip {spells/thermal-stasis|Thermal Stasis}; spells like Fireball and Ice Storm."
+     },
+     {
+      "slug": "the-silent-whisper",
+      "name": "The Silent Whisper:",
+      "t": "telepathy. Talk mind to mind and scramble or control enemies; your Daze reaches 120 feet. Surface cantrip {spells/forbidden-thought|Forbidden Thought}; spells like Mindlink, Heroism and Synaptic Pulse."
+     },
+     {
+      "slug": "the-tangible-dream",
+      "name": "The Tangible Dream:",
+      "t": "creations of force and light. Reliable damage that few monsters resist. Surface cantrip {spells/imaginary-weapon|Imaginary Weapon}; spells like Dizzying Colors, Invisibility and Containment."
+     },
+     {
+      "slug": "the-unbound-step",
+      "name": "The Unbound Step:",
+      "t": "teleportation. Move yourself and your allies around the battlefield; your Phase Bolt cuts through cover. Surface cantrip {spells/distortion-lens|Distortion Lens}; spells like Enlarge and Translocate."
+     }
+    ]
+   },
+   {
+    "h": "Subconscious mind: how you power it",
+    "opts": [
+     {
+      "slug": "emotional-acceptance",
+      "name": "Emotional Acceptance (Charisma):",
+      "t": "{actions/restore-the-mind|Restore the Mind} heals an ally or steadies them against mental effects."
+     },
+     {
+      "slug": "gathered-lore",
+      "name": "Gathered Lore (Intelligence):",
+      "t": "{actions/recall-the-teachings|Recall the Teachings} lets you Aid every ally near you, rolling Occultism."
+     },
+     {
+      "slug": "precise-discipline",
+      "name": "Precise Discipline (Intelligence):",
+      "t": "{actions/calculate-threats|Calculate Threats} gives you +2 to AC and Reflex saves until your next turn."
+     },
+     {
+      "slug": "wandering-reverie",
+      "name": "Wandering Reverie (Charisma):",
+      "t": "{actions/fade-into-daydreams|Fade Into Daydreams} makes you concealed until your next turn."
+     }
+    ]
+   }
+  ],
+  "tips": [
+   "Cast something on the first turn of every fight, even just a cantrip. Otherwise you can't unleash on turn two.",
+   "Amp your damage cantrips while unleashed: the amp and the unleash bonus add together.",
+   "Keep Focus Points for fights, and Refocus whenever the party takes a 10-minute break.",
+   "While stupefied, stick to cantrips and skill actions. A fizzled spell still uses up its slot.",
+   "Fill your repertoire with what your conscious mind doesn't give you, such as healing or utility spells."
+  ],
+  "feats": [
+   "{feats/mental-buffer|Mental Buffer}: resistance to mental damage, doubled while unleashed.",
+   "{feats/counter-thought|Counter Thought}: spend a slot to counter an enemy's mental spell.",
+   "{feats/psi-burst|Psi Burst} (2nd): an extra damage action you can use once a round while unleashed.",
+   "{feats/warp-space|Warp Space} (2nd): a new amp that lets ranged psi cantrips come from an odd angle, around cover."
+  ],
+  "start": [
+   "Make your key attribute (Intelligence or Charisma, set by your subconscious mind) your highest, then Dexterity for AC and Reflex, then Constitution.",
+   "Easiest first pick: **The Tangible Dream** or **The Oscillating Wave**, the most straightforward point-and-damage minds.",
+   "For your two 1st-rank spells, take one that hurts and one that helps or protects.",
+   "Skills: Occultism comes free. Intelligence psychics like Arcana and Society; Charisma psychics like Diplomacy and Deception."
+  ],
+  "levels": [
+   "**3rd:** 2nd-rank spells and signature spells.",
+   "**5th:** a third Focus Point and expert Reflex.",
+   "**6th:** your conscious mind's second unique cantrip (and a third at 10th).",
+   "**7th:** expert spellcasting: harder-to-resist spells and better spell attacks.",
+   "**13th onward:** a personal barrier, then master spellcasting at 15th and legendary at 19th."
+  ]
+ },
+ "kineticist": {
+  "pitch": "You carry a gate to the elemental planes inside your body. Instead of spells you use impulses: actions that throw, shape and summon your element, as often as you like, all day long.",
+  "role": "Very flexible. Depending on your elements and impulses, you can blast at range, hit groups of enemies, heal, or shield your friends. You never run out, which makes you great on long adventuring days.",
+  "good": [
+   "Impulses never run out: no spell slots, no ammunition",
+   "Ranged attacks without a weapon",
+   "Area damage and handy utility from 1st level"
+  ],
+  "watch": [
+   "Impulses need a free hand",
+   "Your aura has to be up, which usually costs the first action of a fight",
+   "Big overflow impulses switch your aura off"
+  ],
+  "how": [
+   {
+    "h": "Constitution powers everything",
+    "t": "Your key attribute is Constitution. It sets your class DC and your impulse attack bonus, and it adds Hit Points, so make it your highest attribute."
+   },
+   {
+    "h": "Your aura and Channel Elements",
+    "t": "Impulses only work while your kinetic aura is active. {actions/channel-elements|Channel Elements} (1 action) switches it on, and as part of that same action you can throw a 1-action Elemental Blast. The aura stays up until you're knocked out, you dismiss it, or you use an overflow impulse."
+   },
+   {
+    "h": "Elemental Blast",
+    "t": "Your basic attack, as often as you like. {actions/elemental-blast|Elemental Blast} is an impulse attack roll against AC, in melee or at range: **1 action** for a normal blast, or **2 actions** to add your Constitution modifier to the damage. Melee blasts also add Strength. It counts toward your multiple attack penalty like any attack. Air and fire blasts reach 60 feet, the other elements 30 feet."
+   },
+   {
+    "h": "Impulses",
+    "t": "Most of your class feats are impulses: magical actions of one of your elements, like a column of fire or a wave that knocks foes back. They're always your level, so they grow with you. **Overflow** impulses are the big ones, and they switch your aura off, so you spend an action next turn turning it back on."
+   },
+   {
+    "h": "Gate's Threshold",
+    "t": "At 5th, 9th, 13th and 17th level, you either go deeper into an element you have (a new impulse and an extra junction bonus) or open up a new element."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Channel Elements (with a free 1-action blast), then a 2-action impulse or a 2-action Elemental Blast.",
+   "**Later turns:** a 2-action impulse or blast, plus a Stride, another blast at −5, or a defensive impulse.",
+   "**After an overflow impulse:** start your next turn with Channel Elements again."
+  ],
+  "choices": [
+   {
+    "h": "Single or dual gate",
+    "opts": [
+     {
+      "name": "Single gate:",
+      "t": "one element, two impulses of it, and a **junction**: a bonus every time you use an impulse of 2 or more actions of that element. Air lets you move, earth gives +1 AC, fire uses bigger damage dice, metal hurts whoever hits you, water pushes or pulls a target, wood gives temporary Hit Points."
+     },
+     {
+      "name": "Dual gate:",
+      "t": "two elements to pick impulses from. More variety, and later on composite impulses that mix both, but no junction to start with."
+     }
+    ]
+   },
+   {
+    "h": "Elements",
+    "opts": [
+     {
+      "slug": "air-gate",
+      "name": "Air:",
+      "t": "fast and far. 60-foot blasts of electricity or slashing; impulses for moving yourself and pushing others."
+     },
+     {
+      "slug": "earth-gate",
+      "name": "Earth:",
+      "t": "tough. d8 bludgeoning or piercing blasts; impulses for stone armor and knocking enemies down."
+     },
+     {
+      "slug": "fire-gate",
+      "name": "Fire:",
+      "t": "damage. 60-foot fire blasts and some of the best area impulses."
+     },
+     {
+      "slug": "metal-gate",
+      "name": "Metal:",
+      "t": "sharp and spiky. d8 piercing or slashing blasts; impulses that punish enemies for hitting you."
+     },
+     {
+      "slug": "water-gate",
+      "name": "Water:",
+      "t": "control and care. Bludgeoning or cold blasts; impulses that push, slow and heal."
+     },
+     {
+      "slug": "wood-gate",
+      "name": "Wood:",
+      "t": "growth and shelter. Bludgeoning or vitality blasts; impulses that heal and protect."
+     }
+    ]
+   }
+  ],
+  "tips": [
+   "Keep a hand free. A weapon or shield in each hand blocks your impulses.",
+   "Buy a **gate attenuator** as soon as you can afford one. It does for your impulse attacks what a +1 weapon does for a fighter.",
+   "When nothing else fits, a 2-action blast is a solid turn: your Constitution bonus to damage adds up.",
+   "{actions/base-kinesis|Base Kinesis} is free utility: light a fire, put one out, move a bucket of water from 30 feet away.",
+   "From 3rd level, {actions/extract-element|Extract Element} weakens monsters made of your element, like fire elementals for a fire kineticist."
+  ],
+  "feats": [
+   "**Area damage:** {feats/flying-flame|Flying Flame} (fire), {feats/tremor|Tremor} (earth), {feats/hail-of-splinters|Hail of Splinters} (wood), {feats/tidal-hands|Tidal Hands} (water), {feats/aerial-boomerang|Aerial Boomerang} (air), {feats/shard-strike|Shard Strike} (metal).",
+   "**Healing:** {feats/oceans-balm|Ocean's Balm} (water), {feats/fresh-produce|Fresh Produce} (wood).",
+   "**Defense:** {feats/armor-in-earth|Armor in Earth} (earth), {feats/timber-sentinel|Timber Sentinel} (wood)."
+  ],
+  "start": [
+   "Constitution highest, then Dexterity, then Wisdom for Perception.",
+   "Easiest first pick: a **single gate of fire** (simple, strong damage) or **water** (control and healing).",
+   "Take one damage impulse and one utility or healing impulse, and wear light armor.",
+   "Skills: Nature comes free; Athletics and Acrobatics help you move around the fight."
+  ],
+  "levels": [
+   "**3rd:** Extract Element and expert Will.",
+   "**5th:** your first Gate's Threshold: go deeper or add an element.",
+   "**7th:** expert class DC and impulse attacks, and master Fortitude.",
+   "**9th, 13th, 17th:** more Gate's Thresholds.",
+   "**19th:** the Final Gate, your most powerful moment."
+  ]
+ },
+ "fighter": {
+  "pitch": "The master of weapons. Fighters hit more often than anyone else, can wear any armor, and get the most out of whatever weapon they pick up.",
+  "role": "Front-line damage and protection. You stand next to the enemy, hit hard and reliably, and punish anything that tries to slip past you.",
+  "good": [
+   "The best attack bonus in the game, from 1st level",
+   "Any armor and plenty of Hit Points",
+   "Easy to play, with lots of depth in its feats"
+  ],
+  "watch": [
+   "No magic of your own",
+   "Needs a bow or thrown weapon for enemies it can't reach",
+   "Will saves lag behind casters' until 3rd level"
+  ],
+  "how": [
+   {
+    "h": "Expert from day one",
+    "t": "Fighters start **expert** with simple and martial weapons (trained with advanced ones), while other martial classes start trained. That's +2 to hit, which also means more critical hits: you crit when you beat the AC by 10."
+   },
+   {
+    "h": "Three actions, many attacks",
+    "t": "Each attack after your first in a turn takes a penalty: −5 on the second and −10 on the third (−4 and −8 with agile weapons). Many fighter feats work around this, like {feats/double-slice|Double Slice} and {feats/exacting-strike|Exacting Strike}."
+   },
+   {
+    "h": "Reactive Strike",
+    "t": "{actions/reactive-strike|Reactive Strike} is your reaction. When an enemy within your reach moves, uses a manipulate action (as most spellcasting does) or makes a ranged attack, you get a free swing that ignores your multiple attack penalty. A critical hit stops a manipulate action."
+   },
+   {
+    "h": "Shields",
+    "t": "With a shield, Raise a Shield (1 action) adds its bonus to your AC until your next turn, and {feats/shield-block|Shield Block} (a reaction) lets the shield soak up some damage."
+   },
+   {
+    "h": "Growing up",
+    "t": "**3rd:** fear has less hold on you. **5th:** master proficiency with one weapon group, plus its critical specialization effects. **7th:** +2 to initiative and extra weapon damage. **9th:** a bonus fighter feat you pick each morning."
+   }
+  ],
+  "turn": [
+   "**Closing in:** Stride, Strike, Strike, or {feats/sudden-charge|Sudden Charge} (two moves and a Strike for 2 actions) and then a second Strike.",
+   "**Already next to them:** Strike, then a second attack or a 2-action feat. Instead of a third attack at −10, Raise a Shield, Trip, Grapple, Demoralize or Step back.",
+   "**Keep your reaction** for Reactive Strike or Shield Block."
+  ],
+  "choices": [
+   {
+    "h": "Your fighting style",
+    "t": "Fighters have no subclass. Your choice is a weapon and the feats that go with it.",
+    "opts": [
+     {
+      "name": "Big weapon (two hands):",
+      "t": "the most damage per hit. {feats/vicious-swing|Vicious Swing} (an extra damage die, counts as two attacks), {feats/sudden-charge|Sudden Charge}, {feats/intimidating-strike|Intimidating Strike} (2nd, frightens the target)."
+     },
+     {
+      "name": "Weapon and shield:",
+      "t": "the tank. {feats/reactive-shield|Reactive Shield} (raise your shield as a reaction when hit), {feats/aggressive-block|Aggressive Block} (2nd, shove when you block)."
+     },
+     {
+      "name": "Two weapons:",
+      "t": "many attacks. {feats/double-slice|Double Slice} (a Strike with each weapon, both at your current penalty)."
+     },
+     {
+      "name": "Bow or crossbow:",
+      "t": "hit from a distance. {feats/point-blank-stance|Point Blank Stance}, {feats/exacting-strike|Exacting Strike} (a miss doesn't count toward your penalty)."
+     },
+     {
+      "name": "Grappler:",
+      "t": "control. Keep a hand free for {feats/snagging-strike|Snagging Strike} (leaves the target off-guard) and {feats/combat-grab|Combat Grab} (2nd, Strike and grab)."
+     }
+    ]
+   }
+  ],
+  "tips": [
+   "Your third action is usually worth more as Raise a Shield, Trip, Demoralize or a Step than as an attack at −10.",
+   "Agile weapons lower the penalty on follow-up attacks.",
+   "Stand where enemies have to walk past you, so your Reactive Strike gets used.",
+   "Pick your favorite weapon group early. It reaches master at 5th level.",
+   "Get trained in Athletics. Trip, Grapple and Shove use it, and they mix well with your attacks."
+  ],
+  "skills": "Acrobatics or Athletics, plus 3 more + Int",
+  "start": [
+   "Strength highest for melee (Dexterity for a bow or a finesse weapon), then Constitution, then Dexterity or Wisdom.",
+   "Easiest first build: a two-handed weapon like a greatsword, or a longsword and shield. Take Sudden Charge or Vicious Swing at 1st.",
+   "Heavy armor is the best protection, but you need Strength equal to its Strength value to avoid its penalties.",
+   "Skills: Athletics first, then Intimidation for Demoralize and Medicine for patching people up."
+  ],
+  "levels": [
+   "**3rd:** Bravery: expert Will, and fear has less hold on you.",
+   "**5th:** master proficiency with your favorite weapon group.",
+   "**7th:** +2 to initiative and extra weapon damage.",
+   "**9th:** a bonus fighter feat you choose each morning, and master Fortitude.",
+   "**13th:** legendary with your weapon group. Few classes ever get there."
+  ]
+ },
+ "cleric": {
+  "pitch": "A servant of a god who channels divine magic. Clerics prepare their spells every morning and get a stack of extra Heal spells each day, which makes them the strongest healers in the game.",
+  "role": "Healer and support caster. A cloistered cleric focuses on spells; a warpriest wears armor and can hold the line with a weapon.",
+  "good": [
+   "More healing per day than anyone else",
+   "A fresh choice of spells every morning",
+   "Strong Will saves"
+  ],
+  "watch": [
+   "Low Hit Points and no armor, unless you're a warpriest",
+   "Your extra font slots can only hold Heal (or Harm)",
+   "Your god has anathema: things you must not do"
+  ],
+  "how": [
+   {
+    "h": "Your deity",
+    "t": "Pick a god first. It gives you a trained skill, its favored weapon, extra spells for your list, and decides whether your font holds Heal or Harm. Some gods also make you holy or unholy."
+   },
+   {
+    "h": "Preparing spells",
+    "t": "Each morning you choose which divine spells go into your slots for the day, from all the common divine spells. Guess wrong and you're stuck until tomorrow, so prepare a mix: something to help, something to hurt, something for emergencies."
+   },
+   {
+    "h": "Divine Font",
+    "t": "On top of your normal slots you get **4 extra slots** (5 from 5th level, 6 from 15th) at your highest rank, which can only hold {spells/heal|Heal} or {spells/harm|Harm}, depending on your god."
+   },
+   {
+    "h": "Heal, the three-way spell",
+    "t": "Heal changes with the actions you spend. **1 action:** touch one creature. **2 actions:** reach 30 feet and heal 8 extra Hit Points per rank. **3 actions:** everyone within 30 feet of you, healing the living and hurting undead, enemies included."
+   }
+  ],
+  "turn": [
+   "**Someone's hurt:** 2-action Heal from 30 feet away, then Stride or Raise a Shield.",
+   "**Everyone's fine:** cast {spells/bless|Bless} or an attack like {spells/divine-lance|Divine Lance}, or, as a warpriest, step in and Strike.",
+   "**The whole party took a hit:** a 3-action Heal from the middle, if no living enemies are close."
+  ],
+  "choices": [
+   {
+    "h": "Doctrine",
+    "opts": [
+     {
+      "slug": "cloistered-cleric",
+      "name": "Cloistered cleric:",
+      "t": "the spell path. You get {feats/domain-initiate|Domain Initiate} (a domain spell powered by Focus Points), and your spells get stronger sooner (expert at 7th level)."
+     },
+     {
+      "slug": "warpriest",
+      "name": "Warpriest:",
+      "t": "the battle priest. Light and medium armor, Shield Block, expert Fortitude, martial weapons from 3rd level, and {feats/deadly-simplicity|Deadly Simplicity} if your god's weapon is simple. Your spells improve later (expert at 11th)."
+     }
+    ]
+   }
+  ],
+  "tips": [
+   "Use your font slots freely. They can't hold anything else, and they come back every morning.",
+   "A 1-action touch Heal is a cheap top-up; spend 2 actions when the patient is far away.",
+   "Out of combat, heal with Medicine (Treat Wounds) and keep your spells for fights.",
+   "The 3-action Heal also heals living enemies in range, so check before you cast.",
+   "Watch your god's anathema. Breaking it can cost you your spells."
+  ],
+  "feats": [
+   "{feats/healing-hands|Healing Hands}: Heal rolls d10s instead of d8s.",
+   "{feats/domain-initiate|Domain Initiate}: a domain spell (cloistered clerics get it free).",
+   "{feats/communal-healing|Communal Healing} (2nd): a single-target Heal also heals you or another ally a little.",
+   "{feats/warpriests-armor|Warpriest's Armor} (2nd): heavy armor for warpriests."
+  ],
+  "skills": "Religion and your god's skill, plus 2 more + Int",
+  "start": [
+   "Wisdom highest, then Constitution and Dexterity (cloistered) or Strength (warpriest).",
+   "Pick a god whose favored weapon and font suit you. For healing, you need a god whose font is Heal.",
+   "Easiest first build: a cloistered cleric with a healing font and the Healing Hands feat.",
+   "Prepare Heal in your font slots, plus one buff like Bless and one attack or utility spell. Train Medicine for Treat Wounds."
+  ],
+  "levels": [
+   "**Every odd level:** a new spell rank, so your Heals grow too.",
+   "**3rd and 7th:** more doctrine benefits (Fortitude, spells or weapons, depending on doctrine).",
+   "**5th:** five font slots instead of four.",
+   "**9th:** master Will saves.",
+   "**19th:** a 10th-rank spell once a day."
+  ]
+ },
+ "_basics": {
+  "pitch": "Pathfinder looks like a lot of rules, but almost everything runs on a few simple ideas. Learn these and every class guide will make sense.",
+  "sections": [
+   {
+    "h": "Your turn: three actions",
+    "t": "On your turn you get **3 actions** and **1 reaction**. Most things cost 1 action (◆), spells usually cost 2 (◆◆), and a few big moves cost 3 (◆◆◆). A reaction (⟲) is something you do on someone else's turn when its trigger happens, once per round. Free actions (◇) cost nothing.",
+    "list": [
+     "{actions/strike|Strike}: attack with a weapon or fist.",
+     "{actions/stride|Stride}: move up to your Speed (usually 25 feet).",
+     "{actions/step|Step}: move 5 feet without provoking reactions like Reactive Strike.",
+     "{actions/raise-a-shield|Raise a Shield}: +AC from your shield until your next turn.",
+     "{actions/seek|Seek}, {actions/recall-knowledge|Recall Knowledge}, {actions/demoralize|Demoralize}, Trip, Grapple: the useful extras."
+    ]
+   },
+   {
+    "h": "Rolling: d20 + modifier",
+    "t": "Every check is a d20 plus a modifier against a number: an enemy's **AC** for attacks, or a **DC** (difficulty class) for everything else. Meet it and you succeed. Beat it by 10 or more and you **critically succeed** (double damage on an attack). Miss it by 10 or more and you **critically fail**. A natural 20 moves your result one step better, a natural 1 one step worse."
+   },
+   {
+    "h": "Proficiency: how good you are",
+    "t": "Your modifier is attribute + proficiency + item bonus. Proficiency ranks are **untrained** (+0), **trained** (your level + 2), **expert** (level + 4), **master** (level + 6) and **legendary** (level + 8). Classes differ mostly in what they're trained or expert in and when they improve."
+   },
+   {
+    "h": "More attacks, less accuracy",
+    "t": "Each attack after the first in one turn takes the **multiple attack penalty**: −5 on the second and −10 on the third (−4 and −8 with agile weapons). It resets at the start of your next turn. That's why a smart third action is often something other than an attack."
+   },
+   {
+    "h": "Saving throws",
+    "t": "When something targets your body, reflexes or mind, you roll a **Fortitude**, **Reflex** or **Will** save against its DC. With a **basic save**, a critical success takes no damage, a success half, a failure full and a critical failure double."
+   },
+   {
+    "h": "Hit Points, dying and heroes",
+    "t": "At 0 Hit Points you're knocked out and {conditions/dying|dying 1} (dying 2 from a critical hit). Each turn you roll a flat check against DC 10 + your dying value to recover or get worse; at dying 4 you die. Getting back up leaves you {conditions/wounded|wounded}, which makes the next drop worse. **Hero Points**: you start each session with 1. Spend 1 to reroll a check, or all of them to escape death."
+   },
+   {
+    "h": "Spells",
+    "list": [
+     "**Cantrips** are free spells you can cast as often as you like; they grow stronger as you level.",
+     "**Spell slots** are your daily spells, sorted by rank (1st to 10th). They come back when you rest.",
+     "**Prepared** casters (cleric, druid, wizard, witch…) pick each morning which spells fill their slots. **Spontaneous** casters (bard, sorcerer, oracle, psychic…) know a fixed list and choose in the moment.",
+     "**Focus spells** cost Focus Points instead of slots. You have 1 to 3 points, and 10 minutes of {actions/refocus|Refocus} gets one back.",
+     "Attack spells roll your **spell attack** against AC; others make the target save against your **spell DC**."
+    ]
+   },
+   {
+    "h": "Conditions",
+    "t": "Conditions are short-term effects with a number. {conditions/frightened|Frightened 2} means −2 to almost everything, dropping by 1 at the end of each of your turns. {conditions/off-guard|Off-guard} means −2 AC, for example when flanked. Tap any condition on your sheet to read exactly what it does."
+   },
+   {
+    "h": "Between fights",
+    "t": "After a fight, {actions/treat-wounds|Treat Wounds} (Medicine, 10 minutes) heals the party without spending spells, and Refocus refills Focus Points. A full night's rest brings back Hit Points, spell slots and daily abilities."
+   }
+  ]
+ },
+ "alchemist": {
+  "pitch": "A scientist who brews magic in bottles. Alchemists don't cast spells; they make bombs, elixirs, mutagens and poisons, many of them for free every morning and on the fly in battle.",
+  "role": "Whatever you brew. A bomber throws explosives, a chirurgeon heals, a mutagenist drinks potions to become a brawler, and a toxicologist poisons blades. Most alchemists also hand out useful potions to the whole party.",
+  "good": [
+   "Free alchemical items every day",
+   "Bombs that hit any weakness: fire, cold, acid, electricity",
+   "Healing and buffs for the whole party"
+  ],
+  "watch": [
+   "Lots of bookkeeping: which items, how many vials",
+   "You need a free hand and your toolkit",
+   "Weaker at low levels; much stronger once your item levels climb"
+  ],
+  "how": [
+   {
+    "h": "Intelligence and formulas",
+    "t": "Your key attribute is Intelligence, and it decides how many free items you make. You can only make items you have a **formula** for, kept in your formula book. Each formula lets you make that item at any level."
+   },
+   {
+    "h": "Morning brewing",
+    "t": "During daily preparations, {classfeatures/advanced-alchemy|Advanced Alchemy} lets you make 4 + your Intelligence modifier alchemical consumables for free. They last until your next preparations."
+   },
+   {
+    "h": "Versatile vials",
+    "t": "You also make 2 + Intelligence {classfeatures/versatile-vials|versatile vials} each morning. Thrown, a vial is a small acid bomb. Spent with {actions/quick-alchemy|Quick Alchemy} (1 action), it becomes any consumable from your formula book that lasts until your next turn. Ten minutes of exploring gets you 2 vials back."
+   },
+   {
+    "h": "Your field",
+    "t": "Your research field gives you two extra formulas, a special benefit, and a new trick for your vials (see below). It grows at 5th, 11th and 13th level."
+   },
+   {
+    "h": "Class DC",
+    "t": "From 5th level, items you make for free use **your class DC** instead of their printed one, so your bombs and poisons stay hard to resist as you level."
+   }
+  ],
+  "turn": [
+   "**Bomber:** Quick Alchemy a bomb (or draw one) and throw it, then throw another at −5, or Step back.",
+   "**Chirurgeon:** throw a healing vial at a hurt ally, or hand out an elixir, then throw a bomb.",
+   "**Mutagenist:** drink a mutagen on turn 1, then fight in melee like a martial."
+  ],
+  "choices": [
+   {
+    "h": "Research field",
+    "opts": [
+     {
+      "slug": "bomber",
+      "name": "Bomber:",
+      "t": "explosions. You can keep splash damage off your allies, and your vials can deal cold, electricity or fire instead of acid."
+     },
+     {
+      "slug": "chirurgeon",
+      "name": "Chirurgeon:",
+      "t": "the healer. You can roll Crafting instead of Medicine, and your vials can heal an ally, drunk or thrown up to 20 feet."
+     },
+     {
+      "slug": "mutagenist",
+      "name": "Mutagenist:",
+      "t": "the brawler. Mutagens give you temporary Hit Points, and a vial can switch off a mutagen's drawback for a minute."
+     },
+     {
+      "slug": "toxicologist",
+      "name": "Toxicologist:",
+      "t": "the poisoner. Applying injury poison takes 1 action, and your vials deal poison damage or coat a weapon."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Dexterity (thrown bombs use it), then Constitution.",
+   "Easiest first pick: **Bomber**. Bombs are simple to use and always useful.",
+   "Spend your free morning items on a few bombs plus an elixir of life or two for emergencies.",
+   "Skills: Crafting comes free; Medicine and Nature are handy."
+  ],
+  "levels": [
+   "**5th:** your field discovery, and free items use your class DC.",
+   "**7th:** expert with bombs and simple weapons.",
+   "**9th:** expert class DC, and Quick Alchemy makes two items at once.",
+   "**11th:** a stronger version of your field's vial trick.",
+   "**17th:** an extra action every turn just for making vials."
+  ],
+  "tips": [
+   "Keep a free hand: you need it for Quick Alchemy and throwing.",
+   "Bombs are easy to hit with: they target AC and still deal splash damage on a miss.",
+   "Find out what an enemy is weak to (Recall Knowledge) and pick the matching bomb.",
+   "Use your 10-minute breaks: they refill your vials.",
+   "Hand out elixirs before a fight. Your items help everyone, not just you."
+  ],
+  "feats": [
+   "{feats/quick-bomber|Quick Bomber}: draw or make a bomb and throw it in one action.",
+   "{feats/far-lobber|Far Lobber}: throw bombs farther.",
+   "{feats/soothing-vials|Soothing Vials}: chirurgeon vials also help against mental effects."
+  ]
+ },
+ "animist": {
+  "pitch": "A go-between for the world of spirits. Animists cast divine spells of their own and also borrow extra spells from the spirits, called apparitions, that they bond with each morning.",
+  "role": "A flexible spellcaster. Depending on today's apparitions you can heal, blast, control the battlefield or even fight in melee. Swap them to suit tomorrow's adventure.",
+  "good": [
+   "Two sources of spells: your own and your apparitions'",
+   "Can change roles from day to day",
+   "Strong Will saves and divine magic"
+  ],
+  "watch": [
+   "Two kinds of spell slots to keep track of",
+   "Low Hit Points and light armor at best",
+   "Your best apparition tricks run on limited Focus Points"
+  ],
+  "how": [
+   {
+    "h": "Two kinds of magic",
+    "t": "**Your own spells** are prepared each morning from the divine list, like a cleric's. **Apparition spells** come from the spirits you're attuned to; you cast them spontaneously from separate apparition slots, and you can heighten them freely. The two never mix: animist slots only cast animist spells and apparition slots only apparition spells."
+   },
+   {
+    "h": "Apparitions",
+    "t": "Each morning you attune to **two apparitions** (three at 7th level, four at 15th) and choose one as your **primary**. Each gives you Lore skills and a list of apparition spells. Your primary one also gives you a **vessel spell**, a strong focus spell unique to that spirit. You can switch which one is primary when you Refocus."
+   },
+   {
+    "h": "Wisdom",
+    "t": "Your key attribute is Wisdom: it powers your spell attacks and DCs."
+   }
+  ],
+  "turn": [
+   "Cast your primary apparition's vessel spell, or an apparition spell, then move.",
+   "Sustain the vessel spell on later turns if it lets you, and add a cantrip or a healing spell.",
+   "Switch your primary apparition between fights when you need a different vessel spell."
+  ],
+  "choices": [
+   {
+    "h": "Practice",
+    "opts": [
+     {
+      "slug": "liturgist",
+      "name": "Liturgist:",
+      "t": "song and dance. {feats/circle-of-spirits|Circle of Spirits} lets you swap your primary apparition in the middle of a fight."
+     },
+     {
+      "slug": "medium",
+      "name": "Medium:",
+      "t": "a wide-open conduit. {feats/relinquish-control|Relinquish Control} protects you from being controlled, and later you bond with more spirits at once."
+     },
+     {
+      "slug": "seer",
+      "name": "Seer:",
+      "t": "you see the spirit world. {feats/apparition-sense|Apparition Sense} and better defenses against spirits and undead."
+     },
+     {
+      "slug": "shaman",
+      "name": "Shaman:",
+      "t": "your apparition takes a body as a spirit familiar that gets stronger as you level."
+     }
+    ]
+   },
+   {
+    "h": "Apparitions (chosen each day)",
+    "t": "A few examples. Custodian of Groves and Gardens leans toward healing; Steward of Stone and Fire toward fire and earth damage; Witness to Ancient Battles toward fighting; Vanguard of Roaring Waters toward water and pushing; Impostor in Hidden Places toward secrets and trickery. Read each one's spell list and vessel spell in the builder.",
+    "opts": []
+   }
+  ],
+  "start": [
+   "Wisdom highest, then Constitution and Dexterity.",
+   "Easiest first pick: the **Liturgist** practice, with one healing apparition and one damage apparition.",
+   "Prepare a healing spell and a defensive spell in your own slots; leave damage to your apparitions.",
+   "Skills: Religion comes free; Medicine and Nature are useful."
+  ],
+  "levels": [
+   "**3rd:** expert Fortitude.",
+   "**7th:** a third apparition and expert spellcasting.",
+   "**9th:** your practice's second invocation.",
+   "**15th:** a fourth apparition and master spellcasting.",
+   "**19th:** legendary spellcasting and your ultimate bond with the spirits."
+  ],
+  "tips": [
+   "Pick apparitions for the day ahead: dungeon, wilderness, city.",
+   "Your vessel spell is usually your best action; save Focus Points for it.",
+   "Don't spend apparition slots on what your own prepared spells already cover.",
+   "Track both slot types on the sheet so you don't mix them up."
+  ],
+  "feats": [
+   "{feats/channelers-stance|Channeler's Stance}: more damage from apparition and vessel spells.",
+   "{feats/circle-of-spirits|Circle of Spirits}: swap your primary apparition in a fight (free for liturgists).",
+   "{feats/relinquish-control|Relinquish Control}: resist being controlled (free for mediums)."
+  ]
+ },
+ "barbarian": {
+  "pitch": "A warrior powered by fury. Barbarians rage at the start of a fight for extra damage and temporary Hit Points, and hit harder than almost anyone.",
+  "role": "Front-line damage. You charge in, rage, and smash the biggest threat while soaking up hits with your huge Hit Point pool.",
+  "good": [
+   "The most Hit Points in the game (12 per level)",
+   "Big damage from Rage on every hit",
+   "Simple to play: rage, move, hit"
+  ],
+  "watch": [
+   "While raging you can't use most concentrate actions (including casting spells)",
+   "Lower attack bonus than a fighter",
+   "Medium armor at best"
+  ],
+  "how": [
+   {
+    "h": "Rage",
+    "t": "{actions/rage|Rage} (1 action) gives you temporary Hit Points equal to your level + Constitution and **+2 damage on melee Strikes** (half that with agile weapons). It lasts the rest of the encounter, up to 1 minute. While raging you can't use concentrate actions unless they have the rage trait. You can Rage again later, but the temporary Hit Points only come back after a minute."
+   },
+   {
+    "h": "Quick-Tempered",
+    "t": "{actions/quick-tempered|Quick-Tempered}: when you roll initiative, you Rage for free, as long as you aren't in heavy armor or encumbered. Your first turn starts with all 3 actions."
+   },
+   {
+    "h": "Instinct",
+    "t": "Your instinct is where your rage comes from. It changes your Rage damage or gives you a special ability, adds resistances at 9th level, and unlocks its own feats. Each instinct also has an anathema you must avoid."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** you're already raging thanks to Quick-Tempered, so Stride and Strike, or {feats/sudden-charge|Sudden Charge} and Strike.",
+   "**Next turns:** Strike, Strike, then a third action like Demoralize (with Raging Intimidation), a Step, or a third Strike if the enemy is nearly dead.",
+   "Keep an eye on your temporary Hit Points: they're your buffer."
+  ],
+  "choices": [
+   {
+    "h": "Instinct",
+    "opts": [
+     {
+      "slug": "fury-instinct",
+      "name": "Fury:",
+      "t": "the simplest. +3 Rage damage instead of +2, plus a bonus barbarian feat."
+     },
+     {
+      "slug": "giant-instinct",
+      "name": "Giant:",
+      "t": "wield a weapon built for a Large creature: +6 Rage damage, but you're clumsy 1 while holding it."
+     },
+     {
+      "slug": "dragon-instinct",
+      "name": "Dragon:",
+      "t": "+4 Rage damage of your dragon's breath type, and dragon-themed feats like a breath weapon."
+     },
+     {
+      "slug": "animal-instinct",
+      "name": "Animal:",
+      "t": "fight with claws, jaws or horns while raging (no weapons); feats let you take an animal's shape."
+     },
+     {
+      "slug": "spirit-instinct",
+      "name": "Spirit:",
+      "t": "+3 Rage damage as spirit damage that also harms ghosts."
+     },
+     {
+      "slug": "superstition-instinct",
+      "name": "Superstition:",
+      "t": "the mage-hunter. +2 to saves against magic and +3 Rage damage (+4 against spellcasters), but you can never cast spells or use spell items."
+     },
+     {
+      "slug": "elemental-instinct",
+      "name": "Elemental, Decay, Ligneous and Bloodrager:",
+      "t": "rarer instincts that bind your rage to an element, rot, wood or blood magic."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Strength highest, then Constitution, then Dexterity.",
+   "Easiest first build: **Fury** or **Giant** instinct with a two-handed weapon like a greataxe or greatsword.",
+   "Wear medium armor (not heavy, so Quick-Tempered works).",
+   "Skills: Athletics comes free; Intimidation pairs well with Raging Intimidation."
+  ],
+  "levels": [
+   "**3rd:** faster Speed, more while raging.",
+   "**5th:** expert with weapons, and critical specialization effects while raging.",
+   "**7th:** master Fortitude and extra weapon damage.",
+   "**9th:** resistances while raging based on your instinct.",
+   "**11th:** expert class DC, and the first Strike after Quick-Tempered adds your Rage damage again."
+  ],
+  "tips": [
+   "Don't wear heavy armor: it switches off Quick-Tempered.",
+   "Use your third action for something other than a −10 attack: Demoralize, Trip, or a Step back.",
+   "If you need to concentrate (like using a scroll), you'll need {feats/moment-of-clarity|Moment of Clarity} or wait until the fight ends.",
+   "Your temporary Hit Points don't stack with others; use them as a cushion and let the healer save spells."
+  ],
+  "feats": [
+   "{feats/sudden-charge|Sudden Charge}: two moves and a Strike for 2 actions.",
+   "{feats/raging-intimidation|Raging Intimidation}: Demoralize while raging.",
+   "{feats/moment-of-clarity|Moment of Clarity}: use concentrate actions for a turn while raging."
+  ]
+ },
+ "bard": {
+  "pitch": "A performer whose music and words are magic. Bards cast occult spells, but their real strength is compositions: songs that make the whole party better every round.",
+  "role": "The party's best support. One action of your Courageous Anthem gives everyone nearby +1 to attacks and damage, and your spells charm, confuse and heal.",
+  "good": [
+   "Makes everyone around you better",
+   "Plenty of skills (Occultism, Performance + 4 more)",
+   "Strong at talking, learning and tricking"
+  ],
+  "watch": [
+   "Low Hit Points and light armor",
+   "Your own damage is modest",
+   "Compositions don't stack: one at a time"
+  ],
+  "how": [
+   {
+    "h": "Compositions",
+    "t": "Compositions are special spells you perform. {spells/courageous-anthem|Courageous Anthem} is a composition cantrip: 1 action, free to cast as often as you like, giving you and your allies +1 to attack rolls, damage and saves against fear until your next turn. You can only have one composition going at a time, and you can cast only one composition per turn."
+   },
+   {
+    "h": "Focus spells",
+    "t": "{spells/counter-performance|Counter Performance} is a focus spell: a reaction that lets allies use your Performance check instead of their save against sound or sight effects. Focus spells cost Focus Points (you start with 1) and Refocus brings them back."
+   },
+   {
+    "h": "Spells",
+    "t": "You're a spontaneous occult caster with a full set of slots. The occult list is great at enchantment, illusion, fear and some healing. From 3rd level, signature spells can be cast at any rank you have."
+   },
+   {
+    "h": "Muse",
+    "t": "Your muse is your source of inspiration. It gives you a 1st-level bard feat and opens up later feats."
+   }
+  ],
+  "turn": [
+   "**Every turn:** Courageous Anthem (1 action) first, then a 2-action spell.",
+   "Or Anthem, then Stride and Strike, or Demoralize.",
+   "Save your reaction for Counter Performance against fear, illusions and sound effects."
+  ],
+  "choices": [
+   {
+    "h": "Muse",
+    "opts": [
+     {
+      "slug": "maestro",
+      "name": "Maestro:",
+      "t": "the classic support bard. {feats/lingering-composition|Lingering Composition} makes your compositions last longer."
+     },
+     {
+      "slug": "warrior",
+      "name": "Warrior:",
+      "t": "a bard on the front line. {feats/martial-performance|Martial Performance} and more weapon training through feats."
+     },
+     {
+      "slug": "enigma",
+      "name": "Enigma:",
+      "t": "the know-it-all. {feats/bardic-lore|Bardic Lore} lets you Recall Knowledge about anything."
+     },
+     {
+      "slug": "polymath",
+      "name": "Polymath:",
+      "t": "jack of all trades. {feats/versatile-performance|Versatile Performance} lets Performance replace Diplomacy and Intimidation."
+     },
+     {
+      "slug": "trickster",
+      "name": "Trickster:",
+      "t": "misdirection. {feats/bamboozling-performance|Bamboozling Performance} uses Performance to Feint and Create a Diversion."
+     },
+     {
+      "slug": "zoophonia",
+      "name": "Zoophonia:",
+      "t": "the animal whisperer. Talk with animals and get animal-themed compositions."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Charisma highest, then Dexterity and Constitution.",
+   "Easiest first pick: **Maestro**. Anthem every turn plus Lingering Composition is simple and strong.",
+   "Spells: take one healing or protective spell and one control spell (fear, sleep, confusion).",
+   "Wear light armor; carry a light weapon or a shortbow for when you have actions to spare."
+  ],
+  "levels": [
+   "**3rd:** signature spells and expert Reflex.",
+   "**7th:** expert spellcasting.",
+   "**9th:** master Will saves.",
+   "**11th:** master Perception.",
+   "**19th:** Magnum Opus, your grand performance."
+  ],
+  "tips": [
+   "Courageous Anthem first, every turn, before anything else. It's the best 1 action you have.",
+   "Position so everyone is inside your composition's area.",
+   "Use Recall Knowledge a lot; bards are good at it.",
+   "Your Charisma skills (Diplomacy, Deception, Performance) make you the party's face."
+  ],
+  "feats": [
+   "{feats/lingering-composition|Lingering Composition}: make a composition last several rounds (free for maestros).",
+   "{feats/hymn-of-healing|Hymn of Healing}: a healing composition over several rounds.",
+   "{feats/reach-spell|Reach Spell}: cast spells from farther away."
+  ]
+ },
+ "champion": {
+  "pitch": "A holy (or unholy) knight sworn to a god and a cause. Champions wear the heaviest armor, protect their allies with a special reaction, and heal with a touch.",
+  "role": "The protector. You stand in front, keep enemies' attention, and use your champion's reaction to blunt hits on your friends.",
+  "good": [
+   "The best defenses in the game: heavy armor and a shield",
+   "Protects allies, not just yourself",
+   "Healing or support from devotion spells"
+  ],
+  "watch": [
+   "Edicts and anathema from your god and cause",
+   "Damage is decent, not huge",
+   "Most of your power needs allies within 15 feet"
+  ],
+  "how": [
+   {
+    "h": "Champion's aura",
+    "t": "You have a 15-foot aura around you. It's the range of your champion's reaction and several other abilities, so stay close to your friends."
+   },
+   {
+    "h": "Champion's reaction",
+    "t": "Your cause gives you a reaction. For most causes, when an enemy damages an ally in your aura, the ally gets resistance equal to 2 + your level against that hit, and something bad happens to the enemy. For example, {actions/retributive-strike|Retributive Strike} (Justice) also lets you Strike the attacker if it's in reach."
+   },
+   {
+    "h": "Devotion spells",
+    "t": "You get a focus spell: {spells/lay-on-hands|Lay on Hands} (heal with a touch, and the ally gets +2 AC for a round), {spells/touch-of-the-void|Touch of the Void}, or {spells/shields-of-the-spirit|Shields of the Spirit}. Focus Points come back with 10 minutes of Refocus."
+   },
+   {
+    "h": "Deity and cause",
+    "t": "Your god gives you a skill, edicts and anathema. Your cause (Justice, Liberation, Redemption and others) adds more and decides your reaction. Some causes need a holy or an unholy god."
+   }
+  ],
+  "turn": [
+   "Stride next to the enemy that threatens your friends, Strike, then Raise a Shield.",
+   "Use Lay on Hands (1 action) on a hurt ally, then Strike and Raise a Shield.",
+   "Always keep your reaction for your champion's reaction or Shield Block."
+  ],
+  "choices": [
+   {
+    "h": "Cause",
+    "opts": [
+     {
+      "slug": "justice",
+      "name": "Justice:",
+      "t": "{actions/retributive-strike|Retributive Strike}: protect an ally and hit back."
+     },
+     {
+      "slug": "liberation",
+      "name": "Liberation:",
+      "t": "{actions/liberating-step|Liberating Step}: protect an ally and free them from grabs and restraints."
+     },
+     {
+      "slug": "redemption",
+      "name": "Redemption (holy):",
+      "t": "{actions/glimpse-of-redemption|Glimpse of Redemption}: the enemy either spares your ally or gets weakened."
+     },
+     {
+      "slug": "grandeur",
+      "name": "Grandeur (holy):",
+      "t": "{actions/flash-of-grandeur|Flash of Grandeur}: protect an ally and light up the attacker."
+     },
+     {
+      "slug": "obedience",
+      "name": "Obedience:",
+      "t": "{actions/iron-command|Iron Command}: an enemy that hurts you kneels or takes damage."
+     },
+     {
+      "slug": "desecration",
+      "name": "Desecration (unholy):",
+      "t": "{actions/selfish-shield|Selfish Shield}: resist damage yourself and hit back harder."
+     },
+     {
+      "slug": "iniquity",
+      "name": "Iniquity (unholy):",
+      "t": "{actions/destructive-vengeance|Destructive Vengeance}: take extra damage to deal heavy damage back."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Strength highest (Dexterity for a finesse fighter), then Charisma for your focus spells, then Constitution.",
+   "Easiest first build: **Justice** or **Liberation** with a longsword and shield, Lay on Hands as your devotion spell.",
+   "Heavy armor and a shield. Shield Block comes free.",
+   "Skills: Religion comes free; Diplomacy, Intimidation and Medicine are all good."
+  ],
+  "levels": [
+   "**3rd:** a blessing from your god: a blessed weapon, shield or similar boon.",
+   "**5th:** expert with weapons.",
+   "**7th:** expert armor and extra weapon damage.",
+   "**9th:** stronger champion's reaction, master Fortitude, expert class and spell DC.",
+   "**11th:** your reaction improves again."
+  ],
+  "tips": [
+   "Stay within 15 feet of your allies: your reaction only works inside your aura.",
+   "Raise your shield with your third action.",
+   "Lay on Hands is only 1 action; use it mid-fight.",
+   "Keep your edicts and anathema in mind; breaking them costs your powers until you atone."
+  ],
+  "feats": [
+   "{feats/defensive-advance|Defensive Advance}: Raise a Shield, Stride and Strike for 2 actions.",
+   "{feats/deitys-domain|Deity's Domain}: a domain spell from your god.",
+   "{feats/desperate-prayer|Desperate Prayer}: a free Focus Point once a day when you're out."
+  ]
+ },
+ "commander": {
+  "pitch": "A battlefield tactician with a banner. Commanders aren't the strongest fighters on their own, but with a wave of the banner they give their allies extra attacks, moves and defenses on your turn.",
+  "role": "The leader. You spend your actions making your allies act: an extra Strike for the fighter, a free reposition for the whole party, shields up for everyone.",
+  "good": [
+   "Gives allies extra actions on your turn",
+   "Heavy armor and solid defenses",
+   "Expert Perception and great at knowing enemies (Warfare Lore)"
+  ],
+  "watch": [
+   "Needs allies nearby and in on the plan",
+   "Your own damage is modest",
+   "A bit of daily setup: which tactics, which squadmates"
+  ],
+  "how": [
+   {
+    "h": "Your banner",
+    "t": "Your commander's banner (on a pole, a weapon or a shield, or strapped to your back) gives you and allies within 30 feet **+1 to Will saves and DCs against fear**. Many tactics only reach allies inside that 30-foot aura, and some need you to be holding it."
+   },
+   {
+    "h": "Tactics",
+    "t": "Your folio holds five tactics; each morning you prepare three and drill 2 + your Intelligence modifier allies, your **squadmates**. Using a tactic costs your actions and signals your squadmates to react: {actions/strike-hard|Strike Hard!} has one ally Strike as a reaction, {actions/gather-to-me|Gather to Me!} lets everyone Stride to you, {actions/pincer-attack|Pincer Attack} has them Step and leaves an enemy off-guard. Each ally can respond to only one tactic per round."
+   },
+   {
+    "h": "Drilled Reactions",
+    "t": "Once per round, one ally responding to your tactic gets an extra reaction just for it, so they don't have to give up their own Shield Block or Reactive Strike."
+   },
+   {
+    "h": "Intelligence",
+    "t": "Your key attribute is Intelligence. It sets your class DC and how many squadmates you can drill."
+   }
+  ],
+  "turn": [
+   "Stride into position, then a tactic like Strike Hard! so your hardest hitter attacks.",
+   "Or Strike yourself, then a 1-action tactic to reposition the party.",
+   "When things look bad, a defensive tactic (shields up, retreat) can save more Hit Points than any heal."
+  ],
+  "choices": [
+   {
+    "h": "Tactics to start with",
+    "t": "You pick your own five. A good first mix: one that grants an attack (Strike Hard!), one for movement (Gather to Me! or Pincer Attack), and one defensive ({actions/shields-up|Shields Up!} or {actions/defensive-retreat|Defensive Retreat}).",
+    "opts": []
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Strength or Dexterity for your weapon, then Constitution.",
+   "Wear heavy or medium armor and carry a shield with your banner on it.",
+   "Prepare Strike Hard!, Gather to Me! and Pincer Attack, and drill everyone in the party.",
+   "Skills: Society comes free; Diplomacy and Medicine are good picks."
+  ],
+  "levels": [
+   "**3rd:** expert Warfare Lore, which recalls knowledge about almost any creature.",
+   "**5th:** expert with weapons.",
+   "**7th:** expert tactics: more tactics in your folio and an expert class DC.",
+   "**15th and 19th:** master and legendary tactics."
+  ],
+  "tips": [
+   "Tell your party which tactics you prepared and what they do; it's teamwork.",
+   "Stay central so everyone is inside your banner's 30-foot aura.",
+   "Strike Hard! on the fighter or barbarian is usually worth more than your own attack.",
+   "You can use several tactics in a turn, but each ally only answers one per round."
+  ],
+  "feats": [
+   "{feats/combat-assessment|Combat Assessment}: Strike and Recall Knowledge in one action.",
+   "{feats/plant-banner|Plant Banner}: plant your banner to give allies temporary Hit Points.",
+   "{feats/officers-medical-training|Officer's Medical Training}: Medicine using Intelligence."
+  ]
+ },
+ "druid": {
+  "pitch": "A guardian of nature who casts primal magic. Druids prepare spells each morning from the primal list, which is full of fire, lightning, plants, animals and healing, and each order adds its own special power.",
+  "role": "Very flexible caster. Depending on your order you can blast with storms, heal, fight beside an animal companion, or turn into a beast yourself.",
+  "good": [
+   "Huge spell list: damage, healing, control, summoning",
+   "Strong order abilities (animal companion, shapeshifting, storms)",
+   "Good Wisdom-based skills like Nature, Medicine and Survival"
+  ],
+  "watch": [
+   "Anathema: harming nature can cost you your powers",
+   "Low Hit Points and light or medium armor",
+   "Prepared spells: you have to guess what the day needs"
+  ],
+  "how": [
+   {
+    "h": "Prepared primal spells",
+    "t": "Each morning you choose which primal spells go into your slots, from all the common primal spells. Your key attribute is Wisdom."
+   },
+   {
+    "h": "Order",
+    "t": "Your druidic order gives you a trained skill, a druid feat and an **order spell**, a focus spell that costs a Focus Point (you start with 1, and 10 minutes of Refocus brings it back). It also adds its own anathema."
+   },
+   {
+    "h": "Anathema",
+    "t": "All druids avoid despoiling natural places, using more natural resources than they need, and teaching the Wildsong (the druids' secret language) to outsiders. Break these and you lose your druid magic until you atone."
+   }
+  ],
+  "turn": [
+   "**Caster:** a 2-action spell (area damage, healing or control), then Stride or Raise a Shield.",
+   "**Animal order:** Command your companion (1 action, it gets 2 actions) and cast a 2-action spell.",
+   "**Untamed order:** turn into a battle form with your order spell and fight in melee."
+  ],
+  "choices": [
+   {
+    "h": "Order",
+    "opts": [
+     {
+      "slug": "animal-order",
+      "name": "Animal:",
+      "t": "an {feats/animal-companion|animal companion} that fights beside you; order spell Heal Animal."
+     },
+     {
+      "slug": "untamed-order",
+      "name": "Untamed:",
+      "t": "shapeshifting. {feats/untamed-form|Untamed Form} turns you into animals and more for melee combat."
+     },
+     {
+      "slug": "storm-order",
+      "name": "Storm:",
+      "t": "wind and lightning. Order spell Tempest Surge; {feats/storm-born|Storm Born} lets you ignore bad weather."
+     },
+     {
+      "slug": "flame-order",
+      "name": "Flame:",
+      "t": "fire for healing and destruction. Order spell Wildfire."
+     },
+     {
+      "slug": "leaf-order",
+      "name": "Leaf:",
+      "t": "plants and a leshy familiar. Order spell Cornucopia (healing produce)."
+     },
+     {
+      "slug": "wave-order",
+      "name": "Wave:",
+      "t": "water. Order spell Rising Surf; trained in Medicine."
+     },
+     {
+      "slug": "stone-order",
+      "name": "Stone:",
+      "t": "earth and endurance. Order spell Crushing Ground."
+     },
+     {
+      "slug": "cultivation-order",
+      "name": "Cultivation and Spore:",
+      "t": "tended gardens or fungi, each with a leshy familiar."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Wisdom highest, then Constitution and Dexterity (Strength for an Untamed druid).",
+   "Easiest first pick: **Storm** (simple blasting) or **Animal** (a companion that does damage for you).",
+   "Prepare one healing spell, one area or damage spell, and good cantrips like Electric Arc.",
+   "Wear leather or hide armor and carry a shield; Shield Block comes free."
+  ],
+  "levels": [
+   "**Every odd level:** a new spell rank.",
+   "**3rd:** expert Fortitude and Perception.",
+   "**5th:** expert Reflex.",
+   "**7th:** expert spellcasting.",
+   "**11th:** master Will saves."
+  ],
+  "tips": [
+   "Read your order spell carefully: it's often your best action.",
+   "Electric Arc hits two targets for 2 actions; it's a great default cantrip.",
+   "Use Nature, Survival and Medicine: you're the party's outdoors expert.",
+   "Animal companions need your 1-action Command every turn to act fully."
+  ],
+  "feats": [
+   "{feats/widen-spell|Widen Spell}: bigger areas for your spells.",
+   "{feats/reach-spell|Reach Spell}: cast from farther away.",
+   "{feats/animal-companion|Animal Companion} or {feats/leshy-familiar|Leshy Familiar}, depending on your order."
+  ]
+ },
+ "exemplar": {
+  "pitch": "A mortal with a spark of divinity inside. Exemplars channel that spark through three ikons (a weapon, a piece of gear, a mark on their body) to perform near-mythical feats.",
+  "role": "A heroic martial. You fight up close or at range with spirit-charged weapons and, every turn or so, unleash a big miraculous deed.",
+  "good": [
+   "Extra spirit damage on every hit from weapon ikons",
+   "A big transcendence deed you can use every round",
+   "Lots of build variety: 21 ikons to mix"
+  ],
+  "watch": [
+   "Tracking where your spark is each turn",
+   "Medium armor at best",
+   "Your spark jumps to another ikon after each deed"
+  ],
+  "how": [
+   {
+    "h": "Divine spark and ikons",
+    "t": "You choose **three ikons** at 1st level: weapons, worn items or body marks. Your divine spark lives in one of them at a time and gives that ikon's **immanence**, a passive bonus like extra spirit damage on Strikes. {actions/shift-immanence|Shift Immanence} (1 action, once a round) moves the spark to another ikon."
+   },
+   {
+    "h": "Sparking Transcendence",
+    "t": "Each ikon also has a **transcendence** action, a mighty deed such as a sweeping attack or a leap. You can use one per round, with the spark in that ikon; afterwards the spark is thrown out and lands in another ikon of your choice. Juggling the spark between ikons is the heart of the class."
+   },
+   {
+    "h": "Humble Strikes",
+    "t": "Simple weapons deal one die size more damage in your hands, so a humble spear or club is a fine choice."
+   },
+   {
+    "h": "Epithets",
+    "t": "At 3rd, 7th and 15th level you gain epithets, titles from your growing legend that add abilities."
+   }
+  ],
+  "turn": [
+   "Strike with your weapon ikon (spark inside for extra spirit damage).",
+   "Spark its transcendence for a big deed; the spark jumps to a defensive ikon.",
+   "Next turn, Shift Immanence back to the weapon, or use the other ikon's transcendence."
+  ],
+  "choices": [
+   {
+    "h": "Ikons (a few examples)",
+    "opts": [
+     {
+      "slug": "titans-breaker",
+      "name": "Titan's Breaker:",
+      "t": "a club, hammer or axe; +2 spirit damage per die."
+     },
+     {
+      "slug": "gleaming-blade",
+      "name": "Gleaming Blade:",
+      "t": "a sword or knife; +2 spirit damage per die."
+     },
+     {
+      "slug": "noble-branch",
+      "name": "Noble Branch:",
+      "t": "a staff or spear; +2 spirit damage per die."
+     },
+     {
+      "slug": "unfailing-bow",
+      "name": "Unfailing Bow or Starshot:",
+      "t": "ranged weapon ikons."
+     },
+     {
+      "slug": "mirrored-aegis",
+      "name": "Mirrored Aegis:",
+      "t": "a shield that gives +1 AC to you and allies within 15 feet."
+     },
+     {
+      "slug": "skin-hard-as-horn",
+      "name": "Skin Hard as Horn and Scar of the Survivor:",
+      "t": "body ikons for toughness."
+     },
+     {
+      "slug": "thousand-league-sandals",
+      "name": "Thousand-League Sandals:",
+      "t": "+10 feet of Speed and a mighty dash."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Strength highest (Dexterity for a ranged or finesse exemplar), then Constitution, then Wisdom.",
+   "Easiest first build: one weapon ikon (like Titan's Breaker on a big hammer), Mirrored Aegis, and Skin Hard as Horn.",
+   "Keep the spark in your weapon by default; spark its transcendence when it counts.",
+   "Skills: Religion comes free; Athletics and Intimidation suit the class."
+  ],
+  "levels": [
+   "**3rd:** your root epithet.",
+   "**5th:** expert with weapons.",
+   "**7th:** dominion epithet and spirit damage on all Strikes.",
+   "**9th:** expert class DC.",
+   "**15th:** your sovereignty epithet."
+  ],
+  "tips": [
+   "Plan your spark's path: deed with one ikon, land in the next one you'll need.",
+   "Shift Immanence is once per round, so pick the ikon that matters most this turn.",
+   "Spirit damage hurts ghosts and most other creatures alike.",
+   "Simple weapons are good choices thanks to Humble Strikes."
+  ],
+  "feats": [
+   "{feats/energized-spark|Energized Spark}: change your spirit damage to an element or energy.",
+   "{feats/sanctified-soul|Sanctified Soul}: become holy or unholy to strike your foes harder.",
+   "{feats/twin-stars|Twin Stars}: split a one-handed weapon ikon into a pair.",
+   "{feats/vow-of-mortal-defiance|Vow of Mortal Defiance}: swear to bring down a holy or unholy foe."
+  ]
+ },
+ "guardian": {
+  "pitch": "The living wall. Guardians wear heavy armor like a second skin, shrug off physical damage, and throw themselves in front of attacks meant for their friends.",
+  "role": "The tank. You taunt the most dangerous enemy, stand between it and the squishy members of the party, and take hits for them.",
+  "good": [
+   "12 Hit Points per level and resistance to physical damage in armor",
+   "Draws enemy attacks away from allies",
+   "Simple and very hard to kill"
+  ],
+  "watch": [
+   "Not much damage",
+   "Needs medium or heavy armor to work",
+   "Most of your turn is protecting, not attacking"
+  ],
+  "how": [
+   {
+    "h": "Guardian's armor",
+    "t": "In medium or heavy armor you have **resistance to physical damage** equal to 1 + half your level, and you can sleep in it."
+   },
+   {
+    "h": "Taunt",
+    "t": "{actions/taunt|Taunt} (1 action) marks an enemy within 30 feet. If it attacks your allies without including you, it takes a penalty, so most enemies come for you instead."
+   },
+   {
+    "h": "Intercept Attack",
+    "t": "{actions/intercept-attack|Intercept Attack} (reaction): when an ally within 10 feet takes physical damage, you Step next to them and take the damage instead, with your resistance. Against your taunted enemy it reaches 15 feet."
+   },
+   {
+    "h": "Ever Ready",
+    "t": "When you roll initiative you get a reaction right away, for guardian reactions only, so you can protect someone before your first turn."
+   }
+  ],
+  "turn": [
+   "Taunt the biggest threat, Stride toward it, then Strike or Raise a Shield.",
+   "Next turns: Strike, Raise a Shield, and Taunt again if the enemy changed.",
+   "Keep your reaction for Intercept Attack or Shield Block."
+  ],
+  "choices": [],
+  "start": [
+   "Strength highest, then Constitution, then Wisdom or Dexterity.",
+   "Wear the heaviest armor your Strength allows and carry a shield.",
+   "Take {feats/bodyguard|Bodyguard} or {feats/shoulder-check|Shoulder Check} at 1st.",
+   "Skills: Athletics comes free; Intimidation and Medicine are useful."
+  ],
+  "levels": [
+   "**3rd:** Diehard: you survive dying longer.",
+   "**5th:** expert armor and weapons.",
+   "**7th:** an extra reaction every turn for guardian reactions.",
+   "**9th:** master Fortitude and expert class DC.",
+   "**11th and 15th:** master, then legendary armor."
+  ],
+  "tips": [
+   "Stay within 10 feet of your squishiest allies so Intercept Attack can reach them.",
+   "Taunt early; it decides who the enemy hits.",
+   "Your resistance works on every physical hit, so many small attacks barely hurt you.",
+   "You don't need big damage: keeping the party standing is your win."
+  ],
+  "feats": [
+   "{feats/bodyguard|Bodyguard}: pick an ally each day to guard extra well.",
+   "{feats/shoulder-check|Shoulder Check}: attack with your armor, no free hand needed.",
+   "{feats/reactive-shield|Reactive Shield}: raise your shield as a reaction."
+  ]
+ },
+ "gunslinger": {
+  "pitch": "A sharpshooter with firearms or crossbows. Gunslingers are the best ranged attackers in the game, with style-based tricks called deeds and fast reloads.",
+  "role": "Ranged damage. You pick your spot and deliver big single shots, especially with high-damage guns.",
+  "good": [
+   "Best accuracy with firearms and crossbows (expert from 1st level)",
+   "Big damage per shot, plus extra precision damage",
+   "Expert Perception: great at initiative"
+  ],
+  "watch": [
+   "Reloading costs actions",
+   "Firearms are loud and you'll want ammunition",
+   "Weaker in melee unless your way says otherwise"
+  ],
+  "how": [
+   {
+    "h": "Guns and crossbows",
+    "t": "You start **expert** with simple and martial firearms and crossbows. {classfeatures/slingers-precision|Slinger's Precision} adds damage: +1d4 precision with single-shot firearms or +2 with crossbows."
+   },
+   {
+    "h": "Reloading",
+    "t": "Most guns and crossbows must be reloaded (an Interact action) after each shot. Your way gives you a **slinger's reload**: a reload combined with something useful, like taking cover or moving."
+   },
+   {
+    "h": "Ways and deeds",
+    "t": "Your way is your fighting style. It gives you a skill, a slinger's reload, and **deeds**: signature moves, with more at 9th and 15th level."
+   }
+  ],
+  "turn": [
+   "**Sniper:** shoot, use your slinger's reload to take cover and reload, then shoot again or Hide.",
+   "**Pistolero or drifter:** shoot, reload, then Step or Strike with your off-hand weapon.",
+   "Open fights with your way's initial deed when it fits."
+  ],
+  "choices": [
+   {
+    "h": "Way",
+    "opts": [
+     {
+      "slug": "way-of-the-sniper",
+      "name": "Sniper:",
+      "t": "long-range precision from cover; Covered Reload and a powerful opening shot."
+     },
+     {
+      "slug": "way-of-the-pistolero",
+      "name": "Pistolero:",
+      "t": "a pistol duelist with a quick tongue and quicker hands."
+     },
+     {
+      "slug": "way-of-the-drifter",
+      "name": "Drifter:",
+      "t": "gun in one hand, blade in the other, in and out of melee."
+     },
+     {
+      "slug": "way-of-the-vanguard",
+      "name": "Vanguard:",
+      "t": "big area-damage weapons and holding ground."
+     },
+     {
+      "slug": "way-of-the-triggerbrand",
+      "name": "Triggerbrand:",
+      "t": "combination weapons that work both up close and at range."
+     },
+     {
+      "slug": "way-of-the-spellshot",
+      "name": "Spellshot:",
+      "t": "mixes arcane magic with your shots."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Dexterity highest, then Constitution and Wisdom.",
+   "Easiest first pick: **Sniper** with a long-range firearm or an arbalest.",
+   "Carry plenty of ammunition and a backup melee weapon.",
+   "Take {feats/cover-fire|Cover Fire} or {feats/hit-the-dirt|Hit the Dirt!} at 1st."
+  ],
+  "levels": [
+   "**3rd:** expert Will saves.",
+   "**5th:** master with firearms and crossbows.",
+   "**7th:** master Perception.",
+   "**9th:** your advanced deed and expert class DC.",
+   "**13th:** legendary with your guns, and more precision damage."
+  ],
+  "tips": [
+   "Count your actions: shoot + reload is 2 actions with most guns.",
+   "Use cover: it's +2 AC, more if you take cover.",
+   "High Perception means you often act first; use it to shoot the scariest target.",
+   "Keep a backup weapon for when enemies get close."
+  ],
+  "feats": [
+   "{feats/cover-fire|Cover Fire}: shoot to make an enemy take cover.",
+   "{feats/hit-the-dirt|Hit the Dirt!}: leap away from a ranged attack.",
+   "{feats/sword-and-pistol|Sword and Pistol}: mix melee and shots (drifter)."
+  ]
+ },
+ "inventor": {
+  "pitch": "A mad genius with one great invention. Inventors build an impossible creation (a weapon, a suit of armor, a mechanical companion) and push it past its limits in battle, sometimes until it explodes.",
+  "role": "A gadget-powered martial. You fight with your innovation, boost your own damage with Overdrive, and blow things up when it counts.",
+  "good": [
+   "A custom weapon, armor or construct that grows with you",
+   "Extra damage from Overdrive",
+   "Great at Crafting and fixing things"
+  ],
+  "watch": [
+   "Overdrive can fail (it's a Crafting check)",
+   "Unstable actions can backfire",
+   "Your innovation needs upkeep and Intelligence to shine"
+  ],
+  "how": [
+   {
+    "h": "Your innovation",
+    "t": "Your masterpiece is a **weapon**, a suit of **armor**, a **construct** companion or a **light mortar**. It's always your level, you pick modifications for it, and you get a powerful breakthrough modification at 7th level."
+   },
+   {
+    "h": "Overdrive",
+    "t": "{actions/overdrive|Overdrive} (1 action, once a round) is a Crafting check. On a success your Strikes deal extra damage equal to half your Intelligence modifier for a minute, or your whole modifier on a critical success. On a failure you get just 1 extra fire damage, and a critical failure hurts you."
+   },
+   {
+    "h": "Unstable actions",
+    "t": "Some innovation actions are **unstable**, like {actions/explode|Explode}, which blasts everything within 5 feet. They're strong, but after using one, the next one is risky until you've had time to tune your innovation."
+   },
+   {
+    "h": "Intelligence",
+    "t": "Your key attribute is Intelligence: it drives Overdrive, your class DC and your Crafting."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Overdrive, then Stride and Strike.",
+   "**Later turns:** Strike twice, or Strike and use an innovation action.",
+   "**When enemies crowd you:** Explode, then step away while your innovation cools."
+  ],
+  "choices": [
+   {
+    "h": "Innovation",
+    "opts": [
+     {
+      "slug": "weapon-innovation",
+      "name": "Weapon:",
+      "t": "the simplest. A custom weapon with mechanisms that add special effects to your hits."
+     },
+     {
+      "slug": "armor-innovation",
+      "name": "Armor:",
+      "t": "a gadget-filled suit of medium armor for a tougher, defensive inventor."
+     },
+     {
+      "slug": "construct-innovation",
+      "name": "Construct:",
+      "t": "a mechanical companion that fights beside you, much like an animal companion."
+     },
+     {
+      "slug": "light-mortar-innovation",
+      "name": "Light Mortar:",
+      "t": "a portable siege weapon for area damage from a distance."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Strength or Dexterity for your weapon, then Constitution.",
+   "Easiest first pick: a **weapon innovation** built from a weapon you like.",
+   "Medium armor and a shield (Shield Block comes free) keep you alive in melee.",
+   "Skills: Crafting comes free and gets better automatically."
+  ],
+  "levels": [
+   "**3rd:** expert Crafting and a stronger Overdrive.",
+   "**5th:** expert with weapons.",
+   "**7th:** your breakthrough modification and a stronger Overdrive again.",
+   "**9th:** expert class DC and extra damage from your innovation.",
+   "**15th:** a revolutionary modification."
+  ],
+  "tips": [
+   "Overdrive lasts a minute, so use it on turn one.",
+   "Pick modifications for the fights your party actually has.",
+   "Explode hits everyone within 5 feet, allies too. Check before you blow up.",
+   "Out of combat you're the party's crafter and repair person."
+  ],
+  "feats": [
+   "{feats/variable-core|Variable Core}: change Explode's damage type.",
+   "{feats/explosive-leap|Explosive Leap}: an explosion that launches you through the air.",
+   "{feats/tamper|Tamper}: sabotage an enemy's weapon or armor."
+  ]
+ },
+ "investigator": {
+  "pitch": "A detective who fights with their brain. Investigators study an enemy, plan the perfect blow before rolling, and are the best at solving mysteries and noticing what others miss.",
+  "role": "Skill expert and precise striker. Out of combat you find clues and know things; in combat you study foes and land calculated hits.",
+  "good": [
+   "Tons of skills and extra skill feats",
+   "Expert Perception and great at Recall Knowledge",
+   "Reliable precise hits using Intelligence"
+  ],
+  "watch": [
+   "Lower damage than full martials",
+   "Light armor only",
+   "Devise a Stratagem works best with finesse, agile or ranged weapons"
+  ],
+  "how": [
+   {
+    "h": "Devise a Stratagem",
+    "t": "{actions/devise-a-stratagem|Devise a Stratagem} (1 action, once a round) lets you roll your d20 **before** you attack. Your first Strike against that enemy this round uses that roll, and you can add Intelligence instead of Strength or Dexterity (with an agile or finesse melee weapon, or a ranged weapon). If the roll is bad, do something else with your turn."
+   },
+   {
+    "h": "Strategic Strike",
+    "t": "A Strike that uses your stratagem deals **1d6 extra precision damage**, growing to 5d6 at 17th level."
+   },
+   {
+    "h": "On the case",
+    "t": "Pursue a Lead marks something you're investigating for a bonus on related checks, and Clue In (a reaction) passes that bonus to an ally. If an enemy is part of your case, Devise a Stratagem on it is free."
+   },
+   {
+    "h": "Methodology",
+    "t": "Your methodology is how you investigate. It gives you a skill and special tools (see below)."
+   }
+  ],
+  "turn": [
+   "Devise a Stratagem on the enemy, see the roll, then Strike with it if it's good.",
+   "Use the rest of your turn for a second Strike, Recall Knowledge, Feint or moving into position.",
+   "If the roll is low, spend the turn on skills, helping allies or getting into a better spot."
+  ],
+  "choices": [
+   {
+    "h": "Methodology",
+    "opts": [
+     {
+      "slug": "empiricism-methodology",
+      "name": "Empiricism:",
+      "t": "data and observation; {feats/thats-odd|That's Odd} and quick stratagems."
+     },
+     {
+      "slug": "forensic-medicine-methodology",
+      "name": "Forensic Medicine:",
+      "t": "bodies and wounds; a strong healer with Medicine."
+     },
+     {
+      "slug": "interrogation-methodology",
+      "name": "Interrogation:",
+      "t": "getting people to talk; Diplomacy-based questioning."
+     },
+     {
+      "slug": "alchemical-sciences-methodology",
+      "name": "Alchemical Sciences:",
+      "t": "quick alchemical tinctures and elixirs."
+     },
+     {
+      "slug": "palatine-detective",
+      "name": "Palatine Detective:",
+      "t": "a secret-society sleuth who hunts the undead."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Dexterity, then Wisdom.",
+   "Easiest first pick: **Empiricism** or **Forensic Medicine**.",
+   "Weapon: a rapier, a short sword or a hand crossbow so your stratagem uses Intelligence.",
+   "Skills: Society comes free plus 4 more; take Medicine, Perception-heavy skills and Thievery."
+  ],
+  "levels": [
+   "**3rd and every odd level:** an extra skill feat.",
+   "**5th:** expert with weapons; Strategic Strike grows every 4 levels.",
+   "**7th:** master Perception.",
+   "**9th:** expert class DC and a bigger lead bonus.",
+   "**19th:** Master Detective."
+  ],
+  "tips": [
+   "Devise a Stratagem first, then decide your turn based on the roll.",
+   "Recall Knowledge constantly; your whole class rewards knowing your enemy.",
+   "Feint or flank to make enemies off-guard for extra accuracy.",
+   "Outside fights, you're the one who notices traps, lies and hidden doors."
+  ],
+  "feats": [
+   "{feats/known-weaknesses|Known Weaknesses}: Recall Knowledge as part of your stratagem.",
+   "{feats/takedown-expert|Takedown Expert}: use Intelligence with more weapons.",
+   "{feats/thats-odd|That's Odd}: notice something unusual in every new room."
+  ]
+ },
+ "magus": {
+  "pitch": "A warrior who channels spells through their weapon. The magus's signature move, Spellstrike, combines a spell and a Strike into one devastating blow.",
+  "role": "Burst damage in melee (or at range for some studies). You line up a huge Spellstrike, recharge it, and do it again.",
+  "good": [
+   "Huge single-turn damage with Spellstrike",
+   "Medium armor and martial weapons",
+   "Arcane spells for utility outside fights"
+  ],
+  "watch": [
+   "Very few spell slots: cantrips do most of the work",
+   "Spellstrike needs a turn (or a conflux spell) to recharge",
+   "A missed Spellstrike can waste a lot"
+  ],
+  "how": [
+   {
+    "h": "Spellstrike",
+    "t": "{actions/spellstrike|Spellstrike} (2 actions): cast a 1- or 2-action spell that uses an attack roll or a save, and deliver it through a melee Strike. One roll decides both hit and spell. It counts as two attacks for your penalty. Afterwards it needs **recharging**: 1 action, or casting a conflux spell."
+   },
+   {
+    "h": "Arcane Cascade",
+    "t": "{actions/arcane-cascade|Arcane Cascade} (1 action) is a stance: your melee Strikes deal 1 extra damage (more later) and you resist damage from spells a little. Most hybrid studies add a bonus to it."
+   },
+   {
+    "h": "Spells",
+    "t": "You prepare arcane spells from a spellbook, but you only get a few slots. Damage cantrips like {spells/ignition|Ignition} or {spells/gouging-claw|Gouging Claw} are free to Spellstrike every time."
+   },
+   {
+    "h": "Conflux spells",
+    "t": "Your hybrid study gives you a conflux spell, a focus spell that also recharges Spellstrike."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Stride, then Spellstrike with a cantrip.",
+   "**Turn 2:** recharge Spellstrike, Arcane Cascade, and Strike; or cast your conflux spell to recharge.",
+   "**Turn 3:** Spellstrike again. Use a slot spell when you really need the hit to count."
+  ],
+  "choices": [
+   {
+    "h": "Hybrid study",
+    "opts": [
+     {
+      "slug": "inexorable-iron",
+      "name": "Inexorable Iron:",
+      "t": "big two-handed weapons; tougher in your stance."
+     },
+     {
+      "slug": "sparkling-targe",
+      "name": "Sparkling Targe:",
+      "t": "a shield, for a defensive magus."
+     },
+     {
+      "slug": "laughing-shadow",
+      "name": "Laughing Shadow:",
+      "t": "speed and mobility with a free hand."
+     },
+     {
+      "slug": "starlit-span",
+      "name": "Starlit Span:",
+      "t": "Spellstrike with a bow or other ranged weapon."
+     },
+     {
+      "slug": "twisting-tree",
+      "name": "Twisting Tree:",
+      "t": "a staff that's both weapon and casting tool."
+     },
+     {
+      "slug": "twofold-tine",
+      "name": "Twofold Tine:",
+      "t": "a weapon in each hand."
+     },
+     {
+      "slug": "volatile-spark",
+      "name": "Volatile Spark:",
+      "t": "spells and firearms."
+     },
+     {
+      "slug": "aloof-firmament",
+      "name": "Aloof Firmament, Resurgent Maelstrom and Unfurling Brocade:",
+      "t": "newer studies with their own martial-arts or improvised styles."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Strength (or Dexterity) highest, then Intelligence, then Constitution.",
+   "Easiest first pick: **Inexorable Iron** with a greatsword or **Sparkling Targe** with sword and shield.",
+   "Cantrips: Ignition and Gouging Claw for Spellstrike; slot spells for buffs or bigger Spellstrikes.",
+   "Wear medium armor; Arcana comes free."
+  ],
+  "levels": [
+   "**5th:** expert with weapons and expert Reflex.",
+   "**7th:** studious spells: free Arcane Cascade after certain spells.",
+   "**9th:** expert spellcasting and master Will.",
+   "**19th:** Double Spellstrike."
+  ],
+  "tips": [
+   "Spellstrike with cantrips most turns; save slots for big moments.",
+   "Cantrips with attack rolls (like Ignition) are the easiest to Spellstrike with.",
+   "Plan the recharge turn: stance, conflux spell or a plain Strike.",
+   "Enemies' resistances apply once to the combined damage, so a big combined hit beats resistance better."
+  ],
+  "feats": [
+   "{feats/arcane-fists|Arcane Fists}: punches as a weapon.",
+   "{feats/raise-a-tome|Raise a Tome}: use your spellbook like a shield.",
+   "{feats/familiar|Familiar}: a small magical helper."
+  ]
+ },
+ "monk": {
+  "pitch": "A martial artist who fights without armor or weapons. Monks are fast, hit many times a turn with Flurry of Blows, and have excellent defenses in every save.",
+  "role": "Mobile striker. You dash across the field, flurry the target, and use stances to change how you fight.",
+  "good": [
+   "Two attacks for one action with Flurry of Blows",
+   "Expert in all saves, and very fast",
+   "No gear needed: your fists are your weapons"
+  ],
+  "watch": [
+   "No armor at all",
+   "Each hit deals modest damage",
+   "Magic items for fists (handwraps) are your main upgrade"
+  ],
+  "how": [
+   {
+    "h": "Flurry of Blows",
+    "t": "{classfeatures/flurry-of-blows|Flurry of Blows} (1 action, once a turn): two unarmed Strikes. The usual attack penalty applies to each, but you fit three attacks into two actions."
+   },
+   {
+    "h": "Powerful Fist",
+    "t": "Your fist deals 1d6 instead of 1d4 and doesn't take the penalty for nonlethal attacks."
+   },
+   {
+    "h": "Stances",
+    "t": "Most monks enter a **stance** (1 action) at the start of a fight: {feats/mountain-stance|Mountain Stance} for armor-like AC, {feats/tiger-stance|Tiger Stance} for fast claws, {feats/crane-stance|Crane Stance} for defense, and many more."
+   },
+   {
+    "h": "Unarmored and fast",
+    "t": "You're expert in unarmored defense. From 3rd level you're 10 feet faster when you're not wearing armor. Buy **handwraps of mighty blows** to make your fists magical."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** enter your stance, Stride, then Flurry of Blows.",
+   "**Later turns:** Flurry of Blows, then another Strike, or Stride + Flurry.",
+   "Use your speed to reach the enemies your allies can't."
+  ],
+  "choices": [
+   {
+    "h": "Your style (first stance)",
+    "t": "Monks have no subclass at 1st level; your first stance or qi feat sets your style.",
+    "opts": [
+     {
+      "name": "Mountain Stance:",
+      "t": "the tank. Falling stone attacks (1d8) and +4 AC, but you don't add your Dexterity to AC, and you're hard to push around."
+     },
+     {
+      "name": "Tiger Stance:",
+      "t": "fast, agile claws (1d8) that can cause bleeding, and 10-foot Steps."
+     },
+     {
+      "name": "Crane Stance:",
+      "t": "+1 AC, agile wing attacks, and better jumps."
+     },
+     {
+      "name": "Dragon, Wolf, Gorilla and others:",
+      "t": "power, tripping, grappling."
+     },
+     {
+      "name": "Monastic Archer Stance:",
+      "t": "fight with a bow."
+     },
+     {
+      "name": "{feats/qi-spells|Qi Spells}:",
+      "t": "focus spells powered by your inner energy."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Dexterity or Strength highest, then Wisdom and Constitution.",
+   "Easiest first build: Tiger Stance or Mountain Stance, Flurry every turn.",
+   "No armor; buy handwraps of mighty blows as soon as you can.",
+   "Skills: Athletics and Acrobatics suit monks."
+  ],
+  "levels": [
+   "**3rd:** +10 feet of Speed and magical fists.",
+   "**5th:** expert with unarmed attacks and Perception.",
+   "**7th:** master one saving throw.",
+   "**9th:** your fists count as cold iron and silver.",
+   "**11th and 15th:** master two more saves."
+  ],
+  "tips": [
+   "Flurry of Blows plus a third Strike is your bread and butter.",
+   "Use your speed: run to the archer or the caster.",
+   "Trip and Grapple with Athletics to control enemies.",
+   "Remember your stance ends if you put on armor."
+  ],
+  "feats": [
+   "{feats/mountain-stance|Mountain Stance}: high AC for strong, slow monks.",
+   "{feats/tiger-stance|Tiger Stance}: fast claws and long Steps.",
+   "{feats/qi-spells|Qi Spells}: monk focus spells."
+  ]
+ },
+ "necromancer": {
+  "pitch": "A spellcaster of life and death who raises fragile undead servants called thralls and uses them as weapons, shields and ammunition for spells.",
+  "role": "A controller and damage caster. You fill the field with thralls, then sacrifice them to fuel your grave spells.",
+  "good": [
+   "Thralls at will from a cantrip",
+   "Spells cast from your thralls' positions",
+   "Void or vitality damage that hurts living and undead alike"
+  ],
+  "watch": [
+   "Low Hit Points and light armor",
+   "Lots of little minions to track",
+   "Prepared spells with only a few slots"
+  ],
+  "how": [
+   {
+    "h": "Thralls",
+    "t": "{spells/create-thrall|Create Thrall} is a cantrip: create two thralls nearby, or one and command it right away. Thralls are weak undead servants; many of your spells and abilities use them, often destroying them in the process."
+   },
+   {
+    "h": "Grave spells",
+    "t": "Your focus spells are **grave spells**, many of which work through a thrall. Your grim fascination gives you the first one, like {spells/bone-spear|Bone Spear}, which turns a thrall into a line of bone spikes."
+   },
+   {
+    "h": "Mastery of Life and Death",
+    "t": "Your void or vitality spells can deal either type, separately for each target, and spells that target only the living or only undead can target both."
+   },
+   {
+    "h": "Intelligence",
+    "t": "Your key attribute is Intelligence, and you prepare occult spells each morning."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Create Thrall (two thralls), then move.",
+   "**Next turns:** cast a grave spell through a thrall, then Create Thrall again to replace it.",
+   "Use thralls to block hallways, flank, or carry your spells forward."
+  ],
+  "choices": [
+   {
+    "h": "Fatal method",
+    "opts": [
+     {
+      "slug": "puppeteer",
+      "name": "Puppeteer:",
+      "t": "the caster. More thralls per cast, and you can consume a thrall to regain a Focus Point."
+     },
+     {
+      "slug": "reaper",
+      "name": "Reaper:",
+      "t": "the fighter. Martial weapons, medium armor, and teamwork with your thralls."
+     }
+    ]
+   },
+   {
+    "h": "Grim fascination",
+    "opts": [
+     {
+      "slug": "bone",
+      "name": "Bone:",
+      "t": "{spells/bone-spear|Bone Spear}, a line of piercing damage; faster thralls."
+     },
+     {
+      "slug": "spirit",
+      "name": "Spirit:",
+      "t": "{spells/life-tap|Life Tap}, drain an enemy to heal an ally; ghostly thralls."
+     },
+     {
+      "slug": "flesh",
+      "name": "Flesh:",
+      "t": "{spells/dead-weight|Dead Weight}; you keep using a thrall's flesh after it falls."
+     },
+     {
+      "slug": "blood",
+      "name": "Blood:",
+      "t": "{spells/blood-infusion|Blood Infusion}; thralls fuelled by your own blood."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Constitution and Dexterity.",
+   "Easiest first pick: **Puppeteer** with **Bone** or **Spirit**.",
+   "Prepare a defensive spell and a control spell; thralls and cantrips handle damage.",
+   "Skills: Occultism comes free; Undead Lore is automatic."
+  ],
+  "levels": [
+   "**3rd:** Inevitable Return and expert Will.",
+   "**5th:** expert Reflex.",
+   "**7th:** expert spellcasting and Perception.",
+   "**15th:** master spellcasting.",
+   "**19th:** legendary spellcasting and your Epitaph."
+  ],
+  "tips": [
+   "Always have a thrall or two around; they power your best spells.",
+   "Position thralls where your spells need to start.",
+   "Thralls are fragile; treat them as ammunition, not bodyguards.",
+   "Refocus with a thrall nearby to get 2 Focus Points back."
+  ],
+  "feats": [
+   "{feats/reach-of-the-dead|Reach of the Dead}: cast a spell from a thrall's space.",
+   "{feats/undead-familiar|Undead Familiar}: an undead familiar.",
+   "{feats/widespread-fascination|Widespread Fascination}: more from your grim fascination."
+  ]
+ },
+ "oracle": {
+  "pitch": "A mortal wired straight into raw divine power, with no god in between. Oracles cast divine spells shaped by a mystery (flames, life, battle, time and more) and can push that power further, at the price of a curse that tightens every time they do.",
+  "role": "Flexible divine caster. Depending on your mystery you heal, blast or fight, and your cursebound abilities give strong extra effects when a fight really matters.",
+  "good": [
+   "Divine spells cast spontaneously, with plenty of slots (3 at 1st level, 4 per rank later)",
+   "A mystery that gives you a theme: extra spells, a focus spell, a skill and a free feat",
+   "Cursebound abilities that hit above your level"
+  ],
+  "watch": [
+   "Your curse gets worse each time you use a cursebound ability",
+   "Only Refocusing eases the curse; nothing else removes it",
+   "8 Hit Points per level and light armor at most"
+  ],
+  "how": [
+   {
+    "h": "Your mystery",
+    "t": "Your {classfeatures/mystery|mystery} is the source of your power. It adds a cantrip and a 1st-rank spell to your repertoire (and more as you level), gives you an initial **revelation spell**, a trained skill, a free cursebound oracle feat, and your personal curse."
+   },
+   {
+    "h": "Spontaneous divine casting",
+    "t": "You know a small list of spells (your repertoire) and can cast any of them with any slot of the right rank. At 3rd level you choose **signature spells** that you can cast at any higher rank without learning them again."
+   },
+   {
+    "h": "Revelation spells",
+    "t": "Revelation spells are focus spells, like {spells/incendiary-aura|Incendiary Aura} or {spells/life-link|Life Link}. Each costs 1 Focus Point, and you get the point back with 10 minutes of {actions/refocus|Refocus}."
+   },
+   {
+    "h": "Cursebound and your curse",
+    "t": "Abilities with the cursebound trait (such as {feats/oracular-warning|Oracular Warning}) are your strongest tricks. The first use makes you {conditions/cursebound|cursebound} 1, and each use after that adds 1. Your curse grows with that number: the flames oracle literally catches fire. You can't go past cursebound 2 at first (3 at 11th level, 4 at 17th), and you can't use a cursebound ability once you're at the limit. Each Refocus lowers the value by 1."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** cast a 2-action spell, then Stride or use a 1-action cursebound feat.",
+   "**Later turns:** a spell every turn; your revelation spell or a cantrip when you want to save slots.",
+   "**After the fight:** Refocus to drop your curse by one step and regain a Focus Point."
+  ],
+  "choices": [
+   {
+    "h": "Mystery",
+    "t": "Each mystery gives a different revelation spell, skill, free feat and curse.",
+    "opts": [
+     {
+      "slug": "life",
+      "name": "Life:",
+      "t": "{spells/life-link|Life Link} soaks damage for an ally. Medicine. The best healer of the mysteries."
+     },
+     {
+      "slug": "flames",
+      "name": "Flames:",
+      "t": "{spells/incendiary-aura|Incendiary Aura} sets foes alight whenever they take fire damage. Acrobatics. A blaster, and your curse sets you on fire."
+     },
+     {
+      "slug": "battle",
+      "name": "Battle:",
+      "t": "{spells/weapon-trance|Weapon Trance} lets you use martial weapons as well as simple ones. Athletics. The fighting oracle."
+     },
+     {
+      "slug": "cosmos",
+      "name": "Cosmos:",
+      "t": "{spells/spray-of-stars|Spray of Stars} burns and dazzles a cone of foes. Nature."
+     },
+     {
+      "slug": "bones",
+      "name": "Bones:",
+      "t": "{spells/soul-siphon|Soul Siphon} drains a foe and turns it into temporary Hit Points for you. Medicine."
+     },
+     {
+      "slug": "tempest",
+      "name": "Tempest:",
+      "t": "{spells/tempest-touch|Tempest Touch} hits with icy water that slows the target. Nature."
+     },
+     {
+      "slug": "time",
+      "name": "Time:",
+      "t": "{spells/temporal-distortion|Temporal Distortion} leaves a foe clumsy, enfeebled or stupefied. Occultism."
+     },
+     {
+      "slug": "ancestors",
+      "name": "Ancestors:",
+      "t": "{spells/ancestral-touch|Ancestral Touch} deals mental damage and frightens. Society."
+     },
+     {
+      "slug": "lore",
+      "name": "Lore:",
+      "t": "{spells/brain-drain|Brain Drain} damages a foe and lets you read its memories. Occultism and a Lore skill."
+     },
+     {
+      "slug": "ashes",
+      "name": "Ashes:",
+      "t": "{spells/ashen-wind|Ashen Wind} sickens everyone in an area. Occultism."
+     },
+     {
+      "slug": "blight",
+      "name": "Blight:",
+      "t": "{spells/ulcerous-canker|Ulcerous Canker}: void, poison and bleeding damage. Nature."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Charisma highest, then Constitution and Dexterity (Strength instead of Dexterity for a Battle oracle).",
+   "Easiest first pick: **Life** for a healer or **Flames** for a blaster.",
+   "Learn at least one healing or support spell and one damage spell.",
+   "Save cursebound abilities for hard fights, then Refocus afterwards."
+  ],
+  "levels": [
+   "**3rd:** signature spells.",
+   "**7th:** expert spell attacks and DC, and master Will (successes become critical successes).",
+   "**9th:** expert Fortitude.",
+   "**11th:** your curse can reach cursebound 3, Divine Access adds cleric spells from a deity of your domains, and expert Perception and weapons.",
+   "**13th:** expert Reflex and light armor; **15th:** master spellcaster.",
+   "**17th:** your curse can reach cursebound 4; **19th:** legendary spellcaster and a 10th-rank spell."
+  ],
+  "tips": [
+   "Read your curse before play: know exactly what each cursebound step does to you.",
+   "One cursebound use per fight is often plenty; two is a strong fight; more is an emergency.",
+   "Pick signature spells you'll want at several ranks, like healing or damage spells.",
+   "Your mystery's skill and granted spells tell you how the class wants to play: lean into them."
+  ],
+  "feats": [
+   "{feats/oracular-warning|Oracular Warning}: your allies get a bonus to initiative and temporary HP.",
+   "{feats/foretell-harm|Foretell Harm}: a damaging spell hurts the target again on its next turn.",
+   "{feats/whispers-of-weakness|Whispers of Weakness}: learn a foe's weaknesses and lowest save.",
+   "{feats/reach-spell|Reach Spell}: cast from farther away."
+  ],
+  "skills": "Religion and your mystery's skill, plus 3 more + Int"
+ },
+ "ranger": {
+  "pitch": "A hunter who picks one target and never lets go. Rangers mark their prey, then bring it down with bow, crossbow or two weapons, often with an animal companion at their side.",
+  "role": "Single-target damage dealer and wilderness expert. You guide and scout for the party, track monsters, and focus everything on one enemy.",
+  "good": [
+   "Strong, steady damage against the creature you hunt",
+   "Great with a bow or with two weapons",
+   "Expert Perception and Survival: the party's scout and guide"
+  ],
+  "watch": [
+   "Hunt Prey costs an action, and again every time you switch targets",
+   "Only one prey at a time",
+   "Medium armor at most, and a companion needs your actions to act"
+  ],
+  "how": [
+   {
+    "h": "Hunt Prey",
+    "t": "{actions/hunt-prey|Hunt Prey} (1 action) marks one creature you can see or hear. You get +2 to Seek and Track it, and you ignore the penalty for shooting it in your second range increment. Your hunter's edge works only against your prey, and marking a new creature replaces the old one."
+   },
+   {
+    "h": "Hunter's edge",
+    "t": "Your edge is what makes your hunting deadly: **Flurry** lowers your attack penalty against your prey, **Precision** adds extra damage to your first hit each round, and **Outwit** makes you harder to hit and better at tricking it."
+   },
+   {
+    "h": "Double attacks",
+    "t": "Rangers love to attack twice for one action: {feats/hunted-shot|Hunted Shot} with a bow and {feats/twin-takedown|Twin Takedown} with a weapon in each hand both make two Strikes at your prey, once a turn."
+   },
+   {
+    "h": "Companions and nature magic",
+    "t": "{feats/animal-companion-ranger|Animal Companion} gives you a beast that shares your Hunt Prey and edge. Spend 1 action to {actions/command-an-animal|Command an Animal} and it takes 2 actions. {feats/initiate-warden|Initiate Warden} adds primal focus spells instead."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Hunt Prey, then Hunted Shot or Twin Takedown (two Strikes), or Strike twice.",
+   "**Later turns:** Strike three times, or Stride and Strike twice. Your prey stays marked until you choose another.",
+   "**When your prey drops:** Hunt Prey on the next one."
+  ],
+  "choices": [
+   {
+    "h": "Hunter's edge",
+    "opts": [
+     {
+      "slug": "flurry",
+      "name": "Flurry:",
+      "t": "your attack penalty against prey drops to –3/–6 (–2/–4 with agile weapons). Best for many attacks with two weapons or a bow."
+     },
+     {
+      "slug": "precision",
+      "name": "Precision:",
+      "t": "your first hit on your prey each round deals +1d8 precision damage (2d8 at 11th, 3d8 at 19th). Simple and strong."
+     },
+     {
+      "slug": "outwit",
+      "name": "Outwit:",
+      "t": "+1 AC against your prey and +2 to Deception, Intimidation, Stealth and Recall Knowledge about it. The defensive, skillful choice."
+     },
+     {
+      "slug": "vindicator",
+      "name": "Vindicator:",
+      "t": "a holy monster hunter who follows a deity. You take Vindicator Dedication at 2nd level."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Dexterity highest for a bow, or Strength for melee, then Constitution and Wisdom.",
+   "Easiest first build: a longbow or shortbow, the **Flurry** edge and Hunted Shot.",
+   "Leather or studded leather armor, plus a melee backup weapon.",
+   "Skills: Survival comes free; Nature, Stealth and Athletics fit well."
+  ],
+  "levels": [
+   "**3rd:** expert Will.",
+   "**5th:** expert weapons, and you leave no trail in nature.",
+   "**7th:** master Reflex (successes become critical successes), master Perception, weapon specialization.",
+   "**9th:** enemies in difficult terrain are off-guard to you, and expert class DC.",
+   "**11th:** master Fortitude and expert medium armor.",
+   "**17th:** Masterful Hunter boosts your edge and long shots; **19th:** Hunt Prey is free as your first action."
+  ],
+  "tips": [
+   "You can Hunt Prey while tracking during exploration, so a fight can start with your prey already marked.",
+   "With a bow, stay back and let the front liners hold the enemy.",
+   "Your companion acts only when you Command it: plan your actions around that.",
+   "Recall Knowledge on your prey to learn its weaknesses."
+  ],
+  "feats": [
+   "{feats/hunted-shot|Hunted Shot}: two bow shots at your prey for one action.",
+   "{feats/twin-takedown|Twin Takedown}: a Strike with each of two melee weapons for one action.",
+   "{feats/animal-companion-ranger|Animal Companion}: a beast that shares your hunt.",
+   "{feats/monster-hunter|Monster Hunter}: Recall Knowledge as part of Hunt Prey."
+  ]
+ },
+ "rogue": {
+  "key": "Dexterity (or Strength, Intelligence or Charisma, set by your racket)",
+  "pitch": "The skill master who strikes where it hurts. Rogues get more skills than anyone, and whenever an enemy is caught off guard, every hit they land deals extra sneak attack damage.",
+  "role": "Skill specialist and precise striker. You scout, sneak, talk and open locks; in combat you set up flanks and punish foes who can't defend themselves.",
+  "good": [
+   "The most skills, and a skill feat every level",
+   "Extra sneak attack damage on every hit against an off-guard foe",
+   "Expert Perception, Reflex and Will"
+  ],
+  "watch": [
+   "Sneak attack only works if the enemy is off-guard",
+   "Light armor and 8 Hit Points: don't stand alone at the front",
+   "Sneak attack needs an agile or finesse melee weapon or a ranged attack (Ruffians bend this rule)"
+  ],
+  "how": [
+   {
+    "h": "Sneak Attack",
+    "t": "{classfeatures/sneak-attack|Sneak Attack}: when you hit an {conditions/off-guard|off-guard} creature with an agile or finesse melee weapon, or with a ranged attack, you deal 1d6 extra precision damage. It becomes 2d6 at 5th level, 3d6 at 11th and 4d6 at 17th, and it applies to every hit, not just the first."
+   },
+   {
+    "h": "Making foes off-guard",
+    "t": "**Flank**: you and an ally stand on opposite sides of an enemy. **{actions/feint|Feint}** with Deception. Attack while it can't see you ({actions/hide|Hide}, {actions/sneak|Sneak}). Hit it while it's prone, grabbed or otherwise distracted. Your racket adds another way."
+   },
+   {
+    "h": "Surprise Attack",
+    "t": "{classfeatures/surprise-attack|Surprise Attack}: if you roll Deception or Stealth for initiative, enemies that haven't acted yet are off-guard to you in the first round."
+   },
+   {
+    "h": "Skills, skills, skills",
+    "t": "You're trained in Stealth, your racket's skills and 7 more plus Intelligence. You get a skill feat at every level and a skill increase at every level from 2nd. You can be the face, the scout, the lockpick and the trap finder all at once."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Stride to flank with an ally, then Strike twice: both hits get sneak attack.",
+   "**No flank?** Feint, then Strike; or {actions/tumble-through|Tumble Through} to reach the other side.",
+   "**Ranged rogue:** shoot from hiding, since a foe that can't see you is off-guard. You need cover or concealment to Hide again."
+  ],
+  "choices": [
+   {
+    "h": "Rogue's racket",
+    "opts": [
+     {
+      "slug": "thief",
+      "name": "Thief:",
+      "t": "add Dexterity instead of Strength to damage with finesse melee weapons. Trained in Thievery. The simplest choice."
+     },
+     {
+      "slug": "ruffian",
+      "name": "Ruffian:",
+      "t": "sneak attack with heavier simple weapons (up to d8) and martial ones (up to d6), critical specialization against off-guard foes, medium armor and Intimidation. Strength can be your key attribute."
+     },
+     {
+      "slug": "scoundrel",
+      "name": "Scoundrel:",
+      "t": "a successful Feint leaves the foe off-guard to your melee attacks until the end of your next turn, and you can Step for free afterwards. Deception and Diplomacy; Charisma can be your key."
+     },
+     {
+      "slug": "mastermind",
+      "name": "Mastermind:",
+      "t": "identify a foe with Recall Knowledge and it's off-guard to your attacks until your next turn (a whole minute on a critical success). Intelligence can be your key."
+     },
+     {
+      "slug": "eldritch-trickster",
+      "name": "Eldritch Trickster:",
+      "t": "take a spellcasting multiclass dedication (like wizard or sorcerer) for free at 1st level and mix spells into your tricks."
+     },
+     {
+      "slug": "avenger",
+      "name": "Avenger:",
+      "t": "a holy assassin who follows a deity. Hunt Prey replaces Surprise Attack, and you take Avenger Dedication at 2nd level."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Dexterity highest (or your racket's attribute), then Constitution and Wisdom; some Intelligence means even more skills.",
+   "Easiest first pick: **Thief** with a rapier or shortsword, and a shortbow for range.",
+   "Leather or studded leather armor.",
+   "Skills: Stealth comes free; Thievery, Acrobatics, Deception and Athletics are rogue favorites. Cover what your party lacks."
+  ],
+  "levels": [
+   "**3rd:** foes of your level or lower can't make you off-guard by flanking or hiding.",
+   "**5th:** 2d6 sneak attack, expert weapons, and critical hits on off-guard foes add your weapon's critical specialization.",
+   "**7th:** master Reflex (successes become critical successes), master Perception, weapon specialization.",
+   "**9th:** {actions/debilitating-strike|Debilitating Strike}: your hits on off-guard foes also slow or weaken them. Expert Fortitude too.",
+   "**11th:** 3d6 sneak attack and expert class DC.",
+   "**15th:** two debilitations at once; **19th:** Master Strike can knock out or kill an unwary foe."
+  ],
+  "tips": [
+   "Plan flanks with your front liners: one ally next to the enemy makes sneak attack easy.",
+   "Agile weapons have a smaller attack penalty, perfect for two or three hits a turn.",
+   "When a Strike won't land, use skill actions instead: Feint, Demoralize, Recall Knowledge.",
+   "Out of combat you're the scout: walk ahead using Stealth and check for traps."
+  ],
+  "feats": [
+   "{feats/nimble-dodge|Nimble Dodge}: a reaction for +2 AC against one attack.",
+   "{feats/twin-feint|Twin Feint}: two weapons, and the second attack is automatically off-guard.",
+   "{feats/tumble-behind-rogue|Tumble Behind}: Tumble Through a foe and it's off-guard to your next attack.",
+   "{feats/youre-next|You're Next}: when you drop a foe, Demoralize the next one."
+  ],
+  "skills": "Stealth and your racket's skills, plus 7 more + Int"
+ },
+ "runesmith": {
+  "pitch": "A scholar-artist of magic symbols. Runesmiths carve, paint and trace runes onto weapons, armor, allies and even enemies, then speak each rune's true name to make it blaze with power.",
+  "role": "Runic support-striker. You hand out lasting buffs on gear, mark enemies with runes, and set them off at the right moment for damage or control.",
+  "good": [
+   "Lasting rune effects prepared every morning",
+   "Burst effects on demand with Invoke Rune",
+   "Medium armor, a shield and martial weapons: you can stand at the front"
+  ],
+  "watch": [
+   "Lots of bookkeeping: which rune is where, and etched or traced",
+   "Invoking a rune uses it up",
+   "Few skills (Crafting + 2) and trained Perception"
+  ],
+  "how": [
+   {
+    "h": "Runes",
+    "t": "{classfeatures/runes|Runes} are your magic. Each rune says what it can go on (a weapon, armor, a creature…), what it does while it's there, and its **invocation**: a stronger effect when you set it off. Runes are always your level and use your class DC for saving throws."
+   },
+   {
+    "h": "Etched runes",
+    "t": "During daily preparations (or with 10 minutes of work) you etch runes that last until they're used. You can keep 2 etched runes at 1st level, 3 at 5th, 4 at 9th, 5 at 13th and 6 at 17th. Etching needs an artisan's toolkit."
+   },
+   {
+    "h": "Traced runes",
+    "t": "{actions/trace-rune|Trace Rune} draws a quick rune in light or dust: 1 action on something next to you, or 2 actions on a target up to 30 feet away. A traced rune lasts until the end of your next turn, and you can have as many as you like."
+   },
+   {
+    "h": "Invoke Rune",
+    "t": "{actions/invoke-rune|Invoke Rune} (1 action) speaks the names of up to two of your runes within 30 feet. Each one triggers its invocation, then fades. You know 4 runes at 1st level and learn more as you level (12 by 17th)."
+   }
+  ],
+  "turn": [
+   "**Before the fight:** etch your runes during daily preparations: a damage rune on your weapon (or an ally's), a protective one on armor.",
+   "**Turn 1:** Trace a Rune on an enemy from range (2 actions), then Invoke Rune (1 action) for its burst. Or Stride, Strike and Trace.",
+   "**Later turns:** Strike with your rune-boosted weapon, trace a new rune, invoke when it counts.",
+   "An etched rune you invoke is gone until you etch it again."
+  ],
+  "start": [
+   "Intelligence highest, then Strength (or Dexterity) for your weapon, then Constitution.",
+   "Pick a mix of runes: one that boosts weapons, one that hurts or hinders when invoked, and one that protects.",
+   "Medium armor and a shield (Shield Block comes free). A hammer, pick or knife works with {feats/smithing-weapons|Smithing Weapons}.",
+   "Skills: Crafting comes free. Arcana, Nature, Occultism or Religion let you give your runes that magic tradition."
+  ],
+  "levels": [
+   "**2nd:** Magical Crafting and the formulas for fundamental item runes (potency, striking, resilient, reinforcing): you can make the party's gear runes.",
+   "**5th:** expert weapons; 6 runes known and 3 etched.",
+   "**7th:** expert class DC, expert Reflex, and +2 damage with weapons that have a striking rune.",
+   "**9th:** 8 runes known and 4 etched; **11th:** master Fortitude (successes become critical successes).",
+   "**13th:** 5 etched runes, expert medium armor and Perception, master weapons.",
+   "**15th:** master class DC; **19th:** legendary class DC."
+  ],
+  "tips": [
+   "Etched runes are free buffs: use your daily slots, including on allies when a rune allows it.",
+   "Traced runes vanish at the end of your next turn, so invoke them or lose them.",
+   "Invoke Rune sets off two runes at once: line up two for a big turn.",
+   "Keep a note of where your runes are; the sheet's notes are a good place."
+  ],
+  "feats": [
+   "{feats/engraving-strike|Engraving Strike}: Strike and trace a rune on the foe you hit.",
+   "{feats/remote-detonation|Remote Detonation}: invoke runes with an arrow or bolt.",
+   "{feats/rune-ward|Rune Ward}: a reaction for +1 AC and saves against a spell.",
+   "{feats/glyph-familiar|Glyph Familiar}: a living rune as a familiar."
+  ]
+ },
+ "sorcerer": {
+  "spells": "Set by your bloodline, spontaneous",
+  "pitch": "Magic is in your blood. Sorcerers are born spellcasters whose bloodline (dragons, angels, fey, elements and more) decides their spell list, adds extra spells, and gives a small boost whenever they use their heritage magic.",
+  "role": "The party's main spell battery. You have the most spell slots of any caster, and your damage and healing spells hit harder.",
+  "good": [
+   "The most spell slots: 3 at 1st level, then 4 per rank",
+   "Damage and healing spells from slots get a bonus equal to the spell's rank",
+   "Free extra spells from your bloodline"
+  ],
+  "watch": [
+   "6 Hit Points per level and no armor",
+   "You know a small list of spells, so choose them carefully",
+   "Your bloodline locks in your spell tradition"
+  ],
+  "how": [
+   {
+    "h": "Bloodline",
+    "t": "Your {classfeatures/bloodline|bloodline} sets your tradition (arcane, divine, occult or primal), two trained skills, your **sorcerous gifts** (extra spells added to your repertoire for free, one per rank), your first bloodline focus spell, and your blood magic effect."
+   },
+   {
+    "h": "Spontaneous casting",
+    "t": "You know a list of spells (your repertoire) and cast any of them with any slot of the right rank. At 3rd level, **signature spells** let you cast one spell per rank at any higher rank without learning it again."
+   },
+   {
+    "h": "Sorcerous Potency",
+    "t": "{classfeatures/sorcerous-potency|Sorcerous Potency}: spells from your slots that deal damage or heal get a bonus equal to the spell's rank. A 3rd-rank fireball deals 3 extra damage to each target."
+   },
+   {
+    "h": "Blood magic",
+    "t": "When you cast a bloodline focus spell or one of your gift spells from a slot, you also get your bloodline's blood magic, a small bonus for you or a penalty for a target. Focus Points come back after any 10-minute rest."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** cast a 2-action spell (an area spell if enemies are bunched up), then Stride to stay out of reach.",
+   "**Later turns:** keep casting; use cantrips to save slots and your bloodline spell for blood magic.",
+   "Spend your big slots in the fights that matter: they all come back after a night's rest."
+  ],
+  "choices": [
+   {
+    "h": "Bloodline",
+    "opts": [
+     {
+      "slug": "bloodline-imperial",
+      "name": "Imperial:",
+      "t": "arcane. {spells/force-barrage|Force Barrage} at 1st level; blood magic gives you +1 AC or +1 to saves. A classic blaster."
+     },
+     {
+      "slug": "bloodline-draconic",
+      "name": "Draconic:",
+      "t": "your dragon sets the tradition. Shield and Fear; blood magic gives +1 AC to you or an ally. Tough and flexible."
+     },
+     {
+      "slug": "bloodline-angelic",
+      "name": "Angelic:",
+      "t": "divine. {spells/heal|Heal} at 1st level; blood magic gives +1 to saves. The healer."
+     },
+     {
+      "slug": "bloodline-elemental",
+      "name": "Elemental:",
+      "t": "primal. Pick an element; blood magic adds damage of that element or +2 Intimidation."
+     },
+     {
+      "slug": "bloodline-fey",
+      "name": "Fey:",
+      "t": "primal. Charm and illusions; blood magic makes you concealed or better at Performance. The trickster."
+     },
+     {
+      "slug": "bloodline-aberrant",
+      "name": "Aberrant:",
+      "t": "occult. Mind magic; blood magic lowers a foe's Will or raises yours."
+     },
+     {
+      "slug": "bloodline-demonic",
+      "name": "Demonic:",
+      "t": "divine. Fear; blood magic gives a foe –1 AC or you +2 Intimidation."
+     },
+     {
+      "slug": "bloodline-undead",
+      "name": "Undead:",
+      "t": "divine. Harm; blood magic gives you temporary HP or deals void damage."
+     },
+     {
+      "name": "And more:",
+      "t": "Diabolic, Genie, Hag, Harrow, Nymph, Psychopomp, Shadow, Wyrmblessed, Aesir and Phoenix."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Charisma highest, then Constitution and Dexterity.",
+   "Easiest first pick: **Imperial** or **Draconic** for blasting, **Angelic** for healing.",
+   "Learn a mix: one damage spell, one defensive or support spell, one utility spell.",
+   "At 3rd level, make a spell you'll want at many ranks a signature spell."
+  ],
+  "levels": [
+   "**3rd:** signature spells.",
+   "**5th:** 3rd-rank spells and expert Fortitude.",
+   "**7th:** expert spell attacks and DC.",
+   "**9th:** expert Reflex; **11th:** expert Perception and weapons.",
+   "**13th:** expert unarmored defense; **15th:** master spellcaster; **17th:** master Will.",
+   "**19th:** a 10th-rank spell slot and legendary spellcaster."
+  ],
+  "tips": [
+   "Target the weakest save: Recall Knowledge helps you choose between attack, Fortitude, Reflex and Will spells.",
+   "Area spells shine with Sorcerous Potency, because every target takes the bonus.",
+   "Your Focus Points come back after any short rest.",
+   "Stay behind your front line: you're fragile."
+  ],
+  "feats": [
+   "{feats/reach-spell|Reach Spell}: cast touch spells from range and ranged spells farther.",
+   "{feats/counterspell-spontaneous|Counterspell}: cancel an enemy spell you also know.",
+   "{feats/blood-rising|Blood Rising}: blood magic when an enemy casts your tradition at you.",
+   "{feats/widen-spell|Widen Spell}: bigger areas for your area spells."
+  ],
+  "skills": "Two from your bloodline, plus 2 more + Int"
+ },
+ "summoner": {
+  "spells": "Set by your eidolon, spontaneous",
+  "pitch": "You're bonded to an eidolon, a powerful being from beyond: an angel, a beast, a dragon, a phantom and more. It fights at your side while you cast spells, and the two of you share one pool of Hit Points and one set of actions.",
+  "role": "Your eidolon is the striker at the front; you support it with spells from behind. Together you play like a martial and a light spellcaster in one.",
+  "good": [
+   "An eidolon that hits like a front-line fighter and grows with you",
+   "Act Together lets you and your eidolon both act on the same turn",
+   "10 Hit Points per level, shared with your eidolon"
+  ],
+  "watch": [
+   "One set of actions and one Hit Point pool: damage to either of you hurts both",
+   "Few spell slots (no more than 2 per rank)",
+   "Your eidolon must stay within 100 feet, and vanishes if you drop to 0 HP"
+  ],
+  "how": [
+   {
+    "h": "Your eidolon",
+    "t": "Your {classfeatures/eidolon|eidolon}'s type sets your spell tradition, its attributes, skills and special abilities. It's always your level, has its own attacks and AC, and gains new abilities at 7th and 17th level. Evolution feats customize it, starting at 1st level. It can't use items itself, but it gets the runes on handwraps (or one weapon) you've invested."
+   },
+   {
+    "h": "Manifest Eidolon",
+    "t": "{actions/manifest-eidolon|Manifest Eidolon} (3 actions) brings your eidolon into a space next to you, and it then takes 1 action. Summon it before a fight when you can. If you fall to 0 HP or it would die, it disappears until you manifest it again. At 19th level manifesting takes 1 action."
+   },
+   {
+    "h": "Shared actions and Act Together",
+    "t": "Each turn your 3 actions are spent by you or your eidolon, and you share the multiple attack penalty. {actions/act-together|Act Together} (1 to 3 actions, once a round) lets one of you use that many actions while the other takes 1 action for free: in effect, a fourth action."
+   },
+   {
+    "h": "Shared Hit Points",
+    "t": "You and your eidolon have one Hit Point pool. Damage to either of you lowers it, healing either of you raises it, and if an area hits you both, it counts only once."
+   },
+   {
+    "h": "Link spells",
+    "t": "{spells/boost-eidolon|Boost Eidolon} is a link cantrip (1 action) that adds +2 damage to your eidolon's unarmed attacks (more if they deal several damage dice). {spells/evolution-surge|Evolution Surge} (a focus spell) gives it a temporary new ability, such as swimming, climbing or better senses."
+   }
+  ],
+  "turn": [
+   "**Before the fight:** have your eidolon manifested, so you don't spend a whole turn summoning it.",
+   "**Turn 1:** Boost Eidolon, then Act Together with 2 actions: you cast a 2-action spell while your eidolon Strikes.",
+   "**Later turns:** Act Together so your eidolon Strikes while you Stride or Raise a Shield, then spend 2 more actions on Strikes or a spell."
+  ],
+  "choices": [
+   {
+    "h": "Eidolon",
+    "t": "The type sets your spell tradition and your eidolon's style.",
+    "opts": [
+     {
+      "slug": "beast-eidolon",
+      "name": "Beast:",
+      "t": "primal. A big magical animal; Beast's Charge makes it Stride twice and Strike. A simple, hard-hitting start."
+     },
+     {
+      "slug": "dragon-eidolon",
+      "name": "Dragon:",
+      "t": "any tradition you choose. Dragon Breath blasts an area."
+     },
+     {
+      "slug": "angel-eidolon",
+      "name": "Angel:",
+      "t": "divine. Holy strikes; good if you want healing spells."
+     },
+     {
+      "slug": "anger-phantom-eidolon",
+      "name": "Anger Phantom:",
+      "t": "occult. A furious spirit; Furious Strike is one big attack that counts as two for your attack penalty."
+     },
+     {
+      "slug": "devotion-phantom-eidolon",
+      "name": "Devotion Phantom:",
+      "t": "occult. A loyal spirit that strikes back when enemies hurt you."
+     },
+     {
+      "slug": "construct-eidolon",
+      "name": "Construct:",
+      "t": "arcane. A tough, living machine with resistances."
+     },
+     {
+      "slug": "fey-eidolon",
+      "name": "Fey:",
+      "t": "primal, plus illusion and mental spells. The trickster."
+     },
+     {
+      "slug": "plant-eidolon",
+      "name": "Plant:",
+      "t": "primal. Tendril Strike reaches 5 feet farther."
+     },
+     {
+      "name": "And more:",
+      "t": "Aberrant, Demon, Elemental, Ooze, Psychopomp, Swarm and Undead."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Charisma highest, then Constitution and Dexterity. Your eidolon has its own attributes.",
+   "Easiest first pick: a **Beast** or **Dragon** eidolon with strong attacks.",
+   "Buy handwraps of mighty blows as soon as you can: your eidolon uses their runes.",
+   "Learn buffs and support spells for yourself; your eidolon does the hitting."
+  ],
+  "levels": [
+   "**3rd:** expert Perception for both of you, and signature spells.",
+   "**5th:** your eidolon becomes expert with its attacks.",
+   "**7th:** a new eidolon ability and weapon specialization for it.",
+   "**9th:** expert spellcaster and expert Reflex for both of you.",
+   "**11th:** master Fortitude for both; **13th:** master attacks for your eidolon.",
+   "**17th:** your eidolon's ultimate ability; **19th:** Manifest Eidolon takes 1 action."
+  ],
+  "tips": [
+   "Keep your eidolon between enemies and you: you share Hit Points, but you're the squishy one.",
+   "Act Together every turn: it's a free extra action.",
+   "Remember the shared attack penalty: your Strike and your eidolon's Strike count together.",
+   "Boost Eidolon costs nothing but an action, so use it at the start of most fights."
+  ],
+  "feats": [
+   "{feats/advanced-weaponry|Advanced Weaponry}: give your eidolon's attack trip, grapple and more.",
+   "{feats/energy-heart|Energy Heart}: elemental damage and resistance for your eidolon.",
+   "{feats/meld-into-eidolon|Meld into Eidolon}: merge with your eidolon and fight as one body.",
+   "{feats/extend-boost|Extend Boost}: make Boost Eidolon last longer."
+  ]
+ },
+ "swashbuckler": {
+  "pitch": "A daring duelist who fights with flair. Swashbucklers build up panache with stylish stunts (tumbling past enemies, taunts, feints, jokes) and spend it on spectacular finishing blows.",
+  "role": "Agile melee striker and skirmisher. You dart around the battlefield, make enemies look foolish, and land big finishers.",
+  "good": [
+   "Very fast, and faster still with panache",
+   "Big finisher damage with light, elegant weapons",
+   "Expert Perception, Reflex and Will, and great at Acrobatics"
+  ],
+  "watch": [
+   "Your damage depends on getting panache first",
+   "After a finisher you can't make any more attacks that turn",
+   "Light armor, and the extra damage needs agile or finesse weapons"
+  ],
+  "how": [
+   {
+    "h": "Panache",
+    "t": "{classfeatures/panache|Panache} is your swagger. Actions with the **bravado** trait grant it: {actions/tumble-through|Tumble Through} always counts, plus your style's action. Succeed and you gain panache; fail (but not critically) and you get it until the end of your next turn. With panache you're faster and deal precise strike damage. You lose it when you use a finisher or the fight ends."
+   },
+   {
+    "h": "Precise Strike",
+    "t": "{classfeatures/precise-strike|Precise Strike}: while you have panache, your agile or finesse melee Strikes deal 2 extra precision damage. A finisher deals 2d6 instead. Both grow at 5th, 9th, 13th and 17th level (up to +6 and 6d6)."
+   },
+   {
+    "h": "Finishers",
+    "t": "{actions/confident-finisher|Confident Finisher} (1 action) is a Strike with your full finisher damage, and even on a miss it deals half your precise strike damage. A finisher spends your panache, and afterwards you can't use attack actions for the rest of the turn."
+   },
+   {
+    "h": "Opportune Riposte",
+    "t": "From 3rd level, when a foe in your reach critically fails a Strike against you, you can react with a Strike or a Disarm."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Stride, use your style's bravado action (or Tumble Through) to gain panache, then Confident Finisher.",
+   "**Already have panache?** Strike first (with precise strike damage), then finish; or finish first and use your last action to move.",
+   "**No luck?** A failed bravado check still gives panache until the end of your next turn, unless it was a critical failure."
+  ],
+  "choices": [
+   {
+    "h": "Swashbuckler's style",
+    "t": "Your style decides which extra action grants panache, and gives you that skill.",
+    "opts": [
+     {
+      "slug": "braggart",
+      "name": "Braggart:",
+      "t": "Demoralize (Intimidation). Simple, and it frightens the foe too."
+     },
+     {
+      "slug": "fencer",
+      "name": "Fencer:",
+      "t": "Feint or Create a Diversion (Deception). A good Feint also leaves the foe off-guard."
+     },
+     {
+      "slug": "gymnast",
+      "name": "Gymnast:",
+      "t": "Grapple, Reposition, Shove or Trip (Athletics). Control foes while you gain panache."
+     },
+     {
+      "slug": "wit",
+      "name": "Wit:",
+      "t": "the Bon Mot quip (Diplomacy), which hurts the foe's Will and Perception."
+     },
+     {
+      "slug": "battledancer",
+      "name": "Battledancer:",
+      "t": "Perform (Performance), with Fascinating Performance."
+     },
+     {
+      "slug": "rascal",
+      "name": "Rascal:",
+      "t": "Dirty Trick (Thievery), a dirty move that hinders the foe."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Dexterity highest, then Constitution, then Charisma (or Strength for a Gymnast).",
+   "Easiest first build: **Braggart** or **Fencer** with a rapier.",
+   "Light armor; some swashbucklers add a buckler.",
+   "Skills: Acrobatics and your style's skill come free; raise them first."
+  ],
+  "levels": [
+   "**3rd:** Opportune Riposte, expert Fortitude, +10 feet of Speed with panache (half without), and extra skill training for Acrobatics or your style skill.",
+   "**5th:** expert weapons; precise strike grows to +3 and 3d6.",
+   "**7th:** master Reflex (successes become critical successes) and weapon specialization.",
+   "**9th:** finishers that hit add a bonus effect from your style; expert class DC.",
+   "**11th:** master Perception; **15th:** a 19 on the die can turn a hit into a critical hit.",
+   "**19th:** master class DC, and your finishers always deal some damage."
+  ],
+  "tips": [
+   "Gain panache before you attack: your extra damage needs it.",
+   "Tumble Through gets you panache and a better position at the same time.",
+   "Make the finisher your last attack of the turn, since nothing else can follow it.",
+   "Bravado checks get +1 (+2 from 9th level) in combat from Stylish Combatant."
+  ],
+  "feats": [
+   "{feats/extravagant-parry|Extravagant Parry}: up to +2 AC with a one-handed weapon.",
+   "{feats/flashy-dodge|Flashy Dodge}: +2 AC against one attack, and panache if it misses.",
+   "{feats/goading-feint|Goading Feint}: Feints that make foes worse at attacking.",
+   "{feats/flying-blade|Flying Blade}: precise strike with thrown agile or finesse weapons."
+  ],
+  "skills": "Acrobatics and your style's skill, plus 4 more + Int"
+ },
+ "thaumaturge": {
+  "pitch": "A monster hunter who turns superstition into a weapon. Thaumaturges carry pockets full of charms, relics and oddities, plus a mystic implement that turns them against any creature's weakness.",
+  "role": "Versatile striker and monster expert. You find a foe's weakness (or invent one), hit it with your weapon, and use your implement to protect, hinder or support.",
+  "good": [
+   "Exploit Vulnerability: extra damage against almost anything",
+   "The party's monster expert, with Charisma-based Esoteric Lore",
+   "Implements add defenses, healing or ranged attacks"
+  ],
+  "watch": [
+   "Exploit Vulnerability costs an action and a skill check",
+   "One hand is always holding your implement",
+   "Medium armor, but no shield unless the shield is your implement"
+  ],
+  "how": [
+   {
+    "h": "Exploit Vulnerability",
+    "t": "{actions/exploit-vulnerability|Exploit Vulnerability} (1 action, once a round) is an Esoteric Lore check against a creature you can see. On a success you learn its biggest weakness and choose **mortal weakness** (your Strikes trigger that weakness, against every creature of that exact kind) or **personal antithesis** (that one target gains weakness to your Strikes equal to 2 + half your level). On a failure only personal antithesis is possible; on a critical failure you're off-guard instead. It lasts until you use it again."
+   },
+   {
+    "h": "Implement's Empowerment",
+    "t": "{classfeatures/implements-empowerment|Implement's Empowerment}: your Strikes deal 2 extra damage per weapon damage die, as long as your hands hold only a one-handed weapon and implements (or esoterica). Weapon in one hand, implement in the other."
+   },
+   {
+    "h": "Implements",
+    "t": "Your implement is your badge and focus. Each grants an initiate benefit at 1st level; you add a second implement at 5th and a third at 15th, and unlock stronger adept and paragon powers along the way."
+   },
+   {
+    "h": "Esoteric Lore",
+    "t": "{classfeatures/esoteric-lore|Esoteric Lore} lets you Recall Knowledge about any creature, haunt or curse, using Charisma. You also get Dubious Knowledge, so even a failed check tells you something."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** Exploit Vulnerability on the biggest threat, then Stride and Strike.",
+   "**Later turns:** Strike twice, or Strike and use your implement (Drink from the Chalice, Mirror's Reflection, Fling Magic…).",
+   "**New target:** Exploit Vulnerability again; it replaces the old one."
+  ],
+  "choices": [
+   {
+    "h": "First implement",
+    "opts": [
+     {
+      "slug": "amulet",
+      "name": "Amulet:",
+      "t": "a reaction that gives you or an ally resistance against damage from your exploited foe. The protector."
+     },
+     {
+      "slug": "chalice",
+      "name": "Chalice:",
+      "t": "{actions/drink-from-the-chalice|Drink from the Chalice}: a sip for temporary HP or a full drink for healing, for you or an adjacent ally."
+     },
+     {
+      "slug": "weapon",
+      "name": "Weapon:",
+      "t": "your one-handed weapon is the implement; a reaction lets you Strike your exploited foe when it moves, casts or manipulates near you."
+     },
+     {
+      "slug": "wand",
+      "name": "Wand:",
+      "t": "{actions/fling-magic|Fling Magic} (2 actions): a magic blast up to 60 feet away. Your ranged option."
+     },
+     {
+      "slug": "mirror",
+      "name": "Mirror:",
+      "t": "{actions/mirrors-reflection|Mirror's Reflection}: you exist in two places at once until your next turn, great for flanking."
+     },
+     {
+      "slug": "lantern",
+      "name": "Lantern:",
+      "t": "a 20-foot aura of magical light that helps you and allies spot what's hidden and recall facts about foes."
+     },
+     {
+      "slug": "tome",
+      "name": "Tome:",
+      "t": "+1 to Recall Knowledge, and you become trained in two extra skills each day."
+     },
+     {
+      "slug": "regalia",
+      "name": "Regalia:",
+      "t": "+1 to Deception, Diplomacy and Intimidation, and allies follow your lead."
+     },
+     {
+      "slug": "bell",
+      "name": "Bell:",
+      "t": "a reaction that rings out when your exploited foe attacks or casts at your allies, hindering it."
+     },
+     {
+      "slug": "censer",
+      "name": "Censer:",
+      "t": "a 10-foot cloud of smoke that makes those inside harder to spot and shoot."
+     },
+     {
+      "slug": "shield",
+      "name": "Shield:",
+      "t": "Shield Block, and your shield can't be wrecked in one hit."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Charisma highest, then Strength or Dexterity for your weapon, then Constitution.",
+   "Easiest first build: a one-handed weapon plus an **amulet** or **chalice**.",
+   "Medium armor. You start trained in Arcana, Nature, Occultism and Religion, so you'll know a bit about everything.",
+   "Recall Knowledge on every new monster: that's your job."
+  ],
+  "levels": [
+   "**3rd:** expert Reflex and expert Esoteric Lore.",
+   "**5th:** a second implement and expert weapons.",
+   "**7th:** your first adept implement power, master Will, weapon specialization, master Esoteric Lore.",
+   "**9th:** {actions/intensify-vulnerability|Intensify Vulnerability}, master Perception, expert class DC.",
+   "**11th:** a second adept implement and expert medium armor.",
+   "**15th:** a third implement; **17th:** a paragon implement power."
+  ],
+  "tips": [
+   "Exploit Vulnerability lasts until you use it again, so don't repeat it on the same foe.",
+   "Against a pack of the same monster, mortal weakness covers all of them.",
+   "Use personal antithesis on creatures with no useful weakness.",
+   "Keep your implement in hand all the time: most of your powers need it."
+  ],
+  "feats": [
+   "{feats/root-to-life|Root to Life}: pull a dying ally back from the brink.",
+   "{feats/scroll-thaumaturgy|Scroll Thaumaturgy}: use scrolls of any tradition.",
+   "{feats/ammunition-thaumaturgy|Ammunition Thaumaturgy}: reload with your implement hand, for crossbows and guns.",
+   "{feats/haunt-ingenuity|Haunt Ingenuity}: notice and disable haunts."
+  ]
+ },
+ "witch": {
+  "spells": "Set by your patron, prepared",
+  "pitch": "A spellcaster chosen by a mysterious patron. Witches receive their magic through a familiar that holds their spells, and they curse, bless and meddle with hexes.",
+  "role": "Prepared caster with hexes for control and support. Your patron decides your tradition, so a witch can be arcane, divine, occult or primal.",
+  "good": [
+   "Hex cantrips: strong at-will hexes you can keep up turn after turn",
+   "Any of the four spell lists, depending on your patron",
+   "A stronger familiar with a special patron power"
+  ],
+  "watch": [
+   "Only one hex per turn",
+   "6 Hit Points per level and no armor",
+   "Your familiar holds your spells: keep it safe"
+  ],
+  "how": [
+   {
+    "h": "Patron",
+    "t": "Your {classfeatures/patron|patron} sets your tradition and trained skill, gives you a hex cantrip and an extra spell for your familiar, and a familiar power that triggers whenever you Cast or Sustain a hex."
+   },
+   {
+    "h": "Your familiar",
+    "t": "Your {classfeatures/familiar-witch|familiar} holds your spells: 10 cantrips, five 1st-rank spells and your patron's spell to start, plus 2 more each level. You prepare from it each morning. It gets extra abilities, and if it dies your patron sends it back at your next daily preparations."
+   },
+   {
+    "h": "Prepared casting",
+    "t": "Each morning you prepare 5 cantrips and specific spells in your slots: 2 of 1st rank at 1st level, 3 per rank later. Intelligence is your key attribute."
+   },
+   {
+    "h": "Hexes",
+    "t": "Hexes are spells from your patron, and you can cast only one each turn. Hex cantrips such as {spells/evil-eye|Evil Eye} are free to cast; focus hexes such as {spells/patrons-puppet|Patron's Puppet} or {spells/phase-familiar|Phase Familiar} cost a Focus Point. Many hexes last while you Sustain them, and sustaining also triggers your familiar's patron power."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** cast your hex cantrip (1 action) and a 2-action spell.",
+   "**Later turns:** Sustain the hex (1 action) and cast another 2-action spell.",
+   "Remember: one hex per turn, so don't plan two."
+  ],
+  "choices": [
+   {
+    "h": "Patron",
+    "opts": [
+     {
+      "slug": "the-resentment",
+      "name": "The Resentment:",
+      "t": "occult. {spells/evil-eye|Evil Eye} keeps a foe sickened. A classic curser."
+     },
+     {
+      "slug": "faiths-flamekeeper",
+      "name": "Faith's Flamekeeper:",
+      "t": "divine. {spells/stoke-the-heart|Stoke the Heart} gives an ally +2 damage, and your familiar hands out temporary HP. The supporter and healer."
+     },
+     {
+      "slug": "spinner-of-threads",
+      "name": "Spinner of Threads:",
+      "t": "occult. {spells/nudge-fate|Nudge Fate} adds +1 after the fact to turn an ally's near miss into a success; your familiar can raise or lower AC."
+     },
+     {
+      "slug": "starless-shadow",
+      "name": "Starless Shadow:",
+      "t": "occult. {spells/shroud-of-night|Shroud of Night} wraps a foe in darkness so everyone is concealed to it; your familiar frightens."
+     },
+     {
+      "slug": "silence-in-snow",
+      "name": "Silence in Snow:",
+      "t": "primal. {spells/clinging-ice|Clinging Ice}: cold damage and a Speed penalty."
+     },
+     {
+      "slug": "wilding-steward",
+      "name": "Wilding Steward:",
+      "t": "primal. {spells/wilding-word|Wilding Word} makes creatures reluctant to hurt you; summon animals or plants."
+     },
+     {
+      "slug": "whisper-of-wings",
+      "name": "Whisper of Wings:",
+      "t": "primal. {spells/murmuration|Murmuration} punishes a foe for moving toward someone you protect; your familiar flies about."
+     },
+     {
+      "slug": "the-inscribed-one",
+      "name": "The Inscribed One:",
+      "t": "arcane. {spells/discern-secrets|Discern Secrets} boosts an ally's knowledge and senses."
+     },
+     {
+      "name": "And more:",
+      "t": "Baba Yaga, Choir Politic, Cobyslarni, Devourer of Decay, Mosquito Witch, Paradox of Opposites, Ripple in the Deep and The Unseen Broker."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Constitution and Dexterity.",
+   "Easiest first pick: **The Resentment** to weaken foes or **Faith's Flamekeeper** to boost allies.",
+   "Fill your familiar with a mix of damage, defense and utility spells, then prepare for the day ahead.",
+   "Keep your familiar away from danger."
+  ],
+  "levels": [
+   "**5th:** expert Fortitude; **6th, 12th, 18th:** an extra familiar ability.",
+   "**7th:** expert spell attacks and DC.",
+   "**9th:** expert Reflex; **11th:** expert Perception and weapons.",
+   "**13th:** expert unarmored defense; **15th:** master spellcaster.",
+   "**17th:** master Will; **19th:** legendary spellcaster and a 10th-rank spell."
+  ],
+  "tips": [
+   "Your hex cantrip is free: cast or Sustain it almost every turn.",
+   "Learn your patron's familiar power: it fires every time you Cast or Sustain a hex.",
+   "Pick lessons (witch feats) for more hexes as you level.",
+   "Scrolls you find can teach your familiar new spells."
+  ],
+  "feats": [
+   "{feats/cackle|Cackle}: Sustain a spell with a burst of laughter.",
+   "{feats/cauldron|Cauldron}: brew potions and oils.",
+   "{feats/witchs-armaments|Witch's Armaments}: grow nails, teeth or living hair to fight with.",
+   "{feats/reach-spell|Reach Spell}: cast from farther away."
+  ],
+  "skills": "Your patron's skill, plus 3 more + Int"
+ },
+ "wizard": {
+  "pitch": "A scholar of arcane magic. Wizards study spells from a spellbook, prepare the right set every morning, and know more spells than anyone.",
+  "role": "Prepared arcane caster: a blaster, controller or problem solver, depending on what you prepare.",
+  "good": [
+   "A huge spell list, and a spellbook that keeps growing",
+   "Prepare different spells each day for the challenge ahead",
+   "Extra slots for your school's spells and a thesis that changes how you cast"
+  ],
+  "watch": [
+   "6 Hit Points per level and no armor",
+   "Prepared magic: guess wrong in the morning and you're stuck with it",
+   "Arcane magic has almost no healing"
+  ],
+  "how": [
+   {
+    "h": "Spellbook and preparation",
+    "t": "Your spellbook starts with 10 cantrips and five 1st-rank spells and gains 2 spells every level. Each morning you prepare 5 cantrips and a specific spell in each slot: 2 of 1st rank at 1st level, 3 per rank later. You can copy new spells from scrolls and other spellbooks."
+   },
+   {
+    "h": "Arcane school",
+    "t": "Your {classfeatures/arcane-school|arcane school} gives a curriculum of spells, one extra cantrip and one extra slot of each rank for them, and a school focus spell (Force Bolt for Battle Magic, for example). Unified Magical Theory has no curriculum but gives an extra feat instead."
+   },
+   {
+    "h": "Arcane bond",
+    "t": "{actions/drain-bonded-item|Drain Bonded Item} (free action, once a day) lets you cast a spell you already cast today again, without using a slot."
+   },
+   {
+    "h": "Arcane thesis",
+    "t": "Your {classfeatures/arcane-thesis|thesis} is a special trick: a staff that grows with you, trading slots for higher ones, swapping prepared spells, flexible spellshapes, or a stronger familiar."
+   }
+  ],
+  "turn": [
+   "**Turn 1:** cast a 2-action spell (an area spell if enemies are bunched), then Stride, or cast the Shield cantrip if a foe is close.",
+   "**Later turns:** keep casting; use cantrips when you want to save slots.",
+   "**Out of combat:** Recall Knowledge (Arcana) and utility spells solve problems."
+  ],
+  "choices": [
+   {
+    "h": "Arcane school",
+    "opts": [
+     {
+      "slug": "school-of-battle-magic",
+      "name": "Battle Magic:",
+      "t": "Force Barrage, Fireball and other blasts; Force Bolt as your focus spell. The classic blaster."
+     },
+     {
+      "slug": "school-of-mentalism",
+      "name": "Mentalism:",
+      "t": "illusions and mind spells like Sleep and Daze; Charming Push."
+     },
+     {
+      "slug": "school-of-ars-grammatica",
+      "name": "Ars Grammatica:",
+      "t": "runes, wards and words: Command, Runic Weapon; Protective Wards."
+     },
+     {
+      "slug": "school-of-civic-wizardry",
+      "name": "Civic Wizardry:",
+      "t": "practical magic for building and moving things; Earthworks."
+     },
+     {
+      "slug": "school-of-the-boundary",
+      "name": "The Boundary:",
+      "t": "summoning and the void beyond; Fortify Summoning."
+     },
+     {
+      "slug": "school-of-protean-form",
+      "name": "Protean Form:",
+      "t": "transforming bodies; Scramble Body."
+     },
+     {
+      "slug": "school-of-gates",
+      "name": "Gates:",
+      "t": "teleporting and moving things; Friendly Push."
+     },
+     {
+      "slug": "school-of-unified-magical-theory",
+      "name": "Unified Magical Theory:",
+      "t": "no curriculum; an extra wizard feat and a more flexible arcane bond."
+     }
+    ]
+   },
+   {
+    "h": "Arcane thesis",
+    "opts": [
+     {
+      "slug": "staff-nexus",
+      "name": "Staff Nexus:",
+      "t": "start with a staff you made, power it up with spell slots, and grow it into a real magic staff."
+     },
+     {
+      "slug": "spell-blending",
+      "name": "Spell Blending:",
+      "t": "trade two slots of one rank for one slot up to two ranks higher."
+     },
+     {
+      "slug": "spell-substitution",
+      "name": "Spell Substitution:",
+      "t": "spend 10 minutes to swap a prepared spell for another from your book."
+     },
+     {
+      "slug": "experimental-spellshaping",
+      "name": "Experimental Spellshaping:",
+      "t": "a spellshape feat now, and flexible ones you choose each day later."
+     },
+     {
+      "slug": "improved-familiar-attunement",
+      "name": "Improved Familiar Attunement:",
+      "t": "a familiar with extra abilities that grows with you."
+     }
+    ]
+   }
+  ],
+  "start": [
+   "Intelligence highest, then Constitution and Dexterity.",
+   "Easiest first build: **Battle Magic** with **Spell Blending** or **Staff Nexus**.",
+   "Prepare a mix: a damage spell or two, a defensive spell, and one utility spell.",
+   "Pick up scrolls: you can learn the spells on them."
+  ],
+  "levels": [
+   "**5th:** expert Reflex; **7th:** expert spell attacks and DC.",
+   "**9th:** expert Fortitude; **11th:** expert Perception and weapons.",
+   "**13th:** expert unarmored defense; **15th:** master spellcaster.",
+   "**17th:** master Will.",
+   "**19th:** a 10th-rank spell slot and legendary spellcaster."
+  ],
+  "tips": [
+   "Ask what the next day holds before you prepare: scouting pays off for wizards.",
+   "Target the weakest save: Recall Knowledge helps you choose the right spell.",
+   "Keep the Shield cantrip prepared for emergencies.",
+   "Copy every spell you find into your book; more options mean better mornings."
+  ],
+  "feats": [
+   "{feats/reach-spell|Reach Spell}: cast from farther away.",
+   "{feats/widen-spell|Widen Spell}: bigger areas.",
+   "{feats/counterspell-prepared|Counterspell}: cancel an enemy spell you've prepared.",
+   "{feats/spellbook-prodigy|Spellbook Prodigy}: learn spells faster and more easily."
+  ]
+ }
+}

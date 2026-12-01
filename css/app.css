@@ -1818,3 +1818,34 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
   .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-n { font-size: 24px; }
 }
+
+/* ============================================================ Class guides (drawer) */
+.c-guide { flex: 0 0 auto; min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.c-guide:hover { background: var(--accent-soft); border-color: var(--accent-line); }
+.cg-open { margin-top: 10px; }
+.cg-basics { display: block; margin: 8px 0 4px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.dr-custom.cg-wrap { overflow-y: auto; }
+.cg { padding: 4px 18px 28px; font-size: 14.5px; line-height: 1.55; }
+.cg h3 { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); margin: 20px 0 6px; }
+.cg h4 { font-size: 14px; margin: 10px 0 2px; }
+.cg p { margin: 4px 0; }
+.cg ul { margin: 4px 0; padding-left: 20px; }
+.cg li { margin: 3px 0; }
+.cg-pitch { font-size: 16px; line-height: 1.5; margin-top: 8px !important; }
+.cg-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(var(--ov), .03); }
+.cg-fact { display: flex; flex-direction: column; min-width: 0; }
+.cg-fact span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.cg-fact b { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.cg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cg-two h4 { margin-top: 12px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; }
+.cg-good h4 { color: var(--ok); }
+.cg-watch h4 { color: var(--warn); }
+.cg-sec h4 { margin-top: 12px; }
+.cg-opts { display: flex; flex-direction: column; gap: 6px; }
+.cg-opt { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.cg-opt.mine { border-color: var(--accent); background: var(--accent-soft); }
+.cg-yours { float: right; margin-left: 8px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 8px; }
+.cg a.ref { color: var(--link); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.cg-foot { margin-top: 22px !important; }
+@media (max-width: 480px) { .cg-two { grid-template-columns: minmax(0, 1fr); gap: 0; } .cg { padding: 2px 14px 24px; } }
+@media print { .guide-btn, .c-guide, .cg-open { display: none !important; } }

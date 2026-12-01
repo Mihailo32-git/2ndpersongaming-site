@@ -12,6 +12,7 @@ import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
 import { openSpellPicker, rarityBadge } from './pickers.js';
 import { openDrawer } from './drawer.js';
+import { openClassGuide } from './class-guide.js';
 import { renderCompanions } from './companion-ui.js';
 import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, limitedList, RESET_TIERS, hasAlchemy, alchemyInfo, isAlchemyCraft, formulaFamily, innateUsedCount } from './uses.js';
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
@@ -335,6 +336,7 @@ function render() {
         ${isBarb ? `<button type="button" class="btn small ${state.raging ? 'primary' : ''}" id="rageBtn" aria-pressed="${state.raging}">${state.raging ? 'Raging' : 'Rage'}</button>` : ''}
         ${ch.ownedSlugs.has('unleash-psyche') ? `<button type="button" class="btn small ${state.unleashed ? 'primary' : ''}" id="unleashBtn" aria-pressed="${state.unleashed}" title="Unleash Psyche: 2 rounds; afterwards Stupefied 1 for 2 rounds">${state.unleashed ? 'Psyche unleashed' : 'Unleash Psyche'}</button>` : ''}
         ${ch.shield ? `<button type="button" class="btn small ${state.shieldRaised ? 'primary' : ''}" id="shieldBtn" aria-pressed="${state.shieldRaised}">${state.shieldRaised ? 'Shield raised' : 'Raise shield'}</button>` : ''}
+        ${ch.class ? `<button type="button" class="btn small ghost guide-btn" id="guideBtn" title="How the ${esc(ch.class.name)} plays">${esc(ch.class.name)} guide</button>` : ''}
       </div>`;
   main.innerHTML = `
   <section class="hero-card ${heroMore ? '' : 'hero-less'}">
@@ -1876,6 +1878,7 @@ function wire() {
   if (sh) sh.onclick = () => { state.shieldRaised = !state.shieldRaised; change(); };
   const pBtn = $('#portraitBtn');
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
+  const gb = $('#guideBtn'); if (gb) gb.onclick = () => openClassGuide(db, ch.class.slug, ch.ownedSlugs);
   $('#restBtn').onclick = () => {
     state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.raging = false;
   const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;

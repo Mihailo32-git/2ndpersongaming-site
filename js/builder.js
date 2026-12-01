@@ -11,6 +11,7 @@ import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, openSpellPicker, rarityBadge, recDetail, wireShow } from './pickers.js';
 import { openDrawer } from './drawer.js';
+import { openClassGuide } from './class-guide.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
@@ -46,6 +47,13 @@ if ((build.inventory || []).length || (build.formulas || []).length) await db.lo
 await loadRunes(db);
 let ch = engine.compute(build);
 db.formulaVars = (p) => characterValues(ch)(p);
+// "Guide" buttons (the Class row, the class picker): open the class guide on top of whatever is open.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-guide]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  openClassGuide(db, b.dataset.guide, b.dataset.guide === build.class ? ch.ownedSlugs : new Set());
+}, true);
 
 // ------------------------------------------------------------------ saving
 let saveTimer = null, dirty = false;
@@ -233,12 +241,12 @@ function render() {
 
 // ------------------------------------------------------------------ small building blocks
 /** A choice row: label, value (or "Choose…"), note, and what happens on click. */
-function crow({ label, value, note = '', noteBad = false, todo = false, info = false, icon, act, clear, show, sub = false }) {
+function crow({ label, value, note = '', noteBad = false, todo = false, info = false, icon, act, clear, show, sub = false, side = '' }) {
   const ic = icon != null ? String(icon) : (info ? 'i' : todo ? '!' : '✓');
   return `<div class="crow-wrap"><button type="button" class="crow ${sub ? 'sub' : ''} ${todo ? 'todo' : ''} ${info ? 'info' : ''}" ${act ? `data-act='${esc(JSON.stringify(act))}'` : ''} ${show && !act ? `data-show="${esc(show)}"` : ''}>
     <span class="c-icon">${esc(ic)}</span><span class="c-main"><span class="c-label">${esc(label)}</span><div class="c-value">${value}</div>${note ? `<div class="c-note ${noteBad ? 'bad' : ''}">${note}</div>` : ''}</span>
     ${act ? '<span class="c-chev">›</span>' : show ? '<span class="c-chev" style="font-size:14px">ⓘ</span>' : ''}</button>
-    ${clear ? `<button type="button" class="c-x" data-clear='${esc(JSON.stringify(clear))}' aria-label="Remove">✕</button>` : ''}</div>`;
+    ${clear ? `<button type="button" class="c-x" data-clear='${esc(JSON.stringify(clear))}' aria-label="Remove">✕</button>` : ''}${side}</div>`;
 }
 function group(title, body, { span2 = false, right = '' } = {}) {
   return `<section class="group ${span2 ? 'span2' : ''}"><div class="group-title"><h2>${esc(title)}</h2>${right}</div><div class="group-body">${body}</div></section>`;
@@ -331,7 +339,8 @@ function pickClass() {
     title: 'Class', subtitle: `${items.length} classes`, db, items, selected: build.class,
     detail: (it) => { const r = it.rec; return recDetail(r, `<div class="facts">${fact('Hit points', r.hp + ' + Con')}${fact('Key attribute', esc(r.keyAbility.map((a) => ATTR_NAMES[a]).join(' or ') || 'From subclass'))}
       ${fact('Perception', RANKS[r.perception])}${fact('Fortitude', RANKS[r.saves.fortitude])}${fact('Reflex', RANKS[r.saves.reflex])}${fact('Will', RANKS[r.saves.will])}
-      ${fact('Skills', esc(r.trainedSkills.map(titleCase).join(', ') || '—') + ` + ${r.additionalSkills} + Int`)}${r.spellcasting ? fact('Spellcasting', RANKS[r.spellcasting] + (CASTERS[r.slug] ? ' · ' + CASTERS[r.slug].type : '')) : ''}</div>`); },
+      ${fact('Skills', esc(r.trainedSkills.map(titleCase).join(', ') || '—') + ` + ${r.additionalSkills} + Int`)}${r.spellcasting ? fact('Spellcasting', RANKS[r.spellcasting] + (CASTERS[r.slug] ? ' · ' + CASTERS[r.slug].type : '')) : ''}</div>
+      <button type="button" class="btn small cg-open" data-guide="${esc(r.slug)}">How the ${esc(r.name)} plays: read the guide</button>`); },
     textRef: (it) => refOf(it.rec),
     onPick: (it) => {
       if (build.class && build.class !== it.key) {
@@ -715,7 +724,8 @@ function levelSection(n) {
     rows += choiceRows(ch, ['background'], { exclude: bgFeats.map((g) => g.key) });
     for (const g of bgFeats) rows += crow({ label: 'Skill feat from background', value: esc(g.rec.name), info: true, show: g.ref, sub: true }) + choiceRows(ch, [g.key]);
     rows += subhead('Class');
-    rows += crow({ label: 'Class', value: cls ? esc(cls.name) + rarityBadge(cls) : 'Choose…', todo: !cls, icon: cls ? 'C' : '!', act: { t: 'class' }, note: cls ? esc(`${cls.hp} HP + Con · key ${cls.keyAbility.map((x) => x.toUpperCase()).join('/') || 'from subclass'}`) : '' });
+    rows += crow({ label: 'Class', value: cls ? esc(cls.name) + rarityBadge(cls) : 'Choose…', todo: !cls, icon: cls ? 'C' : '!', act: { t: 'class' }, note: cls ? esc(`${cls.hp} HP + Con · key ${cls.keyAbility.map((x) => x.toUpperCase()).join('/') || 'from subclass'}`) : '',
+      side: cls ? `<button type="button" class="c-guide" data-guide="${esc(cls.slug)}" title="How the ${esc(cls.name)} plays">Guide</button>` : '' });
     if (cls) rows += choiceRows(ch, ['class']) + featureRows(1);
     rows += subhead('Attributes & skills');
     rows += boostsRow(1);
