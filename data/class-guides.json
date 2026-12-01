@@ -15,20 +15,28 @@
   ],
   "how": [
    {
-    "h": "Two minds",
-    "t": "You choose two things at 1st level. Your **conscious mind** decides what your magic does: it adds spells to your repertoire and gives you your psi cantrips. Your **subconscious mind** decides how you power it: your key attribute (Intelligence or Charisma) and a special psyche action you can use while unleashed."
+    "h": "1. Psi cantrips and amps",
+    "list": [
+     "You get **3 psi cantrips** from your conscious mind: free to cast, as often as you like.",
+     "**Amp:** spend 1 Focus Point (free action) right before casting one, and it gets its amp effect (more damage, more targets, a side effect).",
+     "You start with **2 Focus Points**. {actions/refocus|Refocus} (10 minutes) gets back 2 if you only spent them on amps or psychic abilities, otherwise 1."
+    ]
    },
    {
-    "h": "Psi cantrips and amps",
-    "t": "Psi cantrips cost nothing and grow with your level, like any cantrip, but you can **amp** them: spend 1 Focus Point as a free action right before casting, and the cantrip gets its amp effect, such as more damage, more targets or a nasty side effect. You start with 2 Focus Points, 3 from 5th level. Ten minutes of {actions/refocus|Refocus} gets you 2 back, as long as you only spent them on psychic abilities."
+    "h": "2. Unleash Psyche (free, start of your turn)",
+    "t": "{actions/unleash-psyche|Unleash Psyche} needs you to be in an encounter, to have cast a spell on your previous turn, and not to be stupefied. For **2 rounds**:",
+    "list": [
+     "Your damaging psychic spells (cantrips too) deal **+2 × the spell's rank** to each target, once per spell.",
+     "You can use psyche actions from your subconscious mind.",
+     "Afterwards: **stupefied 1 for 2 rounds**, and you can't unleash again for 2 rounds."
+    ]
    },
    {
-    "h": "Unleash Psyche",
-    "t": "At the start of your turn in a fight, if you cast a spell on your previous turn, you can {actions/unleash-psyche|Unleash Psyche} for free. For 2 rounds your damaging spells, cantrips included, deal extra damage equal to **double the spell's rank** (a 5th-level psychic's cantrips are rank 3, so +6), and you can use your psyche action. Afterwards you're **stupefied 1** for 2 rounds: −1 to your spell DC and spell attacks, and about a 1 in 4 chance that each spell you cast fizzles. You can't unleash again until it wears off."
-   },
-   {
-    "h": "Spells",
-    "t": "You're a spontaneous occult caster. You know a set list of spells, your repertoire, and choose which to cast in the moment. From 3rd level, **signature spells** can be cast at any rank you have slots for."
+    "h": "3. Spells",
+    "list": [
+     "Spontaneous occult caster: **one 1st-rank slot** at 1st level, up to 2 per rank later, plus cantrips.",
+     "Your conscious mind adds spells to your repertoire as you level. Signature spells from 3rd level."
+    ]
    }
   ],
   "turn": [
@@ -123,6 +131,39 @@
    "**6th:** your conscious mind's second unique cantrip (and a third at 10th).",
    "**7th:** expert spellcasting: harder-to-resist spells and better spell attacks.",
    "**13th onward:** a personal barrier, then master spellcasting at 15th and legendary at 19th."
+  ],
+  "terms": [
+   {
+    "n": "Conscious mind",
+    "t": "What your magic does (telekinesis, fire and ice, mind reading, force and light, teleporting, seeing everything). It gives extra spells and your psi cantrips."
+   },
+   {
+    "n": "Subconscious mind",
+    "t": "How your mind powers the magic. It sets your key attribute (Intelligence or Charisma) and a special psyche action."
+   },
+   {
+    "n": "Psi cantrip",
+    "tr": "cantrip",
+    "t": "Your special cantrips: free and unlimited like any cantrip, but you can amp them."
+   },
+   {
+    "n": "Amp",
+    "tr": "amp",
+    "t": "Spend 1 Focus Point as a free action; if your next action is casting a psi cantrip, it gets its amped effect. One amp per cantrip."
+   },
+   {
+    "n": "Unleash Psyche",
+    "t": "For 2 rounds your damaging spells hit harder and you can use psyche actions; afterwards you're stupefied 1 for 2 rounds."
+   },
+   {
+    "n": "Psyche",
+    "tr": "psyche",
+    "t": "Abilities usable only while your psyche is unleashed. They end when it subsides."
+   },
+   {
+    "n": "Stupefied",
+    "t": "A condition: −value to Int, Wis and Cha checks and DCs (including spell attacks and spell DCs), and a flat check (DC 5 + value) to cast spells or they fail."
+   }
   ]
  },
  "kineticist": {
@@ -140,24 +181,37 @@
   ],
   "how": [
    {
-    "h": "Constitution powers everything",
-    "t": "Your key attribute is Constitution. It sets your class DC and your impulse attack bonus, and it adds Hit Points, so make it your highest attribute."
+    "h": "1. Turning it on: Channel Elements (1 action)",
+    "list": [
+     "{actions/channel-elements|Channel Elements} activates your **kinetic aura** (10-foot emanation).",
+     "As part of the same action you can make a **1-action Elemental Blast** or a 1-action stance impulse.",
+     "The aura turns off if you're knocked out, use an overflow impulse, or dismiss it."
+    ]
    },
    {
-    "h": "Your aura and Channel Elements",
-    "t": "Impulses only work while your kinetic aura is active. {actions/channel-elements|Channel Elements} (1 action) switches it on, and as part of that same action you can throw a 1-action Elemental Blast. The aura stays up until you're knocked out, you dismiss it, or you use an overflow impulse."
+    "h": "2. Elemental Blast (1 or 2 actions)",
+    "t": "{actions/elemental-blast|Elemental Blast}: an impulse attack against one creature's AC, melee or ranged. Your element sets the damage:",
+    "list": [
+     "**Air** 1d6 electricity or slashing, 60 ft. **Fire** 1d6 fire, 60 ft.",
+     "**Earth** 1d8 bludgeoning or piercing, 30 ft. **Metal** 1d8 piercing or slashing, 30 ft. **Water** 1d8 bludgeoning or cold, 30 ft. **Wood** 1d8 bludgeoning or vitality, 30 ft.",
+     "Melee blasts add Strength to damage. The **2-action** version adds your **Constitution modifier** to damage.",
+     "+1 damage die at 5th level and every 4 levels after."
+    ]
    },
    {
-    "h": "Elemental Blast",
-    "t": "Your basic attack, as often as you like. {actions/elemental-blast|Elemental Blast} is an impulse attack roll against AC, in melee or at range: **1 action** for a normal blast, or **2 actions** to add your Constitution modifier to the damage. Melee blasts also add Strength. It counts toward your multiple attack penalty like any attack. Air and fire blasts reach 60 feet, the other elements 30 feet."
+    "h": "3. Other impulses",
+    "list": [
+     "{actions/base-kinesis|Base Kinesis} (2 actions): create, move or snuff out a small piece of your element.",
+     "Your gate gives **impulse feats**: a single gate gets two of its element plus an **impulse junction** (a bonus whenever you use a 2+ action impulse of that element, like +1 AC for earth or a half Stride for air); a dual gate gets one from each element.",
+     "Most class feats are new impulses."
+    ]
    },
    {
-    "h": "Impulses",
-    "t": "Most of your class feats are impulses: magical actions of one of your elements, like a column of fire or a wave that knocks foes back. They're always your level, so they grow with you. **Overflow** impulses are the big ones, and they switch your aura off, so you spend an action next turn turning it back on."
-   },
-   {
-    "h": "Gate's Threshold",
-    "t": "At 5th, 9th, 13th and 17th level, you either go deeper into an element you have (a new impulse and an extra junction bonus) or open up a new element."
+    "h": "4. Gate's Threshold (5th, 9th, 13th, 17th)",
+    "list": [
+     "**Expand the Portal:** an impulse feat and a junction for an element you have.",
+     "**Fork the Path:** add a new element and an impulse of that element."
+    ]
    }
   ],
   "turn": [
@@ -239,6 +293,42 @@
    "**7th:** expert class DC and impulse attacks, and master Fortitude.",
    "**9th, 13th, 17th:** more Gate's Thresholds.",
    "**19th:** the Final Gate, your most powerful moment."
+  ],
+  "terms": [
+   {
+    "n": "Kinetic gate",
+    "t": "Your link to the elemental planes. A **single gate** is one element (stronger); a **dual gate** is two elements."
+   },
+   {
+    "n": "Kinetic elements",
+    "t": "Air, earth, fire, metal, water and wood. You can use only impulses of your elements."
+   },
+   {
+    "n": "Impulse",
+    "tr": "impulse",
+    "t": "Your magical actions. You need your **kinetic aura active** and a **free hand**. They aren't spells, but anti-spell effects still apply."
+   },
+   {
+    "n": "Kinetic aura",
+    "t": "A 10-foot emanation of your element around you, switched on with Channel Elements. No aura = no new impulses."
+   },
+   {
+    "n": "Overflow",
+    "tr": "overflow",
+    "t": "The strongest impulses. Using one shuts off your kinetic aura until you Channel Elements again."
+   },
+   {
+    "n": "Composite impulse",
+    "t": "An impulse with two element traits. You need both elements."
+   },
+   {
+    "n": "Junction",
+    "t": "An extra benefit from your gate (impulse, aura, skill, resistance or critical blast junctions)."
+   },
+   {
+    "n": "Class DC",
+    "t": "Your impulses use your class DC and impulse attack modifier, based on Constitution."
+   }
   ]
  },
  "fighter": {
@@ -256,24 +346,38 @@
   ],
   "how": [
    {
-    "h": "Expert from day one",
-    "t": "Fighters start **expert** with simple and martial weapons (trained with advanced ones), while other martial classes start trained. That's +2 to hit, which also means more critical hits: you crit when you beat the AC by 10."
+    "h": "1. Better at hitting",
+    "list": [
+     "Expert in simple and martial weapons from 1st level (+2 over other martials). Trained in advanced weapons.",
+     "More accuracy also means more critical hits: you crit by beating AC by 10."
+    ]
    },
    {
-    "h": "Three actions, many attacks",
-    "t": "Each attack after your first in a turn takes a penalty: −5 on the second and −10 on the third (−4 and −8 with agile weapons). Many fighter feats work around this, like {feats/double-slice|Double Slice} and {feats/exacting-strike|Exacting Strike}."
+    "h": "2. Your three actions",
+    "list": [
+     "Each attack after the first in a turn has the multiple attack penalty (−5, then −10).",
+     "Fighter feats work around it: {feats/double-slice|Double Slice} (2 actions: a Strike with each of two weapons, both at your current penalty), {feats/sudden-charge|Sudden Charge} (move twice, then Strike), press actions for a strong second hit."
+    ]
    },
    {
-    "h": "Reactive Strike",
-    "t": "{actions/reactive-strike|Reactive Strike} is your reaction. When an enemy within your reach moves, uses a manipulate action (as most spellcasting does) or makes a ranged attack, you get a free swing that ignores your multiple attack penalty. A critical hit stops a manipulate action."
+    "h": "3. Reactive Strike (reaction)",
+    "t": "{actions/reactive-strike|Reactive Strike}: when an enemy within your reach moves out of a square, uses a manipulate action or makes a ranged attack, you Strike it. On a critical hit against a manipulate action, you disrupt it."
    },
    {
-    "h": "Shields",
-    "t": "With a shield, Raise a Shield (1 action) adds its bonus to your AC until your next turn, and {feats/shield-block|Shield Block} (a reaction) lets the shield soak up some damage."
+    "h": "4. Shields",
+    "list": [
+     "{actions/raise-a-shield|Raise a Shield} (1 action): add the shield's bonus to AC until your next turn.",
+     "{feats/shield-block|Shield Block} (reaction, needs a raised shield): the shield takes damage first, reduced by its Hardness."
+    ]
    },
    {
-    "h": "Growing up",
-    "t": "**3rd:** fear has less hold on you. **5th:** master proficiency with one weapon group, plus its critical specialization effects. **7th:** +2 to initiative and extra weapon damage. **9th:** a bonus fighter feat you pick each morning."
+    "h": "5. Growing up",
+    "list": [
+     "**3rd:** expert Will, and a bonus against fear.",
+     "**5th:** master with one weapon group of your choice, plus its critical specialization.",
+     "**7th:** master Perception, +2 to initiative, weapon specialization (extra damage).",
+     "**9th:** {classfeatures/combat-flexibility|Combat Flexibility}: choose a fighter feat each morning."
+    ]
    }
   ],
   "turn": [
@@ -329,6 +433,39 @@
    "**7th:** +2 to initiative and extra weapon damage.",
    "**9th:** a bonus fighter feat you choose each morning, and master Fortitude.",
    "**13th:** legendary with your weapon group. Few classes ever get there."
+  ],
+  "terms": [
+   {
+    "n": "Proficiency",
+    "t": "Your training rank: trained (+2 + level), expert (+4), master (+6), legendary (+8). Fighters start **expert** in simple and martial weapons."
+   },
+   {
+    "n": "Multiple attack penalty (MAP)",
+    "t": "−5 on your second attack in a turn and −10 on the third and later (−4/−8 with agile weapons)."
+   },
+   {
+    "n": "Press",
+    "tr": "press",
+    "t": "Actions that follow up an earlier attack. You can only use them if you already attacked this turn (you have a multiple attack penalty)."
+   },
+   {
+    "n": "Flourish",
+    "tr": "flourish",
+    "t": "A demanding move. Only one flourish action per turn."
+   },
+   {
+    "n": "Stance",
+    "tr": "stance",
+    "t": "A fighting style you enter with an action. It lasts until the encounter ends or you enter another stance."
+   },
+   {
+    "n": "Reactive Strike",
+    "t": "Your reaction: hit a foe in reach that moves away, uses a manipulate action (like most spellcasting) or makes a ranged attack."
+   },
+   {
+    "n": "Weapon group and critical specialization",
+    "t": "Weapons are sorted into groups (sword, axe, bow…). On a critical hit, each group adds an effect, such as knocking prone or making the target bleed."
+   }
   ]
  },
  "cleric": {
@@ -346,20 +483,38 @@
   ],
   "how": [
    {
-    "h": "Your deity",
-    "t": "Pick a god first. It gives you a trained skill, its favored weapon, extra spells for your list, and decides whether your font holds Heal or Harm. Some gods also make you holy or unholy."
+    "h": "1. Prepared divine spells",
+    "list": [
+     "Each morning prepare **5 cantrips and 2 first-rank spells** (3 per rank at higher levels) from all common divine spells.",
+     "A prepared slot casts only that spell; once cast, it's used up until tomorrow."
+    ]
    },
    {
-    "h": "Preparing spells",
-    "t": "Each morning you choose which divine spells go into your slots for the day, from all the common divine spells. Guess wrong and you're stuck until tomorrow, so prepare a mix: something to help, something to hurt, something for emergencies."
+    "h": "2. Divine font",
+    "list": [
+     "**4 extra slots** of your highest rank (5 from 5th level, 6 from 15th) that hold only Heal or Harm, set by your god.",
+     "You choose once; it can't be changed later."
+    ]
    },
    {
-    "h": "Divine Font",
-    "t": "On top of your normal slots you get **4 extra slots** (5 from 5th level, 6 from 15th) at your highest rank, which can only hold {spells/heal|Heal} or {spells/harm|Harm}, depending on your god."
+    "h": "3. Heal: one spell, three ways",
+    "t": "{spells/heal|Heal} restores 1d8 HP (+1d8 per rank above 1st), or damages undead (basic Fortitude save):",
+    "list": [
+     "**1 action:** touch one creature.",
+     "**2 actions:** one creature within 30 feet, and +8 HP when healing (+8 more per rank).",
+     "**3 actions:** everyone within 30 feet of you (living are healed, undead are hurt)."
+    ]
    },
    {
-    "h": "Heal, the three-way spell",
-    "t": "Heal changes with the actions you spend. **1 action:** touch one creature. **2 actions:** reach 30 feet and heal 8 extra Hit Points per rank. **3 actions:** everyone within 30 feet of you, healing the living and hurting undead, enemies included."
+    "h": "4. Doctrine",
+    "list": [
+     "**Cloistered cleric:** the {feats/domain-initiate|Domain Initiate} feat (a domain focus spell), expert Fortitude at 3rd, and your spellcasting improves earlier (expert at 7th, master at 15th).",
+     "**Warpriest:** light and medium armor, Shield Block and expert Fortitude at 1st, martial weapons at 3rd, expert weapons at 7th."
+    ]
+   },
+   {
+    "h": "5. Focus spells",
+    "t": "Domain spells cost 1 Focus Point. You start with 1; Refocus (10 minutes of prayer) gets 1 back; daily preparations refill them."
    }
   ],
   "turn": [
@@ -410,6 +565,42 @@
    "**5th:** five font slots instead of four.",
    "**9th:** master Will saves.",
    "**19th:** a 10th-rank spell once a day."
+  ],
+  "terms": [
+   {
+    "n": "Deity",
+    "t": "The god you serve. It sets your favored weapon, divine skill, domains, extra spells, and whether your font is Heal or Harm."
+   },
+   {
+    "n": "Divine font",
+    "t": "Extra spell slots that can hold only {spells/heal|Heal} (healing font) or {spells/harm|Harm} (harmful font), on top of your normal slots."
+   },
+   {
+    "n": "Vitality and void",
+    "t": "The two life energies. Vitality (Heal) heals the living and hurts undead; void (Harm) does the opposite."
+   },
+   {
+    "n": "Prepared casting",
+    "t": "Each morning you put specific spells into your slots. A slot casts only the spell you put in it."
+   },
+   {
+    "n": "Domain spell",
+    "tr": "focus",
+    "t": "A focus spell tied to one of your god's areas (fire, healing, protection…). Costs 1 Focus Point."
+   },
+   {
+    "n": "Doctrine",
+    "t": "Your training: **cloistered cleric** (more magic, domains) or **warpriest** (armor, weapons, a shield). It gives you features at 1st, 3rd, 7th, 11th, 15th and 19th level."
+   },
+   {
+    "n": "Sanctification",
+    "tr": "holy",
+    "t": "Some gods make you **holy** or **unholy**. That trait boosts sanctified spells against the other side."
+   },
+   {
+    "n": "Edicts and anathema",
+    "t": "What your god wants you to do, and what it forbids. Break anathema too often and you lose your god-given powers until you atone."
+   }
   ]
  },
  "_basics": {
@@ -457,6 +648,49 @@
     ]
    },
    {
+    "h": "Traits: the tags on everything",
+    "t": "Traits are short tags on actions, spells and items. They tell you what rules apply. Tap any trait to read its official definition. These come up all the time:",
+    "list": [
+     "{trait:attack|Attack}: counts toward your multiple attack penalty.",
+     "{trait:move|Move} and {trait:manipulate|Manipulate}: moving and using your hands. Both can trigger reactions like Reactive Strike.",
+     "{trait:concentrate|Concentrate}: needs mental focus (raging barbarians can't use these).",
+     "{trait:flourish|Flourish}: only one flourish action per turn.",
+     "{trait:press|Press}: only usable after you've already attacked this turn.",
+     "{trait:stance|Stance}: a fighting mode that lasts until the encounter ends or you change stance. One at a time.",
+     "**Open**: only usable if you haven't attacked yet this turn.",
+     "{trait:cantrip|Cantrip}: a spell you can cast as often as you like.",
+     "{trait:focus|Focus}: a spell paid with Focus Points; Refocus (10 minutes) gets one back.",
+     "{trait:spellshape|Spellshape}: changes the very next spell you cast; anything else in between wastes it.",
+     "{trait:incapacitation|Incapacitation}: weaker against stronger creatures. If the target's level is more than twice the spell's rank (or above your level for other effects), its result counts as one step better.",
+     "{trait:fortune|Fortune} and {trait:misfortune|misfortune}: roll twice and take the better (or worse). Only one of each can affect a roll.",
+     "{trait:mental|Mental}, {trait:emotion|emotion} and {trait:fear|fear}: affect the mind; mindless creatures are immune.",
+     "{trait:auditory|Auditory} and {trait:visual|visual}: work only on targets that can hear, or see, the effect.",
+     "{trait:consumable|Consumable}: used once, then gone."
+    ]
+   },
+   {
+    "h": "Weapon traits",
+    "list": [
+     "{trait:agile|Agile}: multiple attack penalty is −4/−8 instead of −5/−10.",
+     "{trait:finesse|Finesse}: use Dexterity instead of Strength for the attack roll.",
+     "{trait:reach|Reach}: attack enemies farther away (usually 10 feet).",
+     "{trait:thrown|Thrown}: can be thrown; adds Strength to damage.",
+     "{trait:two-hand|Two-hand}: a bigger damage die when held in both hands.",
+     "{trait:versatile|Versatile}: can deal a second damage type instead.",
+     "{trait:deadly|Deadly}: an extra damage die on a critical hit.",
+     "{trait:fatal|Fatal}: on a critical hit the dice get bigger and you add one more.",
+     "{trait:forceful|Forceful}: extra damage on your second and third attacks in a turn.",
+     "{trait:sweep|Sweep}: +1 to hit when you attack a different enemy than earlier this turn.",
+     "{trait:trip|Trip}, {trait:shove|Shove}, {trait:grapple|Grapple}, {trait:disarm|Disarm}: use the weapon for that move without a free hand.",
+     "{trait:propulsive|Propulsive}: adds half your Strength to ranged damage.",
+     "{trait:volley|Volley}: −2 to hit targets that are too close."
+    ]
+   },
+   {
+    "h": "Bonuses and penalties",
+    "t": "Bonuses have a type: **circumstance**, **status** or **item**. Bonuses of the same type don't add up; you use only the highest one. Penalties work the same way, except penalties with no type, which all apply."
+   },
+   {
     "h": "Conditions",
     "t": "Conditions are short-term effects with a number. {conditions/frightened|Frightened 2} means −2 to almost everything, dropping by 1 at the end of each of your turns. {conditions/off-guard|Off-guard} means −2 AC, for example when flanked. Tap any condition on your sheet to read exactly what it does."
    },
@@ -481,30 +715,50 @@
   ],
   "how": [
    {
-    "h": "Intelligence and formulas",
-    "t": "Your key attribute is Intelligence, and it decides how many free items you make. You can only make items you have a **formula** for, kept in your formula book. Each formula lets you make that item at any level."
+    "h": "1. Every morning (daily preparations)",
+    "list": [
+     "{classfeatures/advanced-alchemy|Advanced Alchemy}: make **4 + your Intelligence modifier** alchemical consumables for free. Each must be in your formula book and of your level or lower. No money, no Crafting check, no waiting.",
+     "{classfeatures/versatile-vials|Versatile vials}: make **2 + your Intelligence modifier** vials. That number is also the most you can hold.",
+     "Everything you made yesterday that you didn't use goes inert now."
+    ]
    },
    {
-    "h": "Morning brewing",
-    "t": "During daily preparations, {classfeatures/advanced-alchemy|Advanced Alchemy} lets you make 4 + your Intelligence modifier alchemical consumables for free. They last until your next preparations."
+    "h": "2. In a fight: Quick Alchemy (1 action)",
+    "t": "{actions/quick-alchemy|Quick Alchemy} has two options:",
+    "list": [
+     "**Create a consumable:** spend **1 versatile vial** to make any alchemical consumable of your level or lower from your formula book. It works until the start of your next turn, so use it or hand it over now.",
+     "**Quick vial:** costs nothing and you can do it **as often as you have actions**. The vial can only be thrown as a bomb or used for your field's vial trick, and it's gone at the end of your turn.",
+     "Anything made this way that would last longer than 10 minutes lasts 10 minutes."
+    ]
    },
    {
-    "h": "Versatile vials",
-    "t": "You also make 2 + Intelligence {classfeatures/versatile-vials|versatile vials} each morning. Thrown, a vial is a small acid bomb. Spent with {actions/quick-alchemy|Quick Alchemy} (1 action), it becomes any consumable from your formula book that lasts until your next turn. Ten minutes of exploring gets you 2 vials back."
+    "h": "3. Using vials",
+    "list": [
+     "**As a bomb:** a Strike with a 20-foot range increment. At 1st level it deals 1d6 acid damage and 1 splash damage; it gets stronger at 4th, 12th and 18th level.",
+     "**As your field vial:** your research field's special use (heal, poison a blade, suppress a mutagen's drawback, or change the bomb's damage type).",
+     "**Getting them back:** every 10 minutes of exploration you regain **2 vials**, up to your maximum."
+    ]
    },
    {
-    "h": "Your field",
-    "t": "Your research field gives you two extra formulas, a special benefit, and a new trick for your vials (see below). It grows at 5th, 11th and 13th level."
+    "h": "4. Your formula book",
+    "list": [
+     "You start with formulas for 2 common 1st-level items, 4 more from the free {feats/alchemical-crafting|Alchemical Crafting} feat, and 2 from your research field.",
+     "Each level you add 2 more common formulas of any level you can make. You can also buy or find formulas."
+    ]
    },
    {
-    "h": "Class DC",
-    "t": "From 5th level, items you make for free use **your class DC** instead of their printed one, so your bombs and poisons stay hard to resist as you level."
+    "h": "5. Getting stronger",
+    "list": [
+     "**5th:** {classfeatures/powerful-alchemy|Powerful Alchemy}: items you infuse that call for a saving throw can use your class DC instead of their own DC.",
+     "**9th:** {classfeatures/double-brew|Double Brew}: one Quick Alchemy makes two items (each consumable still costs a vial).",
+     "**17th:** {classfeatures/abundant-vials|Abundant Vials}: you're always quickened, and the extra action can only make a quick vial."
+    ]
    }
   ],
   "turn": [
-   "**Bomber:** Quick Alchemy a bomb (or draw one) and throw it, then throw another at −5, or Step back.",
-   "**Chirurgeon:** throw a healing vial at a hurt ally, or hand out an elixir, then throw a bomb.",
-   "**Mutagenist:** drink a mutagen on turn 1, then fight in melee like a martial."
+   "**Bomber:** Quick Alchemy for a quick vial (free) and throw it. With your third action, Step back or draw a bomb you made in the morning for next turn. Spend a real vial on a stronger bomb when it matters.",
+   "**Chirurgeon:** Quick Alchemy a quick vial and throw it to heal an ally up to 20 feet away (an Interact action, no attack roll), then throw a bomb.",
+   "**Mutagenist:** drink a mutagen you made in the morning on turn 1, then fight in melee like a martial."
   ],
   "choices": [
    {
@@ -557,6 +811,49 @@
    "{feats/quick-bomber|Quick Bomber}: draw or make a bomb and throw it in one action.",
    "{feats/far-lobber|Far Lobber}: throw bombs farther.",
    "{feats/soothing-vials|Soothing Vials}: chirurgeon vials also help against mental effects."
+  ],
+  "terms": [
+   {
+    "n": "Alchemical item",
+    "tr": "alchemical",
+    "t": "A non-magical item made from chemicals: bombs, elixirs, mutagens, poisons, tools. Most are **consumables**: used once, then gone."
+   },
+   {
+    "n": "Formula",
+    "t": "A recipe. You can make an item only if its formula is in your formula book. One formula covers every level of that item (lesser, moderate, greater…)."
+   },
+   {
+    "n": "Versatile vial",
+    "t": "A free, single-use flask you make each morning. Throw it as a small acid bomb, or spend it to fuel Quick Alchemy."
+   },
+   {
+    "n": "Quick Alchemy",
+    "t": "Your 1-action way to make an item mid-fight. Needs an alchemist's toolkit (held or worn) and a free hand."
+   },
+   {
+    "n": "Quick vial",
+    "t": "A free versatile vial made with Quick Alchemy. Unlimited, but it can only be thrown as a bomb or used for your field's vial trick, and it goes inert at the end of your turn."
+   },
+   {
+    "n": "Infused",
+    "tr": "infused",
+    "t": "Marks items you make with class features. They stop working at your next daily preparations (or sooner, if the ability says so)."
+   },
+   {
+    "n": "Additive",
+    "tr": "additive",
+    "t": "Feats that mix an extra ingredient into an item you make with Quick Alchemy. Only when you create a consumable (not a quick vial), and only one additive per item."
+   },
+   {
+    "n": "Bomb and splash",
+    "tr": "splash",
+    "t": "A bomb is thrown (a Strike, 20-foot range increment for vials). Splash damage hits the target even on a miss that isn't a critical miss, and on a hit it also hits everyone within 5 feet."
+   },
+   {
+    "n": "Elixir and mutagen",
+    "tr": "mutagen",
+    "t": "Elixirs are drunk. A mutagen is an elixir with a big bonus and a matching drawback; only one mutagen affects you at a time."
+   }
   ]
  },
  "animist": {
@@ -574,16 +871,39 @@
   ],
   "how": [
    {
-    "h": "Two kinds of magic",
-    "t": "**Your own spells** are prepared each morning from the divine list, like a cleric's. **Apparition spells** come from the spirits you're attuned to; you cast them spontaneously from separate apparition slots, and you can heighten them freely. The two never mix: animist slots only cast animist spells and apparition slots only apparition spells."
+    "h": "1. Two separate kinds of spells",
+    "list": [
+     "**Animist spells (prepared):** each morning pick spells from the divine list for your animist slots. At 1st level: 2 cantrips and one 1st-rank spell.",
+     "**Apparition spells (spontaneous):** your attuned apparitions give you a repertoire. At 1st level you can cast 2 apparition cantrips and one 1st-rank apparition spell per day.",
+     "The two never mix: animist slots can't cast apparition spells, and apparition slots can't cast animist spells.",
+     "Every apparition spell is a **signature spell**: cast it from any higher apparition slot to heighten it."
+    ]
    },
    {
-    "h": "Apparitions",
-    "t": "Each morning you attune to **two apparitions** (three at 7th level, four at 15th) and choose one as your **primary**. Each gives you Lore skills and a list of apparition spells. Your primary one also gives you a **vessel spell**, a strong focus spell unique to that spirit. You can switch which one is primary when you Refocus."
+    "h": "2. Attuning each morning",
+    "list": [
+     "Choose 2 apparitions (3 at 7th level, 4 at 15th) and pick one as your primary.",
+     "Each attuned apparition gives you Lore skills and adds its spells to your apparition repertoire.",
+     "Your primary apparition gives you its vessel spell. With Refocus you can make another attuned apparition your primary."
+    ]
    },
    {
-    "h": "Wisdom",
-    "t": "Your key attribute is Wisdom: it powers your spell attacks and DCs."
+    "h": "3. Vessel spells and Focus Points",
+    "list": [
+     "Vessel spells are {trait:focus|focus spells}: casting one costs 1 Focus Point.",
+     "You start with 1 Focus Point. {actions/refocus|Refocus} (10 minutes) gets 1 back, and daily preparations refill them all.",
+     "Many vessel spells last while you Sustain them (1 action each turn)."
+    ]
+   },
+   {
+    "h": "4. Your practice",
+    "t": "Your animistic practice gives a feat at 1st level and new invocations at 9th and 17th:",
+    "list": [
+     "**Liturgist:** {feats/circle-of-spirits|Circle of Spirits} (once a round) makes another attuned apparition your primary, even mid-fight.",
+     "**Medium:** {feats/relinquish-control|Relinquish Control} lets your apparition take over to shield your mind; at 9th level you have two primary apparitions.",
+     "**Seer:** see spirits ({feats/apparition-sense|Apparition Sense}) and +1 to AC and saves against haunts and spirits.",
+     "**Shaman:** your apparition takes a body as a {feats/spirit-familiar-animist|spirit familiar}."
+    ]
    }
   ],
   "turn": [
@@ -646,6 +966,46 @@
    "{feats/channelers-stance|Channeler's Stance}: more damage from apparition and vessel spells.",
    "{feats/circle-of-spirits|Circle of Spirits}: swap your primary apparition in a fight (free for liturgists).",
    "{feats/relinquish-control|Relinquish Control}: resist being controlled (free for mediums)."
+  ],
+  "terms": [
+   {
+    "n": "Apparition",
+    "tr": "apparition",
+    "t": "A spirit (of a person, an animal, a place or an event) that bonds with you. Only an animist can work with it."
+   },
+   {
+    "n": "Attune",
+    "t": "Choosing which apparitions bond with you today. You do it during daily preparations: 2 apparitions at 1st level, 3 at 7th, 4 at 15th."
+   },
+   {
+    "n": "Primary apparition",
+    "t": "One of your attuned apparitions, chosen as the main one. It gives you its vessel spell (and an avatar form at higher level). You can switch your primary whenever you Refocus."
+   },
+   {
+    "n": "Apparition spells",
+    "t": "Extra spells each attuned apparition adds to your **apparition repertoire**. You cast them spontaneously from separate apparition slots."
+   },
+   {
+    "n": "Animist spells",
+    "t": "Divine spells you prepare yourself each morning, like a cleric. They use your normal animist slots."
+   },
+   {
+    "n": "Vessel spell",
+    "t": "A focus spell from your primary apparition. It costs 1 Focus Point; Focus Points come back with Refocus (10 minutes)."
+   },
+   {
+    "n": "Dispersal",
+    "t": "Some abilities send an apparition away for a big effect. Until you attune to it again, you lose its skills, spells and vessel spell."
+   },
+   {
+    "n": "Wandering",
+    "tr": "wandering",
+    "t": "Feats tied to a type of apparition. You must be attuned to that kind when you take one, and you can swap wandering feats during daily preparations."
+   },
+   {
+    "n": "Practice and invocations",
+    "t": "Your animistic practice is the style of your bond. It gives you a feature at 1st, 9th and 17th level (each is called an invocation)."
+   }
   ]
  },
  "barbarian": {
@@ -663,16 +1023,38 @@
   ],
   "how": [
    {
-    "h": "Rage",
-    "t": "{actions/rage|Rage} (1 action) gives you temporary Hit Points equal to your level + Constitution and **+2 damage on melee Strikes** (half that with agile weapons). It lasts the rest of the encounter, up to 1 minute. While raging you can't use concentrate actions unless they have the rage trait. You can Rage again later, but the temporary Hit Points only come back after a minute."
+    "h": "1. Rage (1 action)",
+    "t": "{actions/rage|Rage} needs you not to be fatigued or already raging. While you rage:",
+    "list": [
+     "You gain temporary HP equal to **your level + Constitution modifier**.",
+     "Your melee Strikes deal **+2 damage** (+1 with agile weapons).",
+     "You **can't use concentrate actions** unless they have the rage trait. Seek is allowed.",
+     "It lasts **1 minute**, until the encounter ends, or until you're knocked out. You can't stop raging on purpose.",
+     "When it ends you lose the leftover temporary HP, and Rage can't give you temporary HP again for 1 minute."
+    ]
    },
    {
-    "h": "Quick-Tempered",
-    "t": "{actions/quick-tempered|Quick-Tempered}: when you roll initiative, you Rage for free, as long as you aren't in heavy armor or encumbered. Your first turn starts with all 3 actions."
+    "h": "2. Quick-Tempered (free)",
+    "list": [
+     "{actions/quick-tempered|Quick-Tempered}: when you roll initiative, you Rage for free.",
+     "Only if you aren't wearing heavy armor and aren't encumbered. You still have all 3 actions on your first turn."
+    ]
    },
    {
-    "h": "Instinct",
-    "t": "Your instinct is where your rage comes from. It changes your Rage damage or gives you a special ability, adds resistances at 9th level, and unlocks its own feats. Each instinct also has an anathema you must avoid."
+    "h": "3. Instinct and anathema",
+    "list": [
+     "Your instinct gives a 1st-level ability, changes your Rage damage at 7th level, and adds resistance while raging at 9th (3 + Constitution modifier against certain damage types).",
+     "A few instincts also have an anathema (Superstition, Decay). Break it and you lose that instinct's abilities until you spend 1 day of downtime re-centering."
+    ]
+   },
+   {
+    "h": "4. Built in",
+    "list": [
+     "**3rd:** +5 ft Speed, +10 ft while raging.",
+     "**5th:** expert weapons, and critical specialization effects on melee hits while raging.",
+     "**7th:** master Fortitude, and successes on Fortitude saves become critical successes.",
+     "**11th:** Quick-Tempered also boosts your first Strike of the fight by your Rage damage."
+    ]
    }
   ],
   "turn": [
@@ -745,6 +1127,39 @@
    "{feats/sudden-charge|Sudden Charge}: two moves and a Strike for 2 actions.",
    "{feats/raging-intimidation|Raging Intimidation}: Demoralize while raging.",
    "{feats/moment-of-clarity|Moment of Clarity}: use concentrate actions for a turn while raging."
+  ],
+  "terms": [
+   {
+    "n": "Rage",
+    "tr": "rage",
+    "t": "Your combat mode. Abilities with the rage trait can only be used while raging and end when the rage ends."
+   },
+   {
+    "n": "Instinct",
+    "t": "The source of your rage (an animal spirit, a dragon, pure fury, a giant, an ancestor…). It changes your rage, gives resistances at 9th level and unlocks its own feats."
+   },
+   {
+    "n": "Anathema",
+    "t": "Something your instinct forbids. Only a few instincts have one (Superstition: no casting spells or using spell items; Decay: no stopping decay). Break it and you lose the instinct's abilities until you spend a day re-centering."
+   },
+   {
+    "n": "Concentrate",
+    "tr": "concentrate",
+    "t": "Actions that need mental focus, like casting most spells. You can't use them while raging unless they also have the rage trait."
+   },
+   {
+    "n": "Temporary Hit Points",
+    "t": "Extra HP that are lost first and don't stack: you keep the higher amount. They vanish when the effect ends."
+   },
+   {
+    "n": "Flourish",
+    "tr": "flourish",
+    "t": "A demanding move. You can use only one flourish action per turn."
+   },
+   {
+    "n": "Critical specialization",
+    "t": "A weapon group's bonus effect on a critical hit (knocking prone, bleeding, pushing…). Barbarians get it while raging from 5th level."
+   }
   ]
  },
  "bard": {
@@ -762,20 +1177,31 @@
   ],
   "how": [
    {
-    "h": "Compositions",
-    "t": "Compositions are special spells you perform. {spells/courageous-anthem|Courageous Anthem} is a composition cantrip: 1 action, free to cast as often as you like, giving you and your allies +1 to attack rolls, damage and saves against fear until your next turn. You can only have one composition going at a time, and you can cast only one composition per turn."
+    "h": "1. Composition cantrips (free, every turn)",
+    "list": [
+     "{spells/courageous-anthem|Courageous Anthem} (1 action): you and allies within 60 feet get **+1 to attack rolls, damage rolls and saves against fear** for 1 round.",
+     "Casting it costs nothing, so most bards cast it at the start of every turn.",
+     "Only one composition per turn and one at a time."
+    ]
    },
    {
-    "h": "Focus spells",
-    "t": "{spells/counter-performance|Counter Performance} is a focus spell: a reaction that lets allies use your Performance check instead of their save against sound or sight effects. Focus spells cost Focus Points (you start with 1) and Refocus brings them back."
+    "h": "2. Focus spells",
+    "list": [
+     "{spells/counter-performance|Counter Performance} (reaction, 1 Focus Point): when you or an ally within 60 feet saves against a sound or sight effect, roll Performance; everyone in the area uses the better of the save and your roll.",
+     "You start with 1 Focus Point. Refocus (10 minutes) gets 1 back; daily preparations refill them."
+    ]
    },
    {
-    "h": "Spells",
-    "t": "You're a spontaneous occult caster with a full set of slots. The occult list is great at enchantment, illusion, fear and some healing. From 3rd level, signature spells can be cast at any rank you have."
+    "h": "3. Spell slots",
+    "list": [
+     "Spontaneous occult caster: 2 first-rank slots at 1st level, 3 per rank later, and 5 cantrips.",
+     "Your repertoire starts with 2 first-rank spells (plus one from your muse). You learn more each level.",
+     "**3rd:** signature spells let you heighten some spells without learning them again."
+    ]
    },
    {
-    "h": "Muse",
-    "t": "Your muse is your source of inspiration. It gives you a 1st-level bard feat and opens up later feats."
+    "h": "4. Your muse",
+    "t": "Your muse gives a 1st-level feat and spell, and opens up later feats (Enigma, Maestro, Polymath, Trickster, Warrior, Zoophonia)."
    }
   ],
   "turn": [
@@ -843,6 +1269,44 @@
    "{feats/lingering-composition|Lingering Composition}: make a composition last several rounds (free for maestros).",
    "{feats/hymn-of-healing|Hymn of Healing}: a healing composition over several rounds.",
    "{feats/reach-spell|Reach Spell}: cast spells from farther away."
+  ],
+  "terms": [
+   {
+    "n": "Occult spells",
+    "t": "The bard's spell list: minds, illusions, fear, emotions, the unexplained, plus some healing."
+   },
+   {
+    "n": "Spontaneous casting",
+    "t": "You know a fixed list of spells (your **repertoire**) and choose which one to cast when you use a slot, instead of choosing in the morning."
+   },
+   {
+    "n": "Composition",
+    "tr": "composition",
+    "t": "A spell you perform. Only one composition per turn, and only one active at a time: a new one ends the old one."
+   },
+   {
+    "n": "Cantrip",
+    "tr": "cantrip",
+    "t": "A spell you can cast as often as you like. It's automatically as strong as half your level, rounded up."
+   },
+   {
+    "n": "Focus spell and Focus Points",
+    "tr": "focus",
+    "t": "Special class spells paid with Focus Points instead of slots. You start with 1 point; Refocus (10 minutes) gets 1 back."
+   },
+   {
+    "n": "Signature spells",
+    "t": "From 3rd level, one spell per rank that you can cast in any higher slot to make it stronger."
+   },
+   {
+    "n": "Muse",
+    "t": "Your source of inspiration. It gives you a 1st-level bard feat, an extra spell, and unlocks muse feats."
+   },
+   {
+    "n": "Auditory and visual",
+    "tr": "auditory",
+    "t": "Auditory effects only work on targets that can hear; visual effects only on targets that can see."
+   }
   ]
  },
  "champion": {
@@ -860,20 +1324,39 @@
   ],
   "how": [
    {
-    "h": "Champion's aura",
-    "t": "You have a 15-foot aura around you. It's the range of your champion's reaction and several other abilities, so stay close to your friends."
+    "h": "1. Champion's aura",
+    "list": [
+     "A **15-foot emanation** around you, always on. You can suppress or resume it with 1 action.",
+     "It's the range of your reaction, so stay within 15 feet of your allies."
+    ]
    },
    {
-    "h": "Champion's reaction",
-    "t": "Your cause gives you a reaction. For most causes, when an enemy damages an ally in your aura, the ally gets resistance equal to 2 + your level against that hit, and something bad happens to the enemy. For example, {actions/retributive-strike|Retributive Strike} (Justice) also lets you Strike the attacker if it's in reach."
+    "h": "2. Champion's reaction",
+    "t": "Most causes trigger when **an enemy damages an ally, and both are in your aura**:",
+    "list": [
+     "The ally gets **resistance to all damage equal to 2 + your level** against that hit.",
+     "**Justice** ({actions/retributive-strike|Retributive Strike}): and if the enemy is in your reach, you Strike it.",
+     "**Liberation** ({actions/liberating-step|Liberating Step}): also works when the ally is grabbed or restrained; the ally can try to break free and Step for free.",
+     "**Redemption** ({actions/glimpse-of-redemption|Glimpse of Redemption}): the enemy chooses: the ally takes no damage, or the ally gets the resistance and the enemy is enfeebled 2.",
+     "**Grandeur** ({actions/flash-of-grandeur|Flash of Grandeur}): the attacker is lit up by revealing light.",
+     "**Obedience** ({actions/iron-command|Iron Command}): triggers when an enemy hurts you: it kneels (falls prone) or takes mental damage."
+    ]
    },
    {
-    "h": "Devotion spells",
-    "t": "You get a focus spell: {spells/lay-on-hands|Lay on Hands} (heal with a touch, and the ally gets +2 AC for a round), {spells/touch-of-the-void|Touch of the Void}, or {spells/shields-of-the-spirit|Shields of the Spirit}. Focus Points come back with 10 minutes of Refocus."
+    "h": "3. Devotion spells",
+    "list": [
+     "{spells/lay-on-hands|Lay on Hands}: heal 6 HP by touch (more when heightened), and an ally also gets +2 AC for 1 round.",
+     "{spells/shields-of-the-spirit|Shields of the Spirit}: Raise a Shield and allies in your aura get +1 AC, and attackers take spirit damage.",
+     "Each cast costs 1 Focus Point; Refocus (10 minutes) gets 1 back."
+    ]
    },
    {
-    "h": "Deity and cause",
-    "t": "Your god gives you a skill, edicts and anathema. Your cause (Justice, Liberation, Redemption and others) adds more and decides your reaction. Some causes need a holy or an unholy god."
+    "h": "4. Blessing of the devoted (3rd level)",
+    "list": [
+     "**Blessed Armament:** a weapon gets critical specialization and a property rune you pick each day.",
+     "**Blessed Shield:** your shield gets a reinforcing rune that keeps up with your level.",
+     "**Blessed Swiftness:** +5 ft Speed, and allies moving in your aura get +2 to defenses against reactions they provoke."
+    ]
    }
   ],
   "turn": [
@@ -946,6 +1429,47 @@
    "{feats/defensive-advance|Defensive Advance}: Raise a Shield, Stride and Strike for 2 actions.",
    "{feats/deitys-domain|Deity's Domain}: a domain spell from your god.",
    "{feats/desperate-prayer|Desperate Prayer}: a free Focus Point once a day when you're out."
+  ],
+  "terms": [
+   {
+    "n": "Deity",
+    "t": "The god you serve. It gives you a trained skill, edicts (things to do) and anathema (things you must not do)."
+   },
+   {
+    "n": "Cause",
+    "t": "Your personal mission (Justice, Liberation, Obedience, Grandeur, Redemption, Desecration, Iniquity). It adds rules to your code and decides your champion's reaction."
+   },
+   {
+    "n": "Sanctification",
+    "t": "Whether you are **holy**, **unholy** or neither, set by your deity. Some causes need one or the other."
+   },
+   {
+    "n": "Holy / unholy",
+    "tr": "holy",
+    "t": "Holy effects hurt unholy creatures more (and the other way round). Many fiends and undead have weakness to holy."
+   },
+   {
+    "n": "Sanctified",
+    "tr": "sanctified",
+    "t": "If you're holy or unholy, your actions and spells with this trait gain the same trait."
+   },
+   {
+    "n": "Champion's aura",
+    "t": "A 15-foot emanation around you. It's the range of your champion's reaction and other champion abilities."
+   },
+   {
+    "n": "Champion's reaction",
+    "t": "Your cause's reaction. Most protect an ally in your aura who is being hurt."
+   },
+   {
+    "n": "Devotion spell",
+    "tr": "focus",
+    "t": "A focus spell from your god (Lay on Hands, Touch of the Void or Shields of the Spirit). Costs 1 Focus Point."
+   },
+   {
+    "n": "Anathema and atonement",
+    "t": "Break your god's or your cause's anathema too often and you lose your divine powers until you atone."
+   }
   ]
  },
  "commander": {
@@ -963,20 +1487,37 @@
   ],
   "how": [
    {
-    "h": "Your banner",
-    "t": "Your commander's banner (on a pole, a weapon or a shield, or strapped to your back) gives you and allies within 30 feet **+1 to Will saves and DCs against fear**. Many tactics only reach allies inside that 30-foot aura, and some need you to be holding it."
+    "h": "1. Your banner",
+    "list": [
+     "30-foot aura: +1 to Will saves and DCs against fear for you and allies.",
+     "Many tactics only reach squadmates inside the banner's aura.",
+     "If your banner is destroyed or stolen, allies in the aura become frightened 1."
+    ]
    },
    {
-    "h": "Tactics",
-    "t": "Your folio holds five tactics; each morning you prepare three and drill 2 + your Intelligence modifier allies, your **squadmates**. Using a tactic costs your actions and signals your squadmates to react: {actions/strike-hard|Strike Hard!} has one ally Strike as a reaction, {actions/gather-to-me|Gather to Me!} lets everyone Stride to you, {actions/pincer-attack|Pincer Attack} has them Step and leaves an enemy off-guard. Each ally can respond to only one tactic per round."
+    "h": "2. Preparing tactics",
+    "list": [
+     "Your folio holds 5 tactics. Each morning you prepare 3 and drill **2 + Intelligence modifier** allies as squadmates (you count as one too, for free).",
+     "Better tactics unlock at 7th (expert), 15th (master) and 19th (legendary)."
+    ]
    },
    {
-    "h": "Drilled Reactions",
-    "t": "Once per round, one ally responding to your tactic gets an extra reaction just for it, so they don't have to give up their own Shield Block or Reactive Strike."
+    "h": "3. Using a tactic",
+    "t": "You spend the actions; your squadmates react:",
+    "list": [
+     "{actions/strike-hard|Strike Hard!}: one squadmate in the aura makes a Strike as a reaction.",
+     "{actions/gather-to-me|Gather to Me!} (1 action): every squadmate Strides as a reaction, ending inside your banner's aura.",
+     "{actions/pincer-attack|Pincer Attack} (1 action): squadmates Step; a foe next to one of them is off-guard to all of you until your next turn.",
+     "Each ally can respond to **only one tactic per round**, and you can't Ready a tactic."
+    ]
    },
    {
-    "h": "Intelligence",
-    "t": "Your key attribute is Intelligence. It sets your class DC and how many squadmates you can drill."
+    "h": "4. Drilled Reactions",
+    "t": "{classfeatures/drilled-reactions|Drilled Reactions}: once per round, one ally responding to your tactic gets an extra reaction for it, so they keep their own Shield Block or Reactive Strike."
+   },
+   {
+    "h": "5. Intelligence",
+    "t": "Your key attribute. It sets your class DC and how many squadmates you can drill."
    }
   ],
   "turn": [
@@ -1013,6 +1554,34 @@
    "{feats/combat-assessment|Combat Assessment}: Strike and Recall Knowledge in one action.",
    "{feats/plant-banner|Plant Banner}: plant your banner to give allies temporary Hit Points.",
    "{feats/officers-medical-training|Officer's Medical Training}: Medicine using Intelligence."
+  ],
+  "terms": [
+   {
+    "n": "Commander's banner",
+    "t": "Your flag (on a pole, weapon or shield, or on your back). While it's visible and with you, you and allies within 30 feet get +1 to Will saves and DCs against fear."
+   },
+   {
+    "n": "Tactic",
+    "tr": "tactic",
+    "t": "An order you signal to your allies so they act right away, usually with a reaction. Each ally can respond to only one tactic per round."
+   },
+   {
+    "n": "Squadmate",
+    "t": "An ally you drilled with this morning: up to 2 + your Intelligence modifier of them. Only squadmates can respond to your tactics, and they can always refuse."
+   },
+   {
+    "n": "Folio",
+    "t": "Your book of tactics: 5 at 1st level. Each morning you prepare 3 of them."
+   },
+   {
+    "n": "Brandish",
+    "tr": "brandish",
+    "t": "Tactics where you wave your banner. You must hold it (or the weapon it's on), and you can't use free actions or reactions those tactics give you."
+   },
+   {
+    "n": "Drilled Reactions",
+    "t": "Once per round, one ally responding to your tactic gets an extra reaction just for it."
+   }
   ]
  },
  "druid": {
@@ -1030,16 +1599,30 @@
   ],
   "how": [
    {
-    "h": "Prepared primal spells",
-    "t": "Each morning you choose which primal spells go into your slots, from all the common primal spells. Your key attribute is Wisdom."
+    "h": "1. Prepared primal spells",
+    "list": [
+     "Each morning prepare **5 cantrips and 2 first-rank spells** (3 per rank later) from all common primal spells.",
+     "Your key attribute is Wisdom."
+    ]
    },
    {
-    "h": "Order",
-    "t": "Your druidic order gives you a trained skill, a druid feat and an **order spell**, a focus spell that costs a Focus Point (you start with 1, and 10 minutes of Refocus brings it back). It also adds its own anathema."
+    "h": "2. Your order",
+    "list": [
+     "Gives a trained skill, a druid feat, an **order spell** and its own anathema.",
+     "Order spells cost 1 Focus Point. You start with 1; Refocus gets 1 back.",
+     "Examples: Animal (an animal companion), Leaf (a leshy familiar), Untamed ({spells/untamed-form|Untamed Form}: turn into a beast), Storm, Flame, Wave."
+    ]
    },
    {
-    "h": "Anathema",
-    "t": "All druids avoid despoiling natural places, using more natural resources than they need, and teaching the Wildsong (the druids' secret language) to outsiders. Break these and you lose your druid magic until you atone."
+    "h": "3. Anathema",
+    "list": [
+     "All druids: don't despoil natural places, don't take more from nature than you need, don't teach Wildsong to outsiders.",
+     "Your order adds more. Break them and you lose your druid spellcasting and order until you atone."
+    ]
+   },
+   {
+    "h": "4. Shield Block",
+    "t": "Druids start with {feats/shield-block|Shield Block}: Raise a Shield, then use the reaction to let your shield take some of a hit's damage."
    }
   ],
   "turn": [
@@ -1117,6 +1700,38 @@
    "{feats/widen-spell|Widen Spell}: bigger areas for your spells.",
    "{feats/reach-spell|Reach Spell}: cast from farther away.",
    "{feats/animal-companion|Animal Companion} or {feats/leshy-familiar|Leshy Familiar}, depending on your order."
+  ],
+  "terms": [
+   {
+    "n": "Primal spells",
+    "t": "Nature's spell list: elements, weather, plants, animals, healing."
+   },
+   {
+    "n": "Prepared casting",
+    "t": "Each morning you put specific spells into your slots. A slot casts only the spell you put in it."
+   },
+   {
+    "n": "Order",
+    "t": "Your druid circle (Animal, Flame, Leaf, Stone, Storm, Untamed, Wave…). It gives a skill, a druid feat, an order spell and extra anathema."
+   },
+   {
+    "n": "Order spell",
+    "tr": "focus",
+    "t": "A focus spell from your order. Costs 1 Focus Point; Refocus (10 minutes) gets one back."
+   },
+   {
+    "n": "Anathema",
+    "t": "Acts forbidden to all druids: despoiling natural places, using more natural resources than you need, teaching Wildsong to non-druids. Repeat them and you lose your druid powers until you atone."
+   },
+   {
+    "n": "Wildsong",
+    "t": "The druids' secret language."
+   },
+   {
+    "n": "Polymorph and battle form",
+    "tr": "polymorph",
+    "t": "Spells that change your shape (like Untamed Form). In a battle form you use the form's attack and AC numbers and can't cast spells."
+   }
   ]
  },
  "exemplar": {
@@ -1134,20 +1749,28 @@
   ],
   "how": [
    {
-    "h": "Divine spark and ikons",
-    "t": "You choose **three ikons** at 1st level: weapons, worn items or body marks. Your divine spark lives in one of them at a time and gives that ikon's **immanence**, a passive bonus like extra spirit damage on Strikes. {actions/shift-immanence|Shift Immanence} (1 action, once a round) moves the spark to another ikon."
+    "h": "1. Ikons and your spark",
+    "list": [
+     "Pick **3 ikons** at 1st level. Take at least one weapon ikon.",
+     "Your spark lives in one ikon. That ikon's **immanence** is on; the other two are just normal items.",
+     "{actions/shift-immanence|Shift Immanence} (1 action, once per round, free on initiative) moves the spark."
+    ]
    },
    {
-    "h": "Sparking Transcendence",
-    "t": "Each ikon also has a **transcendence** action, a mighty deed such as a sweeping attack or a leap. You can use one per round, with the spark in that ikon; afterwards the spark is thrown out and lands in another ikon of your choice. Juggling the spark between ikons is the heart of the class."
+    "h": "2. Sparking Transcendence",
+    "list": [
+     "The ikon holding your spark can use its **transcendence action** (for example, a sweeping attack or a huge leap). You must be holding or wearing that ikon.",
+     "Only **once per round**.",
+     "Afterwards the spark is thrown out and lands in **another ikon you choose**, so the next turn you have a different immanence and a different transcendence ready."
+    ]
    },
    {
-    "h": "Humble Strikes",
-    "t": "Simple weapons deal one die size more damage in your hands, so a humble spear or club is a fine choice."
+    "h": "3. Humble Strikes",
+    "t": "Simple weapons get one bigger damage die in your hands (d6 → d8), so a spear or club is a fine choice."
    },
    {
-    "h": "Epithets",
-    "t": "At 3rd, 7th and 15th level you gain epithets, titles from your growing legend that add abilities."
+    "h": "4. Epithets",
+    "t": "**3rd:** a root epithet (a skill plus an effect after each transcendence). **7th** and **15th:** more epithets with stronger effects."
    }
   ],
   "turn": [
@@ -1221,6 +1844,39 @@
    "{feats/sanctified-soul|Sanctified Soul}: become holy or unholy to strike your foes harder.",
    "{feats/twin-stars|Twin Stars}: split a one-handed weapon ikon into a pair.",
    "{feats/vow-of-mortal-defiance|Vow of Mortal Defiance}: swear to bring down a holy or unholy foe."
+  ],
+  "terms": [
+   {
+    "n": "Divine spark",
+    "t": "A small piece of godhood inside you. It sits in one ikon at a time and powers it."
+   },
+   {
+    "n": "Ikon",
+    "tr": "ikon",
+    "t": "One of your three sacred items or body features. Each has a passive **immanence** and an active **transcendence**. Body ikons can't be taken from you."
+   },
+   {
+    "n": "Immanence",
+    "t": "The ikon's always-on effect, active only while your spark is in that ikon (for example extra spirit damage on a weapon)."
+   },
+   {
+    "n": "Transcendence",
+    "tr": "transcendence",
+    "t": "The ikon's big action. Using it is called **Sparking Transcendence**: once per round, and afterwards your spark jumps to another ikon of your choice."
+   },
+   {
+    "n": "Shift Immanence",
+    "t": "1 action, once per round: move your spark into another ikon. Free when you roll initiative."
+   },
+   {
+    "n": "Spirit damage",
+    "tr": "spirit",
+    "t": "Damage to the soul. Many exemplar abilities deal it."
+   },
+   {
+    "n": "Epithet",
+    "t": "A title from your legend, gained at 3rd, 7th and 15th level. It adds a skill and a bonus effect after you Spark Transcendence."
+   }
   ]
  },
  "guardian": {
@@ -1238,20 +1894,38 @@
   ],
   "how": [
    {
-    "h": "Guardian's armor",
-    "t": "In medium or heavy armor you have **resistance to physical damage** equal to 1 + half your level, and you can sleep in it."
+    "h": "1. Guardian's armor",
+    "list": [
+     "In **medium or heavy armor**: resistance to physical damage equal to **1 + half your level**.",
+     "You can sleep in medium and heavy armor without penalty."
+    ]
    },
    {
-    "h": "Taunt",
-    "t": "{actions/taunt|Taunt} (1 action) marks an enemy within 30 feet. If it attacks your allies without including you, it takes a penalty, so most enemies come for you instead."
+    "h": "2. Taunt (1 action)",
+    "t": "{actions/taunt|Taunt} an enemy within 30 feet. Until the start of your next turn:",
+    "list": [
+     "If it takes a hostile action that includes your allies **but not you**, it gets **−1 to that action's attack rolls and DCs** and is **off-guard** until its next turn.",
+     "Only one taunted enemy at a time. Even mindless creatures are affected."
+    ]
    },
    {
-    "h": "Intercept Attack",
-    "t": "{actions/intercept-attack|Intercept Attack} (reaction): when an ally within 10 feet takes physical damage, you Step next to them and take the damage instead, with your resistance. Against your taunted enemy it reaches 15 feet."
+    "h": "3. Intercept Attack (reaction)",
+    "t": "{actions/intercept-attack|Intercept Attack}: when an ally within 10 feet takes physical damage:",
+    "list": [
+     "Step to a space next to them and **take the damage instead**, using your own resistances.",
+     "If the damage came from your taunted enemy, the ally can be 15 feet away, and you can Stride instead of Step."
+    ]
    },
    {
-    "h": "Ever Ready",
-    "t": "When you roll initiative you get a reaction right away, for guardian reactions only, so you can protect someone before your first turn."
+    "h": "4. Extra reactions",
+    "list": [
+     "**Ever Ready (1st):** when you roll initiative you get a reaction right away, for guardian reactions only.",
+     "**Reaction Time (7th):** an extra guardian-only reaction at the start of each of your turns (Shield Block counts)."
+    ]
+   },
+   {
+    "h": "5. Hard to kill",
+    "t": "**3rd:** Diehard (you die at dying 5), and once a day, when you'd go to dying 3 or more, you stay at dying 2."
    }
   ],
   "turn": [
@@ -1283,6 +1957,36 @@
    "{feats/bodyguard|Bodyguard}: pick an ally each day to guard extra well.",
    "{feats/shoulder-check|Shoulder Check}: attack with your armor, no free hand needed.",
    "{feats/reactive-shield|Reactive Shield}: raise your shield as a reaction."
+  ],
+  "terms": [
+   {
+    "n": "Taunt",
+    "t": "1 action: pick an enemy within 30 feet. Until your next turn it's punished for attacking anyone but you."
+   },
+   {
+    "n": "Taunted enemy",
+    "t": "The one creature you Taunted. Only one at a time; a new Taunt ends the old one."
+   },
+   {
+    "n": "Intercept Attack",
+    "t": "Your reaction: step in front of an ally and take a physical hit for them."
+   },
+   {
+    "n": "Resistance",
+    "t": "Damage of that type is reduced by the listed number. Guardians resist physical damage (bludgeoning, piercing, slashing) in medium or heavy armor."
+   },
+   {
+    "n": "Guardian reactions",
+    "t": "Reactions that come from guardian feats and features. You get extra reactions that work only for these."
+   },
+   {
+    "n": "Shield Block",
+    "t": "Reaction with a raised shield: the shield takes damage first, reduced by its Hardness."
+   },
+   {
+    "n": "Dying and Diehard",
+    "t": "At 0 HP you're dying; you die at dying 4 (dying 5 with Diehard, which guardians get at 3rd level)."
+   }
   ]
  },
  "gunslinger": {
@@ -1300,16 +2004,35 @@
   ],
   "how": [
    {
-    "h": "Guns and crossbows",
-    "t": "You start **expert** with simple and martial firearms and crossbows. {classfeatures/slingers-precision|Slinger's Precision} adds damage: +1d4 precision with single-shot firearms or +2 with crossbows."
+    "h": "1. Shooting",
+    "list": [
+     "Expert with simple and martial firearms and crossbows (trained with advanced ones).",
+     "{classfeatures/slingers-precision|Slinger's Precision}: **+1d4 precision damage** with single-shot firearms, or **+2** with crossbows."
+    ]
    },
    {
-    "h": "Reloading",
-    "t": "Most guns and crossbows must be reloaded (an Interact action) after each shot. Your way gives you a **slinger's reload**: a reload combined with something useful, like taking cover or moving."
+    "h": "2. Reloading",
+    "list": [
+     "Most guns and crossbows are **reload 1**: after each shot, 1 Interact action to load again.",
+     "So a basic turn is **Strike, reload, Strike** (the second shot at −5).",
+     "Your **slinger's reload** combines the reload with something useful. Drifter: {actions/reloading-strike|Reloading Strike} (melee Strike + reload). Sniper: {actions/covered-reload|Covered Reload} (Take Cover or Hide + reload)."
+    ]
    },
    {
-    "h": "Ways and deeds",
-    "t": "Your way is your fighting style. It gives you a skill, a slinger's reload, and **deeds**: signature moves, with more at 9th and 15th level."
+    "h": "3. Deeds",
+    "list": [
+     "An initial deed at 1st level, usually used when you roll initiative.",
+     "Sniper: {actions/one-shot-one-kill|One Shot, One Kill} (roll Stealth for initiative, first hit +1d6 precision). Pistolero: {actions/ten-paces|Ten Paces} (+2 initiative, draw, free Step). Drifter: {actions/into-the-fray|Into the Fray} (draw both weapons, free Stride).",
+     "Advanced deeds at 9th level, greater deeds at 15th."
+    ]
+   },
+   {
+    "h": "4. Built in",
+    "list": [
+     "**3rd:** Stubborn: expert Will, and a second chance to shake off effects that would control you.",
+     "**5th:** master with simple and martial firearms and crossbows; expert with everything else.",
+     "**7th:** master Perception, weapon specialization."
+    ]
    }
   ],
   "turn": [
@@ -1377,6 +2100,48 @@
    "{feats/cover-fire|Cover Fire}: shoot to make an enemy take cover.",
    "{feats/hit-the-dirt|Hit the Dirt!}: leap away from a ranged attack.",
    "{feats/sword-and-pistol|Sword and Pistol}: mix melee and shots (drifter)."
+  ],
+  "terms": [
+   {
+    "n": "Firearms and crossbows",
+    "t": "Your main weapons. You're expert with simple and martial ones from 1st level."
+   },
+   {
+    "n": "Reload",
+    "tr": "reload",
+    "t": "How many Interact actions it takes to reload after each shot. **Reload 1** means 1 action; most guns and crossbows need it."
+   },
+   {
+    "n": "Way",
+    "t": "Your gunslinging style (Drifter, Pistolero, Sniper, Spellshot, Triggerbrand, Vanguard). It gives a skill, a slinger's reload and deeds."
+   },
+   {
+    "n": "Slinger's reload",
+    "t": "Your way's special reload: one action that reloads and does something else (Strike in melee, Hide, Demoralize…)."
+   },
+   {
+    "n": "Deed",
+    "t": "A signature move from your way: an initial deed at 1st level, advanced at 9th, greater at 15th."
+   },
+   {
+    "n": "Fatal",
+    "tr": "fatal",
+    "t": "On a critical hit the weapon's damage die becomes the listed die, and you add one more die. Many guns have it."
+   },
+   {
+    "n": "Concussive",
+    "tr": "concussive",
+    "t": "Uses the target's weaker resistance, piercing or bludgeoning."
+   },
+   {
+    "n": "Capacity and repeating",
+    "tr": "capacity",
+    "t": "Guns with several loaded barrels or a magazine: you can shoot more times before a full reload."
+   },
+   {
+    "n": "Precision damage",
+    "t": "Extra damage from aiming at weak spots. Creatures without vital spots (like oozes) are immune to it."
+   }
   ]
  },
  "inventor": {
@@ -1394,20 +2159,39 @@
   ],
   "how": [
    {
-    "h": "Your innovation",
-    "t": "Your masterpiece is a **weapon**, a suit of **armor**, a **construct** companion or a **light mortar**. It's always your level, you pick modifications for it, and you get a powerful breakthrough modification at 7th level."
+    "h": "1. Your innovation",
+    "list": [
+     "**Armor:** a medium armor suit with gadgets; good for front-liners.",
+     "**Weapon:** a weapon with built-in tricks.",
+     "**Construct:** a mechanical companion that fights beside you (Command it: 1 action, it takes 2).",
+     "**Light mortar:** a small siege weapon you deploy and fire."
+    ]
    },
    {
-    "h": "Overdrive",
-    "t": "{actions/overdrive|Overdrive} (1 action, once a round) is a Crafting check. On a success your Strikes deal extra damage equal to half your Intelligence modifier for a minute, or your whole modifier on a critical success. On a failure you get just 1 extra fire damage, and a critical failure hurts you."
+    "h": "2. Overdrive (1 action, once per round)",
+    "t": "{actions/overdrive|Overdrive}: roll Crafting against a standard DC for your level:",
+    "list": [
+     "**Critical success:** Strikes deal **+Intelligence modifier** damage for 1 minute.",
+     "**Success:** Strikes deal **+half your Intelligence modifier** for 1 minute.",
+     "**Failure:** +1 fire damage on Strikes for 1 minute.",
+     "**Critical failure:** you take fire damage equal to half your level, and can't Overdrive for 1d4 rounds.",
+     "When it ends, you can't Overdrive again for 1 minute."
+    ]
    },
    {
-    "h": "Unstable actions",
-    "t": "Some innovation actions are **unstable**, like {actions/explode|Explode}, which blasts everything within 5 feet. They're strong, but after using one, the next one is risky until you've had time to tune your innovation."
+    "h": "3. Explode (2 actions, unstable)",
+    "list": [
+     "{actions/explode|Explode}: everyone within 5 feet of you (or of your construct) takes **2d6 fire damage** at 1st–2nd level, **+1d6 per level after**, basic Reflex save against your class DC.",
+     "Then the unstable flat check (DC 15): on a failure, no more unstable actions until you spend 10 minutes retuning your innovation."
+    ]
    },
    {
-    "h": "Intelligence",
-    "t": "Your key attribute is Intelligence: it drives Overdrive, your class DC and your Crafting."
+    "h": "4. Built in",
+    "list": [
+     "**3rd:** expert Crafting and +1 Overdrive damage; Reconfigure lets you swap a modification with a day of downtime.",
+     "**7th:** breakthrough modification, master Overdrive, weapon specialization.",
+     "**15th:** revolutionary modification."
+    ]
    }
   ],
   "turn": [
@@ -1465,6 +2249,34 @@
    "{feats/variable-core|Variable Core}: change Explode's damage type.",
    "{feats/explosive-leap|Explosive Leap}: an explosion that launches you through the air.",
    "{feats/tamper|Tamper}: sabotage an enemy's weapon or armor."
+  ],
+  "terms": [
+   {
+    "n": "Innovation",
+    "t": "Your masterpiece: a suit of armor, a weapon, a construct companion or a light mortar. It's your level and has no price; if destroyed you can rebuild it with a day of work."
+   },
+   {
+    "n": "Modification",
+    "tr": "modification",
+    "t": "Upgrades to your innovation. You get an initial one at 1st level, a breakthrough one at 7th and a revolutionary one at 15th."
+   },
+   {
+    "n": "Overdrive",
+    "t": "1 action, once a round: a Crafting check that makes your Strikes deal extra damage for 1 minute."
+   },
+   {
+    "n": "Unstable",
+    "tr": "unstable",
+    "t": "Risky actions (like Explode). Right after using one, roll a DC 15 flat check (DC 13 if you're legendary in Crafting). On a failure you can't use unstable actions again until you spend 10 minutes retuning your innovation; on a critical failure you also take fire damage equal to your level."
+   },
+   {
+    "n": "Explode",
+    "t": "2 actions: your innovation blasts everyone in a 5-foot emanation (basic Reflex save). It's unstable."
+   },
+   {
+    "n": "Construct companion",
+    "t": "A minion: it acts only when you Command it (1 action, for its 2 actions)."
+   }
   ]
  },
  "investigator": {
@@ -1482,20 +2294,30 @@
   ],
   "how": [
    {
-    "h": "Devise a Stratagem",
-    "t": "{actions/devise-a-stratagem|Devise a Stratagem} (1 action, once a round) lets you roll your d20 **before** you attack. Your first Strike against that enemy this round uses that roll, and you can add Intelligence instead of Strength or Dexterity (with an agile or finesse melee weapon, or a ranged weapon). If the roll is bad, do something else with your turn."
+    "h": "1. Devise a Stratagem (1 action, once per round)",
+    "t": "{actions/devise-a-stratagem|Devise a Stratagem}: pick a creature you can see and roll a d20 now. Then choose:",
+    "list": [
+     "**Attack stratagem:** your first Strike against that creature before your next turn **uses this d20 roll** instead of rolling, and adds **Intelligence** instead of Strength or Dexterity. Melee and thrown weapons must be agile or finesse.",
+     "**Skill stratagem:** you can't Strike it this turn, but get +1 to your next Int, Wis or Cha skill check or Perception check involving it.",
+     "It's **free** (no action) if the creature is connected to one of your active investigations.",
+     "Tip: a low roll? Don't attack; do something else with your actions."
+    ]
    },
    {
-    "h": "Strategic Strike",
-    "t": "A Strike that uses your stratagem deals **1d6 extra precision damage**, growing to 5d6 at 17th level."
+    "h": "2. Strategic Strike",
+    "t": "{classfeatures/strategic-strike|Strategic Strike}: when the stratagem Strike uses Intelligence, add **1d6 precision damage** (2d6 at 5th, 3d6 at 9th, 4d6 at 13th, 5d6 at 17th)."
    },
    {
-    "h": "On the case",
-    "t": "Pursue a Lead marks something you're investigating for a bonus on related checks, and Clue In (a reaction) passes that bonus to an ally. If an enemy is part of your case, Devise a Stratagem on it is free."
+    "h": "3. Pursue a Lead and Clue In",
+    "list": [
+     "{actions/pursue-a-lead|Pursue a Lead} (1 minute, once per 10 minutes): study a clue; if there's a bigger mystery, open an **investigation**. Up to 2 at once.",
+     "While investigating: +1 to Perception and skill checks that help answer its question.",
+     "{actions/clue-in|Clue In} (reaction, once per 10 minutes): give that bonus to an ally's check."
+    ]
    },
    {
-    "h": "Methodology",
-    "t": "Your methodology is how you investigate. It gives you a skill and special tools (see below)."
+    "h": "4. Methodology",
+    "t": "Your methodology gives skills and a feat; at 3rd level Keen Recollection adds your level to untrained Recall Knowledge checks, and Skillful Lessons gives an extra skill feat at every odd level."
    }
   ],
   "turn": [
@@ -1558,6 +2380,33 @@
    "{feats/known-weaknesses|Known Weaknesses}: Recall Knowledge as part of your stratagem.",
    "{feats/takedown-expert|Takedown Expert}: use Intelligence with more weapons.",
    "{feats/thats-odd|That's Odd}: notice something unusual in every new room."
+  ],
+  "terms": [
+   {
+    "n": "Devise a Stratagem",
+    "t": "1 action, once a round: roll a d20 **in advance** for your next Strike against one creature, and use Intelligence for that attack."
+   },
+   {
+    "n": "Fortune",
+    "tr": "fortune",
+    "t": "Effects that let you roll twice or use a set roll. Only one fortune effect can apply to a check."
+   },
+   {
+    "n": "Strategic Strike",
+    "t": "Extra precision damage (1d6 at 1st level) when your Strike uses the stratagem roll with Intelligence."
+   },
+   {
+    "n": "Precision damage",
+    "t": "Extra damage from hitting weak spots. Creatures without vital spots (oozes, many constructs) ignore it."
+   },
+   {
+    "n": "Investigation",
+    "t": "A mystery you've opened with Pursue a Lead. You can have **two** at a time and get +1 to checks that help answer them."
+   },
+   {
+    "n": "Methodology",
+    "t": "How you solve cases: Alchemical Sciences, Empiricism, Forensic Medicine or Interrogation. Gives skills and a feat."
+   }
   ]
  },
  "magus": {
@@ -1575,20 +2424,35 @@
   ],
   "how": [
    {
-    "h": "Spellstrike",
-    "t": "{actions/spellstrike|Spellstrike} (2 actions): cast a 1- or 2-action spell that uses an attack roll or a save, and deliver it through a melee Strike. One roll decides both hit and spell. It counts as two attacks for your penalty. Afterwards it needs **recharging**: 1 action, or casting a conflux spell."
+    "h": "1. Spellstrike (2 actions)",
+    "t": "{actions/spellstrike|Spellstrike}: cast a **1- or 2-action spell** that uses a spell attack or a saving throw, and put it into a melee Strike:",
+    "list": [
+     "**Spell attack spells:** your Strike's roll decides both. Hit = both hit; critical hit = both crit.",
+     "**Saving throw spells:** the target saves normally unless your Strike critically fails (then the spell is lost).",
+     "It counts as **two attacks** for your multiple attack penalty, applied after the Spellstrike.",
+     "Damage from the Strike and the spell is added together for resistances and weaknesses."
+    ]
    },
    {
-    "h": "Arcane Cascade",
-    "t": "{actions/arcane-cascade|Arcane Cascade} (1 action) is a stance: your melee Strikes deal 1 extra damage (more later) and you resist damage from spells a little. Most hybrid studies add a bonus to it."
+    "h": "2. Recharging",
+    "list": [
+     "After Spellstriking you must recharge: **1 action** (concentrate), or cast a **conflux spell**.",
+     "Cantrips are free to Spellstrike with, so a common turn is Spellstrike with a damage cantrip, then recharge."
+    ]
    },
    {
-    "h": "Spells",
-    "t": "You prepare arcane spells from a spellbook, but you only get a few slots. Damage cantrips like {spells/ignition|Ignition} or {spells/gouging-claw|Gouging Claw} are free to Spellstrike every time."
+    "h": "3. Arcane Cascade (1 action, stance)",
+    "list": [
+     "{actions/arcane-cascade|Arcane Cascade}: your melee Strikes deal **+1 force damage** (+2 at 7th, +3 at 15th) and you resist spell damage by the same amount.",
+     "If you cast a spell earlier that turn, the extra damage can take that spell's damage type instead of force."
+    ]
    },
    {
-    "h": "Conflux spells",
-    "t": "Your hybrid study gives you a conflux spell, a focus spell that also recharges Spellstrike."
+    "h": "4. Spells",
+    "list": [
+     "Prepared arcane caster: **5 cantrips and one 1st-rank slot** at 1st level, up to 2 slots per rank later.",
+     "Few slots, so most of your Spellstrikes use cantrips; save slots for big moments."
+    ]
    }
   ],
   "turn": [
@@ -1665,6 +2529,38 @@
    "{feats/arcane-fists|Arcane Fists}: punches as a weapon.",
    "{feats/raise-a-tome|Raise a Tome}: use your spellbook like a shield.",
    "{feats/familiar|Familiar}: a small magical helper."
+  ],
+  "terms": [
+   {
+    "n": "Spellstrike",
+    "t": "Your signature move: cast a spell into a melee Strike, so one attack delivers both."
+   },
+   {
+    "n": "Recharge",
+    "t": "After a Spellstrike you can't use it again until you recharge it: 1 action, or by casting a conflux spell."
+   },
+   {
+    "n": "Arcane Cascade",
+    "tr": "stance",
+    "t": "Your stance (1 action). It lasts until the fight ends or you enter another stance."
+   },
+   {
+    "n": "Conflux spell",
+    "tr": "focus",
+    "t": "Magus focus spells from your hybrid study. Cost 1 Focus Point, and casting one recharges Spellstrike."
+   },
+   {
+    "n": "Hybrid study",
+    "t": "Your fighting style (Inexorable Iron, Laughing Shadow, Sparkling Targe, Starlit Span, Twisting Tree…). It sets your conflux spell and a bonus to Spellstrike or Arcane Cascade."
+   },
+   {
+    "n": "Studious spells",
+    "t": "From 7th level: a few buff spells that let you enter Arcane Cascade for free right after casting them."
+   },
+   {
+    "n": "Spellbook",
+    "t": "You prepare arcane spells from a spellbook, like a wizard, but with far fewer slots."
+   }
   ]
  },
  "monk": {
@@ -1682,20 +2578,33 @@
   ],
   "how": [
    {
-    "h": "Flurry of Blows",
-    "t": "{classfeatures/flurry-of-blows|Flurry of Blows} (1 action, once a turn): two unarmed Strikes. The usual attack penalty applies to each, but you fit three attacks into two actions."
+    "h": "1. Flurry of Blows (1 action, once per turn)",
+    "list": [
+     "{actions/flurry-of-blows|Flurry of Blows}: make **two unarmed Strikes**. Each takes the normal multiple attack penalty.",
+     "So two actions = three attacks (Flurry + Strike). If both Flurry hits land on one target, the damage is combined for resistances."
+    ]
    },
    {
-    "h": "Powerful Fist",
-    "t": "Your fist deals 1d6 instead of 1d4 and doesn't take the penalty for nonlethal attacks."
+    "h": "2. Powerful Fist",
+    "list": [
+     "{classfeatures/powerful-fist|Powerful Fist}: your fist deals **1d6** instead of 1d4.",
+     "No −2 penalty for lethal unarmed attacks."
+    ]
    },
    {
-    "h": "Stances",
-    "t": "Most monks enter a **stance** (1 action) at the start of a fight: {feats/mountain-stance|Mountain Stance} for armor-like AC, {feats/tiger-stance|Tiger Stance} for fast claws, {feats/crane-stance|Crane Stance} for defense, and many more."
+    "h": "3. Stances (1 action)",
+    "list": [
+     "Enter one at the start of a fight: {feats/mountain-stance|Mountain Stance} (+4 AC, no Dexterity to AC, 1d8 falling-stone attacks), {feats/tiger-stance|Tiger Stance} (1d8 claws that can cause bleeding, 10-foot Step), {feats/crane-stance|Crane Stance} (+1 AC, better jumps).",
+     "Only one stance at a time."
+    ]
    },
    {
-    "h": "Unarmored and fast",
-    "t": "You're expert in unarmored defense. From 3rd level you're 10 feet faster when you're not wearing armor. Buy **handwraps of mighty blows** to make your fists magical."
+    "h": "4. Speed and toughness",
+    "list": [
+     "**3rd:** +10 ft Speed when not wearing armor (more every 4 levels), and your unarmed attacks become magical.",
+     "**5th:** expert unarmed attacks and expert Perception.",
+     "**7th and 11th:** Path to Perfection makes two saves master (successes become critical successes); **15th:** one of them becomes legendary."
+    ]
    }
   ],
   "turn": [
@@ -1758,6 +2667,35 @@
    "{feats/mountain-stance|Mountain Stance}: high AC for strong, slow monks.",
    "{feats/tiger-stance|Tiger Stance}: fast claws and long Steps.",
    "{feats/qi-spells|Qi Spells}: monk focus spells."
+  ],
+  "terms": [
+   {
+    "n": "Unarmed attack",
+    "t": "Attacks with your body: fists, kicks, or claws and other attacks from stances. Monks are built around them."
+   },
+   {
+    "n": "Flurry of Blows",
+    "tr": "flourish",
+    "t": "1 action: two unarmed Strikes. It's a flourish, so once per turn."
+   },
+   {
+    "n": "Stance",
+    "tr": "stance",
+    "t": "A fighting style you enter with an action. It lasts until the encounter ends, you're knocked out, or you enter another stance. Most monk stances change your unarmed attacks."
+   },
+   {
+    "n": "Qi spells",
+    "tr": "focus",
+    "t": "Monk focus spells from the {feats/qi-spells|Qi Spells} feat (like Qi Rush or Inner Upheaval). Cost 1 Focus Point."
+   },
+   {
+    "n": "Handwraps of mighty blows",
+    "t": "The magic item that gives your unarmed attacks potency and striking runes. Buy them early."
+   },
+   {
+    "n": "Unarmored defense",
+    "t": "Monks are expert in defense without armor. Wearing armor turns off your speed bonus."
+   }
   ]
  },
  "necromancer": {
@@ -1775,20 +2713,34 @@
   ],
   "how": [
    {
-    "h": "Thralls",
-    "t": "{spells/create-thrall|Create Thrall} is a cantrip: create two thralls nearby, or one and command it right away. Thralls are weak undead servants; many of your spells and abilities use them, often destroying them in the process."
+    "h": "1. Making thralls",
+    "list": [
+     "{spells/create-thrall|Create Thrall} is a cantrip (free, unlimited): create **2 thralls** in range, or **1** and Command it right away.",
+     "Thralls have 1 HP, a 15-foot Speed, and last 1 minute. They can be Small or Medium, need an empty space, and can help you flank.",
+     "Enemies can walk through them (their space counts as difficult terrain)."
+    ]
    },
    {
-    "h": "Grave spells",
-    "t": "Your focus spells are **grave spells**, many of which work through a thrall. Your grim fascination gives you the first one, like {spells/bone-spear|Bone Spear}, which turns a thrall into a line of bone spikes."
+    "h": "2. Using thralls",
+    "list": [
+     "{actions/command-a-thrall|Command a Thrall} (1 action): move it or have it Strike (your spell attack, 1d6 damage at 1st level).",
+     "**Grave spells** spend thralls: {spells/necrotic-bomb|Necrotic Bomb} makes one explode for 1d12 void damage to everyone within 10 feet (basic Fortitude save).",
+     "Destroying a thrall when you Refocus gives you **2 Focus Points** instead of 1."
+    ]
    },
    {
-    "h": "Mastery of Life and Death",
-    "t": "Your void or vitality spells can deal either type, separately for each target, and spells that target only the living or only undead can target both."
+    "h": "3. Focus Points",
+    "list": [
+     "You start with **2 grave spells** (Necrotic Bomb plus one from your grim fascination), so 2 Focus Points.",
+     "Refocus (10 minutes) gets 1 back, or 2 if you destroy a thrall."
+    ]
    },
    {
-    "h": "Intelligence",
-    "t": "Your key attribute is Intelligence, and you prepare occult spells each morning."
+    "h": "4. Spells and Mastery of Life and Death",
+    "list": [
+     "Prepared occult caster: 5 cantrips and one 1st-rank slot at 1st level. Intelligence is your key attribute.",
+     "{classfeatures/mastery-of-life-and-death|Mastery of Life and Death}: void or vitality damage can be either type, chosen per target, and spells that affect only the living or only undead can affect both (not for healing)."
+    ]
    }
   ],
   "turn": [
@@ -1861,6 +2813,34 @@
    "{feats/reach-of-the-dead|Reach of the Dead}: cast a spell from a thrall's space.",
    "{feats/undead-familiar|Undead Familiar}: an undead familiar.",
    "{feats/widespread-fascination|Widespread Fascination}: more from your grim fascination."
+  ],
+  "terms": [
+   {
+    "n": "Thrall",
+    "tr": "thrall",
+    "t": "A mindless undead servant you create. **1 Hit Point**, Speed 15 feet. It automatically fails all its checks, and every check against it succeeds. It's destroyed after 1 minute."
+   },
+   {
+    "n": "Command a Thrall",
+    "t": "1 action: one thrall Crawls, Drops Prone, Escapes, Interacts, Stands, Strides or Strikes. Its Strike uses your spell attack, deals 1d6 (+1d6 at 5th and every 4 levels) and counts toward your multiple attack penalty."
+   },
+   {
+    "n": "Grave spell",
+    "tr": "focus",
+    "t": "Necromancer focus spells. Many use a thrall, often destroying it."
+   },
+   {
+    "n": "Grim fascination",
+    "t": "Your specialty (Blood, Bone, Flesh, Spirit). It gives a grave spell and a thrall upgrade."
+   },
+   {
+    "n": "Fatal method",
+    "t": "How you fight: **Puppeteer** (more thralls, eat a thrall for a Focus Point) or **Reaper** (martial weapons and medium armor, Strike next to your thralls)."
+   },
+   {
+    "n": "Void and vitality",
+    "t": "Death energy and life energy. Void hurts the living; vitality hurts undead."
+   }
   ]
  },
  "oracle": {
@@ -1878,20 +2858,31 @@
   ],
   "how": [
    {
-    "h": "Your mystery",
-    "t": "Your {classfeatures/mystery|mystery} is the source of your power. It adds a cantrip and a 1st-rank spell to your repertoire (and more as you level), gives you an initial **revelation spell**, a trained skill, a free cursebound oracle feat, and your personal curse."
+    "h": "1. Your mystery",
+    "list": [
+     "Adds a cantrip and a 1st-rank spell to your repertoire, and more spells as you level.",
+     "Gives your first **revelation spell** (a focus spell), a trained skill, a free cursebound feat, and your curse."
+    ]
    },
    {
-    "h": "Spontaneous divine casting",
-    "t": "You know a small list of spells (your repertoire) and can cast any of them with any slot of the right rank. At 3rd level you choose **signature spells** that you can cast at any higher rank without learning them again."
+    "h": "2. Spells",
+    "list": [
+     "Spontaneous divine caster: **3 first-rank slots** at 1st level, 4 per rank later.",
+     "Repertoire: any known spell can go in any slot of its rank. Signature spells from 3rd level."
+    ]
    },
    {
-    "h": "Revelation spells",
-    "t": "Revelation spells are focus spells, like {spells/incendiary-aura|Incendiary Aura} or {spells/life-link|Life Link}. Each costs 1 Focus Point, and you get the point back with 10 minutes of {actions/refocus|Refocus}."
+    "h": "3. Revelation spells",
+    "t": "Like {spells/incendiary-aura|Incendiary Aura} or {spells/life-link|Life Link}. Each costs 1 Focus Point. Refocus (10 minutes) gets 1 back."
    },
    {
-    "h": "Cursebound and your curse",
-    "t": "Abilities with the cursebound trait (such as {feats/oracular-warning|Oracular Warning}) are your strongest tricks. The first use makes you {conditions/cursebound|cursebound} 1, and each use after that adds 1. Your curse grows with that number: the flames oracle literally catches fire. You can't go past cursebound 2 at first (3 at 11th level, 4 at 17th), and you can't use a cursebound ability once you're at the limit. Each Refocus lowers the value by 1."
+    "h": "4. Cursebound abilities and your curse",
+    "list": [
+     "Using a cursebound ability (such as {feats/oracular-warning|Oracular Warning}) makes you {conditions/cursebound|cursebound 1}; each later use adds 1.",
+     "Your curse's effect grows with that value.",
+     "Maximum: cursebound 2 at first, 3 from 11th level, 4 from 17th. At the maximum you can't use cursebound abilities.",
+     "Each **Refocus** lowers cursebound by 1. Nothing else removes it."
+    ]
    }
   ],
   "turn": [
@@ -1988,7 +2979,35 @@
    "{feats/whispers-of-weakness|Whispers of Weakness}: learn a foe's weaknesses and lowest save.",
    "{feats/reach-spell|Reach Spell}: cast from farther away."
   ],
-  "skills": "Religion and your mystery's skill, plus 3 more + Int"
+  "skills": "Religion and your mystery's skill, plus 3 more + Int",
+  "terms": [
+   {
+    "n": "Mystery",
+    "t": "The divine power you tap without a god (Flames, Life, Battle, Time…). It sets your extra spells, revelation spell, skill, a free feat and your curse."
+   },
+   {
+    "n": "Revelation spell",
+    "tr": "focus",
+    "t": "Oracle focus spells from your mystery. Cost 1 Focus Point."
+   },
+   {
+    "n": "Cursebound",
+    "tr": "cursebound",
+    "t": "Abilities with this trait make your curse worse: the first use gives cursebound 1, each later use adds 1."
+   },
+   {
+    "n": "Curse",
+    "t": "Your mystery's drawback. Its effect gets worse with each cursebound step (a Flames oracle catches fire)."
+   },
+   {
+    "n": "Spontaneous casting",
+    "t": "You know a fixed list of spells (your repertoire) and pick which to cast when you use a slot."
+   },
+   {
+    "n": "Signature spells",
+    "t": "From 3rd level, spells you can cast from higher slots to make them stronger."
+   }
+  ]
  },
  "ranger": {
   "pitch": "A hunter who picks one target and never lets go. Rangers mark their prey, then bring it down with bow, crossbow or two weapons, often with an animal companion at their side.",
@@ -2005,20 +3024,34 @@
   ],
   "how": [
    {
-    "h": "Hunt Prey",
-    "t": "{actions/hunt-prey|Hunt Prey} (1 action) marks one creature you can see or hear. You get +2 to Seek and Track it, and you ignore the penalty for shooting it in your second range increment. Your hunter's edge works only against your prey, and marking a new creature replaces the old one."
+    "h": "1. Hunt Prey (1 action)",
+    "list": [
+     "{actions/hunt-prey|Hunt Prey}: mark one creature you can see or hear as your prey.",
+     "+2 to Seek and Track it, and no penalty for shooting it in your second range increment.",
+     "Only one prey at a time: marking a new one replaces the old. It works during exploration too (while Tracking)."
+    ]
    },
    {
-    "h": "Hunter's edge",
-    "t": "Your edge is what makes your hunting deadly: **Flurry** lowers your attack penalty against your prey, **Precision** adds extra damage to your first hit each round, and **Outwit** makes you harder to hit and better at tricking it."
+    "h": "2. Hunter's edge (against your prey only)",
+    "list": [
+     "**Flurry:** multiple attack penalty is **−3/−6** (−2/−4 with agile weapons) instead of −5/−10.",
+     "**Precision:** your first hit each round deals **+1d8 precision** (2d8 at 11th, 3d8 at 19th).",
+     "**Outwit:** **+1 AC** against its attacks, and +2 to Deception, Intimidation, Stealth and Recall Knowledge against it."
+    ]
    },
    {
-    "h": "Double attacks",
-    "t": "Rangers love to attack twice for one action: {feats/hunted-shot|Hunted Shot} with a bow and {feats/twin-takedown|Twin Takedown} with a weapon in each hand both make two Strikes at your prey, once a turn."
+    "h": "3. Two attacks for one action",
+    "list": [
+     "{feats/hunted-shot|Hunted Shot} (bow): two Strikes at your prey, once per turn.",
+     "{feats/twin-takedown|Twin Takedown} (two melee weapons): one Strike with each, once per turn."
+    ]
    },
    {
-    "h": "Companions and nature magic",
-    "t": "{feats/animal-companion-ranger|Animal Companion} gives you a beast that shares your Hunt Prey and edge. Spend 1 action to {actions/command-an-animal|Command an Animal} and it takes 2 actions. {feats/initiate-warden|Initiate Warden} adds primal focus spells instead."
+    "h": "4. Companion or magic",
+    "list": [
+     "{feats/animal-companion-ranger|Animal Companion}: shares your Hunt Prey and edge. {actions/command-an-animal|Command an Animal} (1 action) gives it 2 actions.",
+     "{feats/initiate-warden|Initiate Warden}: primal focus spells (warden spells), 1 Focus Point each."
+    ]
    }
   ],
   "turn": [
@@ -2078,6 +3111,34 @@
    "{feats/twin-takedown|Twin Takedown}: a Strike with each of two melee weapons for one action.",
    "{feats/animal-companion-ranger|Animal Companion}: a beast that shares your hunt.",
    "{feats/monster-hunter|Monster Hunter}: Recall Knowledge as part of Hunt Prey."
+  ],
+  "terms": [
+   {
+    "n": "Prey",
+    "t": "The one creature you've marked with Hunt Prey. Your hunter's edge only works against it."
+   },
+   {
+    "n": "Hunter's edge",
+    "t": "Your bonus against prey: Flurry, Precision or Outwit (or Vindicator)."
+   },
+   {
+    "n": "Range increment",
+    "t": "A ranged weapon's listed distance. Each extra increment beyond the first gives −2 to hit; rangers ignore the second one's penalty against prey."
+   },
+   {
+    "n": "Flourish",
+    "tr": "flourish",
+    "t": "A demanding move. Only one flourish per turn (Hunted Shot and Twin Takedown are flourishes)."
+   },
+   {
+    "n": "Animal companion",
+    "tr": "minion",
+    "t": "A minion: it acts only when you spend 1 action to Command an Animal, and then gets 2 actions."
+   },
+   {
+    "n": "Precision damage",
+    "t": "Extra damage from hitting weak spots. Creatures without vital spots ignore it."
+   }
   ]
  },
  "rogue": {
@@ -2096,20 +3157,33 @@
   ],
   "how": [
    {
-    "h": "Sneak Attack",
-    "t": "{classfeatures/sneak-attack|Sneak Attack}: when you hit an {conditions/off-guard|off-guard} creature with an agile or finesse melee weapon, or with a ranged attack, you deal 1d6 extra precision damage. It becomes 2d6 at 5th level, 3d6 at 11th and 4d6 at 17th, and it applies to every hit, not just the first."
+    "h": "1. Sneak Attack",
+    "list": [
+     "{classfeatures/sneak-attack|Sneak Attack}: hit an {conditions/off-guard|off-guard} creature with an **agile or finesse melee weapon**, an agile or finesse unarmed attack, or a **ranged attack** → **+1d6 precision damage**.",
+     "2d6 at 5th level, 3d6 at 11th, 4d6 at 17th.",
+     "It applies to **every** hit, not just the first."
+    ]
    },
    {
-    "h": "Making foes off-guard",
-    "t": "**Flank**: you and an ally stand on opposite sides of an enemy. **{actions/feint|Feint}** with Deception. Attack while it can't see you ({actions/hide|Hide}, {actions/sneak|Sneak}). Hit it while it's prone, grabbed or otherwise distracted. Your racket adds another way."
+    "h": "2. Making foes off-guard",
+    "list": [
+     "**Flank:** you and an ally on opposite sides of it.",
+     "{actions/feint|Feint}: a Deception check against its Perception DC.",
+     "Attack while it can't see you: {actions/hide|Hide} or {actions/sneak|Sneak} first (you need cover or concealment).",
+     "Hit it while it's prone, grabbed or restrained.",
+     "Your racket adds its own way."
+    ]
    },
    {
-    "h": "Surprise Attack",
-    "t": "{classfeatures/surprise-attack|Surprise Attack}: if you roll Deception or Stealth for initiative, enemies that haven't acted yet are off-guard to you in the first round."
+    "h": "3. Surprise Attack",
+    "t": "{classfeatures/surprise-attack|Surprise Attack}: if you roll Deception or Stealth for initiative, enemies that haven't acted yet are off-guard to you during the first round."
    },
    {
-    "h": "Skills, skills, skills",
-    "t": "You're trained in Stealth, your racket's skills and 7 more plus Intelligence. You get a skill feat at every level and a skill increase at every level from 2nd. You can be the face, the scout, the lockpick and the trap finder all at once."
+    "h": "4. Skills",
+    "list": [
+     "Trained in Stealth, your racket's skills and **7 more + Intelligence**.",
+     "A **skill feat every level** and a **skill increase every level** from 2nd."
+    ]
    }
   ],
   "turn": [
@@ -2180,7 +3254,43 @@
    "{feats/tumble-behind-rogue|Tumble Behind}: Tumble Through a foe and it's off-guard to your next attack.",
    "{feats/youre-next|You're Next}: when you drop a foe, Demoralize the next one."
   ],
-  "skills": "Stealth and your racket's skills, plus 7 more + Int"
+  "skills": "Stealth and your racket's skills, plus 7 more + Int",
+  "terms": [
+   {
+    "n": "Off-guard",
+    "t": "A condition: **−2 to AC**. Flanked, prone, grabbed or unable to see you all make a creature off-guard."
+   },
+   {
+    "n": "Flanking",
+    "t": "You and an ally on opposite sides of an enemy, both able to attack it in melee. The enemy is off-guard to both of you."
+   },
+   {
+    "n": "Sneak attack",
+    "t": "Extra precision damage on every hit against an off-guard creature, with the right weapons."
+   },
+   {
+    "n": "Precision damage",
+    "t": "Extra damage from hitting weak spots. Creatures without vital spots (oozes, many constructs) ignore it."
+   },
+   {
+    "n": "Agile",
+    "tr": "agile",
+    "t": "The multiple attack penalty is −4/−8 instead of −5/−10."
+   },
+   {
+    "n": "Finesse",
+    "tr": "finesse",
+    "t": "Use Dexterity instead of Strength for the attack roll (damage still uses Strength, unless you're a thief)."
+   },
+   {
+    "n": "Racket",
+    "t": "Your criminal specialty (Thief, Ruffian, Scoundrel, Mastermind, Eldritch Trickster, Avenger)."
+   },
+   {
+    "n": "Feint",
+    "t": "A Deception check against a foe's Perception DC. Success: it's off-guard to your next melee attack (more with the Scoundrel racket)."
+   }
+  ]
  },
  "runesmith": {
   "pitch": "A scholar-artist of magic symbols. Runesmiths carve, paint and trace runes onto weapons, armor, allies and even enemies, then speak each rune's true name to make it blaze with power.",
@@ -2197,20 +3307,35 @@
   ],
   "how": [
    {
-    "h": "Runes",
-    "t": "{classfeatures/runes|Runes} are your magic. Each rune says what it can go on (a weapon, armor, a creature…), what it does while it's there, and its **invocation**: a stronger effect when you set it off. Runes are always your level and use your class DC for saving throws."
+    "h": "1. Etching (daily preparations)",
+    "list": [
+     "Carve runes onto valid targets (a rune says what it can go on: a weapon, armor, a creature…). Needs an artisan's toolkit.",
+     "Maximum etched runes: **2** at 1st level, 3 at 5th, 4 at 9th, 5 at 13th, 6 at 17th.",
+     "An etched rune stays until you invoke it (or etch again)."
+    ]
    },
    {
-    "h": "Etched runes",
-    "t": "During daily preparations (or with 10 minutes of work) you etch runes that last until they're used. You can keep 2 etched runes at 1st level, 3 at 5th, 4 at 9th, 5 at 13th and 6 at 17th. Etching needs an artisan's toolkit."
+    "h": "2. Tracing (in combat)",
+    "list": [
+     "{actions/trace-rune|Trace Rune}: **1 action** on a target next to you, or **2 actions** on a target up to 30 feet away.",
+     "A traced rune lasts until the **end of your next turn**. No limit on how many you have."
+    ]
    },
    {
-    "h": "Traced runes",
-    "t": "{actions/trace-rune|Trace Rune} draws a quick rune in light or dust: 1 action on something next to you, or 2 actions on a target up to 30 feet away. A traced rune lasts until the end of your next turn, and you can have as many as you like."
+    "h": "3. Invoking (1 action)",
+    "list": [
+     "{actions/invoke-rune|Invoke Rune}: speak the names of **up to two** of your runes within 30 feet.",
+     "Each one triggers its invocation effect, then **the rune is gone**.",
+     "Saves against invocations use your class DC."
+    ]
    },
    {
-    "h": "Invoke Rune",
-    "t": "{actions/invoke-rune|Invoke Rune} (1 action) speaks the names of up to two of your runes within 30 feet. Each one triggers its invocation, then fades. You know 4 runes at 1st level and learn more as you level (12 by 17th)."
+    "h": "4. Built in",
+    "list": [
+     "Medium armor, a shield ({feats/shield-block|Shield Block}) and martial weapons.",
+     "**2nd:** Magical Crafting and formulas for fundamental item runes (potency, striking, resilient, reinforcing).",
+     "**7th:** +2 damage with weapons that have a striking rune; expert class DC."
+    ]
    }
   ],
   "turn": [
@@ -2244,6 +3369,33 @@
    "{feats/remote-detonation|Remote Detonation}: invoke runes with an arrow or bolt.",
    "{feats/rune-ward|Rune Ward}: a reaction for +1 AC and saves against a spell.",
    "{feats/glyph-familiar|Glyph Familiar}: a living rune as a familiar."
+  ],
+  "terms": [
+   {
+    "n": "Rune",
+    "t": "Your magic: a symbol with a passive effect while it's on its target, and an invocation when you set it off. Runes are always your level."
+   },
+   {
+    "n": "Etched rune",
+    "t": "A rune carved during daily preparations (or 10 minutes of work). It lasts until used. You can have 2 at 1st level, up to 6 at 17th."
+   },
+   {
+    "n": "Traced rune",
+    "t": "A quick rune drawn in light or dust with Trace Rune. It fades at the end of your next turn. No limit on how many."
+   },
+   {
+    "n": "Invocation",
+    "tr": "invocation",
+    "t": "Speaking a rune's true name to set it off. You must speak clearly and be within 30 feet of the rune."
+   },
+   {
+    "n": "Runic repertoire",
+    "t": "The runes you know: 4 at 1st level, up to 12 at 17th."
+   },
+   {
+    "n": "Class DC",
+    "t": "Saving throws against your runes use your class DC (based on Intelligence)."
+   }
   ]
  },
  "sorcerer": {
@@ -2262,20 +3414,30 @@
   ],
   "how": [
    {
-    "h": "Bloodline",
-    "t": "Your {classfeatures/bloodline|bloodline} sets your tradition (arcane, divine, occult or primal), two trained skills, your **sorcerous gifts** (extra spells added to your repertoire for free, one per rank), your first bloodline focus spell, and your blood magic effect."
+    "h": "1. Spell slots",
+    "list": [
+     "Spontaneous caster with the most slots: **3 first-rank slots** at 1st level, then **4 per rank**.",
+     "Repertoire: 5 cantrips and 2 first-rank spells at 1st level, plus your sorcerous gifts."
+    ]
    },
    {
-    "h": "Spontaneous casting",
-    "t": "You know a list of spells (your repertoire) and cast any of them with any slot of the right rank. At 3rd level, **signature spells** let you cast one spell per rank at any higher rank without learning it again."
+    "h": "2. Bloodline",
+    "list": [
+     "Sets your **tradition** (arcane, divine, occult or primal, depending on the bloodline) and 2 trained skills.",
+     "Adds a gift spell to your repertoire at each rank.",
+     "Gives your first **bloodline spell** (focus spell) and your **blood magic** effect."
+    ]
    },
    {
-    "h": "Sorcerous Potency",
-    "t": "{classfeatures/sorcerous-potency|Sorcerous Potency}: spells from your slots that deal damage or heal get a bonus equal to the spell's rank. A 3rd-rank fireball deals 3 extra damage to each target."
+    "h": "3. Sorcerous Potency",
+    "t": "{classfeatures/sorcerous-potency|Sorcerous Potency}: spells from your slots that deal damage or heal add the **spell's rank** (a 3rd-rank fireball adds +3 to each target)."
    },
    {
-    "h": "Blood magic",
-    "t": "When you cast a bloodline focus spell or one of your gift spells from a slot, you also get your bloodline's blood magic, a small bonus for you or a penalty for a target. Focus Points come back after any 10-minute rest."
+    "h": "4. Blood magic",
+    "list": [
+     "Triggers when you cast a bloodline focus spell, or one of your gift spells from a slot.",
+     "Examples: Imperial +1 AC or saves; Draconic +1 AC; Angelic +1 saves; Elemental extra damage of your element."
+    ]
    }
   ],
   "turn": [
@@ -2360,7 +3522,34 @@
    "{feats/blood-rising|Blood Rising}: blood magic when an enemy casts your tradition at you.",
    "{feats/widen-spell|Widen Spell}: bigger areas for your area spells."
   ],
-  "skills": "Two from your bloodline, plus 2 more + Int"
+  "skills": "Two from your bloodline, plus 2 more + Int",
+  "terms": [
+   {
+    "n": "Bloodline",
+    "t": "The magical ancestry in your blood (dragon, angel, fey, elemental…). It sets your tradition, skills, free spells, focus spells and blood magic."
+   },
+   {
+    "n": "Spell repertoire",
+    "t": "The fixed list of spells you know. You pick which to cast when you use a slot."
+   },
+   {
+    "n": "Sorcerous gifts",
+    "t": "Extra spells your bloodline adds to your repertoire for free: a cantrip and one spell per rank."
+   },
+   {
+    "n": "Blood magic",
+    "t": "A small bonus (or a penalty on a target) you get when you cast a bloodline focus spell or a gift spell from a slot."
+   },
+   {
+    "n": "Bloodline spell",
+    "tr": "focus",
+    "t": "Sorcerer focus spells. Cost 1 Focus Point; Refocus (10 minutes) gets 1 back."
+   },
+   {
+    "n": "Signature spells",
+    "t": "From 3rd level, spells you can cast from higher slots to make them stronger without learning them again."
+   }
+  ]
  },
  "summoner": {
   "spells": "Set by your eidolon, spontaneous",
@@ -2378,24 +3567,37 @@
   ],
   "how": [
    {
-    "h": "Your eidolon",
-    "t": "Your {classfeatures/eidolon|eidolon}'s type sets your spell tradition, its attributes, skills and special abilities. It's always your level, has its own attacks and AC, and gains new abilities at 7th and 17th level. Evolution feats customize it, starting at 1st level. It can't use items itself, but it gets the runes on handwraps (or one weapon) you've invested."
+    "h": "1. Manifest Eidolon (3 actions)",
+    "list": [
+     "{actions/manifest-eidolon|Manifest Eidolon}: it appears next to you and takes 1 action. Do it before a fight when you can.",
+     "It must stay within **100 feet** of you.",
+     "It disappears if you drop to 0 HP."
+    ]
    },
    {
-    "h": "Manifest Eidolon",
-    "t": "{actions/manifest-eidolon|Manifest Eidolon} (3 actions) brings your eidolon into a space next to you, and it then takes 1 action. Summon it before a fight when you can. If you fall to 0 HP or it would die, it disappears until you manifest it again. At 19th level manifesting takes 1 action."
+    "h": "2. One set of actions",
+    "list": [
+     "Your 3 actions are spent by **you or your eidolon**. You also share the multiple attack penalty.",
+     "{actions/act-together|Act Together} (1–3 actions, once a round): one of you spends that many actions, and the other takes 1 action for free. That's effectively 4 actions."
+    ]
    },
    {
-    "h": "Shared actions and Act Together",
-    "t": "Each turn your 3 actions are spent by you or your eidolon, and you share the multiple attack penalty. {actions/act-together|Act Together} (1 to 3 actions, once a round) lets one of you use that many actions while the other takes 1 action for free: in effect, a fourth action."
+    "h": "3. Shared Hit Points",
+    "list": [
+     "One HP pool. Damage to you or your eidolon lowers it; healing either raises it.",
+     "An area effect that hits both of you counts only once."
+    ]
    },
    {
-    "h": "Shared Hit Points",
-    "t": "You and your eidolon have one Hit Point pool. Damage to either of you lowers it, healing either of you raises it, and if an area hits you both, it counts only once."
+    "h": "4. Link spells",
+    "list": [
+     "{spells/boost-eidolon|Boost Eidolon} (cantrip, 1 action): +2 damage on your eidolon's unarmed attacks (more with more dice).",
+     "{spells/evolution-surge|Evolution Surge} (focus spell): a temporary new ability, like swimming or climbing."
+    ]
    },
    {
-    "h": "Link spells",
-    "t": "{spells/boost-eidolon|Boost Eidolon} is a link cantrip (1 action) that adds +2 damage to your eidolon's unarmed attacks (more if they deal several damage dice). {spells/evolution-surge|Evolution Surge} (a focus spell) gives it a temporary new ability, such as swimming, climbing or better senses."
+    "h": "5. Spells",
+    "t": "Spontaneous caster with few slots (1 at 1st level, up to 2 per rank). Your eidolon's type sets the tradition."
    }
   ],
   "turn": [
@@ -2480,6 +3682,40 @@
    "{feats/energy-heart|Energy Heart}: elemental damage and resistance for your eidolon.",
    "{feats/meld-into-eidolon|Meld into Eidolon}: merge with your eidolon and fight as one body.",
    "{feats/extend-boost|Extend Boost}: make Boost Eidolon last longer."
+  ],
+  "terms": [
+   {
+    "n": "Eidolon",
+    "tr": "eidolon",
+    "t": "Your bonded otherworldly partner. It fights for you, can invest up to two items, and shares your Hit Points and actions."
+   },
+   {
+    "n": "Manifest Eidolon",
+    "t": "3 actions to call your eidolon next to you (it then gets 1 action). 1 action at 19th level."
+   },
+   {
+    "n": "Tandem",
+    "tr": "tandem",
+    "t": "Actions where you and your eidolon act together, like Act Together. Both of you must be able to act."
+   },
+   {
+    "n": "Act Together",
+    "t": "Once a round: one of you uses 1–3 actions, and the other gets 1 action for free."
+   },
+   {
+    "n": "Shared HP",
+    "t": "One Hit Point pool for both of you. Damage to either reduces it."
+   },
+   {
+    "n": "Evolution",
+    "tr": "evolution",
+    "t": "Feats that change your eidolon instead of you."
+   },
+   {
+    "n": "Link spells",
+    "tr": "focus",
+    "t": "Summoner spells that empower your eidolon, like Boost Eidolon (cantrip) and Evolution Surge (focus spell)."
+   }
   ]
  },
  "swashbuckler": {
@@ -2497,20 +3733,31 @@
   ],
   "how": [
    {
-    "h": "Panache",
-    "t": "{classfeatures/panache|Panache} is your swagger. Actions with the **bravado** trait grant it: {actions/tumble-through|Tumble Through} always counts, plus your style's action. Succeed and you gain panache; fail (but not critically) and you get it until the end of your next turn. With panache you're faster and deal precise strike damage. You lose it when you use a finisher or the fight ends."
+    "h": "1. Getting panache",
+    "list": [
+     "Use a **bravado** action: {actions/tumble-through|Tumble Through} works for every style, plus your style's action (Demoralize, Feint, Trip, Bon Mot…).",
+     "**Success:** gain panache. **Failure:** panache until the end of your next turn. **Critical failure:** nothing.",
+     "With panache: +5 ft Speed (more from 3rd level) and precise strike damage."
+    ]
    },
    {
-    "h": "Precise Strike",
-    "t": "{classfeatures/precise-strike|Precise Strike}: while you have panache, your agile or finesse melee Strikes deal 2 extra precision damage. A finisher deals 2d6 instead. Both grow at 5th, 9th, 13th and 17th level (up to +6 and 6d6)."
+    "h": "2. Precise strike",
+    "list": [
+     "{classfeatures/precise-strike|Precise Strike}: with panache, agile or finesse melee Strikes deal **+2 precision**.",
+     "A finisher deals **+2d6** instead.",
+     "Both grow at 5th, 9th, 13th and 17th (up to +6 and 6d6)."
+    ]
    },
    {
-    "h": "Finishers",
-    "t": "{actions/confident-finisher|Confident Finisher} (1 action) is a Strike with your full finisher damage, and even on a miss it deals half your precise strike damage. A finisher spends your panache, and afterwards you can't use attack actions for the rest of the turn."
+    "h": "3. Finishers",
+    "list": [
+     "{actions/confident-finisher|Confident Finisher} (1 action): a Strike with your finisher damage. On a miss you still deal half your precise strike damage.",
+     "It spends your panache, and you can't attack again this turn."
+    ]
    },
    {
-    "h": "Opportune Riposte",
-    "t": "From 3rd level, when a foe in your reach critically fails a Strike against you, you can react with a Strike or a Disarm."
+    "h": "4. Opportune Riposte (3rd level, reaction)",
+    "t": "When a foe in your reach critically fails a Strike against you, you Strike or Disarm it."
    }
   ],
   "turn": [
@@ -2582,7 +3829,36 @@
    "{feats/goading-feint|Goading Feint}: Feints that make foes worse at attacking.",
    "{feats/flying-blade|Flying Blade}: precise strike with thrown agile or finesse weapons."
   ],
-  "skills": "Acrobatics and your style's skill, plus 4 more + Int"
+  "skills": "Acrobatics and your style's skill, plus 4 more + Int",
+  "terms": [
+   {
+    "n": "Panache",
+    "t": "Your swagger. With it you're faster and deal precise strike damage; finishers need it."
+   },
+   {
+    "n": "Bravado",
+    "tr": "bravado",
+    "t": "Actions that can give panache. Success: you gain it. Failure (not critical): you gain it until the end of your next turn."
+   },
+   {
+    "n": "Finisher",
+    "tr": "finisher",
+    "t": "A big finishing move. Needs panache, spends it, and you can't use attack actions for the rest of the turn."
+   },
+   {
+    "n": "Precise strike",
+    "t": "Extra precision damage with agile or finesse melee Strikes while you have panache."
+   },
+   {
+    "n": "Style",
+    "t": "Your flair (Braggart, Fencer, Gymnast, Wit, Battledancer, Rascal). It adds one more bravado action and its skill."
+   },
+   {
+    "n": "Agile and finesse",
+    "tr": "finesse",
+    "t": "Agile weapons have a smaller attack penalty (−4/−8); finesse weapons use Dexterity for attacks."
+   }
+  ]
  },
  "thaumaturge": {
   "pitch": "A monster hunter who turns superstition into a weapon. Thaumaturges carry pockets full of charms, relics and oddities, plus a mystic implement that turns them against any creature's weakness.",
@@ -2599,20 +3875,35 @@
   ],
   "how": [
    {
-    "h": "Exploit Vulnerability",
-    "t": "{actions/exploit-vulnerability|Exploit Vulnerability} (1 action, once a round) is an Esoteric Lore check against a creature you can see. On a success you learn its biggest weakness and choose **mortal weakness** (your Strikes trigger that weakness, against every creature of that exact kind) or **personal antithesis** (that one target gains weakness to your Strikes equal to 2 + half your level). On a failure only personal antithesis is possible; on a critical failure you're off-guard instead. It lasts until you use it again."
+    "h": "1. Exploit Vulnerability (1 action, once per round)",
+    "t": "{actions/exploit-vulnerability|Exploit Vulnerability}: an Esoteric Lore check against a creature you can see.",
+    "list": [
+     "**Success:** learn its highest weakness, then choose **mortal weakness** or **personal antithesis**.",
+     "**Failure:** only personal antithesis.",
+     "**Critical failure:** nothing, and you're off-guard until your next turn.",
+     "Lasts until you use it again."
+    ]
    },
    {
-    "h": "Implement's Empowerment",
-    "t": "{classfeatures/implements-empowerment|Implement's Empowerment}: your Strikes deal 2 extra damage per weapon damage die, as long as your hands hold only a one-handed weapon and implements (or esoterica). Weapon in one hand, implement in the other."
+    "h": "2. Implement's Empowerment",
+    "list": [
+     "{classfeatures/implements-empowerment|Implement's Empowerment}: Strikes deal **+2 damage per weapon damage die**.",
+     "Only while your hands hold just implements, esoterica and one one-handed weapon. Typical setup: weapon in one hand, implement in the other."
+    ]
    },
    {
-    "h": "Implements",
-    "t": "Your implement is your badge and focus. Each grants an initiate benefit at 1st level; you add a second implement at 5th and a third at 15th, and unlock stronger adept and paragon powers along the way."
+    "h": "3. Implements",
+    "list": [
+     "1st level: one implement with its initiate benefit (an action or reaction).",
+     "5th: a second implement. 7th: an adept power. 15th: a third implement. 17th: a paragon power."
+    ]
    },
    {
-    "h": "Esoteric Lore",
-    "t": "{classfeatures/esoteric-lore|Esoteric Lore} lets you Recall Knowledge about any creature, haunt or curse, using Charisma. You also get Dubious Knowledge, so even a failed check tells you something."
+    "h": "4. Monster knowledge",
+    "list": [
+     "{classfeatures/esoteric-lore|Esoteric Lore}: Recall Knowledge on any creature using Charisma.",
+     "Dubious Knowledge: a failed Recall Knowledge still gives you one true and one false fact."
+    ]
    }
   ],
   "turn": [
@@ -2707,6 +3998,37 @@
    "{feats/scroll-thaumaturgy|Scroll Thaumaturgy}: use scrolls of any tradition.",
    "{feats/ammunition-thaumaturgy|Ammunition Thaumaturgy}: reload with your implement hand, for crossbows and guns.",
    "{feats/haunt-ingenuity|Haunt Ingenuity}: notice and disable haunts."
+  ],
+  "terms": [
+   {
+    "n": "Implement",
+    "t": "Your mystic tool (amulet, chalice, lantern, mirror, weapon, wand…). Each gives an initiate benefit, later an adept and paragon power."
+   },
+   {
+    "n": "Esoterica",
+    "tr": "esoterica",
+    "t": "The charms and trinkets you carry. Abilities with this trait need them on you."
+   },
+   {
+    "n": "Exploit Vulnerability",
+    "t": "1 action, once a round: find a creature's weakness (or create one) so your Strikes punish it."
+   },
+   {
+    "n": "Mortal weakness",
+    "t": "Your Strikes trigger the creature's highest weakness. Works on every creature of that exact kind."
+   },
+   {
+    "n": "Personal antithesis",
+    "t": "The one target gets weakness to your Strikes equal to 2 + half your level."
+   },
+   {
+    "n": "Weakness",
+    "t": "Extra damage a creature takes from a damage type (like silver or fire) every time it's hit by it."
+   },
+   {
+    "n": "Esoteric Lore",
+    "t": "A special Lore skill that uses Charisma and works for Recall Knowledge about any creature, haunt or curse."
+   }
   ]
  },
  "witch": {
@@ -2725,20 +4047,25 @@
   ],
   "how": [
    {
-    "h": "Patron",
-    "t": "Your {classfeatures/patron|patron} sets your tradition and trained skill, gives you a hex cantrip and an extra spell for your familiar, and a familiar power that triggers whenever you Cast or Sustain a hex."
+    "h": "1. Your familiar holds your spells",
+    "list": [
+     "Starts with **10 cantrips, five 1st-rank spells** and your patron's spell; +2 spells each level.",
+     "Each morning you prepare from it: **5 cantrips and 2 first-rank slots** (3 per rank later).",
+     "If your familiar dies, your patron sends it back at your next daily preparations."
+    ]
    },
    {
-    "h": "Your familiar",
-    "t": "Your {classfeatures/familiar-witch|familiar} holds your spells: 10 cantrips, five 1st-rank spells and your patron's spell to start, plus 2 more each level. You prepare from it each morning. It gets extra abilities, and if it dies your patron sends it back at your next daily preparations."
+    "h": "2. Hexes (one per turn)",
+    "list": [
+     "**Hex cantrip** (free, 1 action): e.g. {spells/evil-eye|Evil Eye} (sickens a foe). Cast it on turn 1, Sustain it after.",
+     "**Focus hexes** (1 Focus Point): {spells/patrons-puppet|Patron's Puppet} (your familiar acts at the start of your turn without costing you an action) or {spells/phase-familiar|Phase Familiar} (protect it).",
+     "Casting or Sustaining a hex triggers your familiar's patron power.",
+     "{feats/cackle|Cackle} (a feat) teaches a focus hex that Sustains another spell for 1 Focus Point instead of an action; it counts as your hex for the turn."
+    ]
    },
    {
-    "h": "Prepared casting",
-    "t": "Each morning you prepare 5 cantrips and specific spells in your slots: 2 of 1st rank at 1st level, 3 per rank later. Intelligence is your key attribute."
-   },
-   {
-    "h": "Hexes",
-    "t": "Hexes are spells from your patron, and you can cast only one each turn. Hex cantrips such as {spells/evil-eye|Evil Eye} are free to cast; focus hexes such as {spells/patrons-puppet|Patron's Puppet} or {spells/phase-familiar|Phase Familiar} cost a Focus Point. Many hexes last while you Sustain them, and sustaining also triggers your familiar's patron power."
+    "h": "3. Patron",
+    "t": "Your {classfeatures/patron|patron} sets your tradition (arcane, divine, occult or primal), a trained skill, your hex cantrip and your familiar's patron power."
    }
   ],
   "turn": [
@@ -2822,7 +4149,40 @@
    "{feats/witchs-armaments|Witch's Armaments}: grow nails, teeth or living hair to fight with.",
    "{feats/reach-spell|Reach Spell}: cast from farther away."
   ],
-  "skills": "Your patron's skill, plus 3 more + Int"
+  "skills": "Your patron's skill, plus 3 more + Int",
+  "terms": [
+   {
+    "n": "Patron",
+    "t": "The mysterious being that gives you magic. It sets your tradition, a skill, your hex cantrip and a familiar power."
+   },
+   {
+    "n": "Familiar",
+    "t": "Your magical animal servant. A witch's familiar holds all your spells; you prepare from it."
+   },
+   {
+    "n": "Hex",
+    "tr": "hex",
+    "t": "A spell from your patron. Only **one hex per turn**; a second one automatically fails."
+   },
+   {
+    "n": "Hex cantrip",
+    "tr": "cantrip",
+    "t": "A free hex you can cast as often as you like (one per turn), like Evil Eye."
+   },
+   {
+    "n": "Focus hex",
+    "tr": "focus",
+    "t": "A hex that costs 1 Focus Point, like Patron's Puppet or Phase Familiar."
+   },
+   {
+    "n": "Sustain",
+    "t": "1 action on later turns to keep a spell going. Sustaining a hex also triggers your familiar's patron power."
+   },
+   {
+    "n": "Lesson",
+    "t": "Witch feats that teach you a new hex and add a spell to your familiar."
+   }
+  ]
  },
  "wizard": {
   "pitch": "A scholar of arcane magic. Wizards study spells from a spellbook, prepare the right set every morning, and know more spells than anyone.",
@@ -2839,20 +4199,33 @@
   ],
   "how": [
    {
-    "h": "Spellbook and preparation",
-    "t": "Your spellbook starts with 10 cantrips and five 1st-rank spells and gains 2 spells every level. Each morning you prepare 5 cantrips and a specific spell in each slot: 2 of 1st rank at 1st level, 3 per rank later. You can copy new spells from scrolls and other spellbooks."
+    "h": "1. Spellbook and preparation",
+    "list": [
+     "Your spellbook starts with **10 cantrips and five 1st-rank spells**; you add **2 spells every level**, and can copy more from scrolls or other books.",
+     "Each morning prepare **5 cantrips** and **2 first-rank spells** (3 per rank later), plus your school slots."
+    ]
    },
    {
-    "h": "Arcane school",
-    "t": "Your {classfeatures/arcane-school|arcane school} gives a curriculum of spells, one extra cantrip and one extra slot of each rank for them, and a school focus spell (Force Bolt for Battle Magic, for example). Unified Magical Theory has no curriculum but gives an extra feat instead."
+    "h": "2. Arcane school",
+    "list": [
+     "One extra cantrip and **one extra slot per rank**, which can only hold spells from your school's curriculum.",
+     "A school focus spell (Force Bolt for Battle Magic) costing 1 Focus Point.",
+     "**Unified Magical Theory:** no curriculum or extra slots; an extra wizard feat instead."
+    ]
    },
    {
-    "h": "Arcane bond",
-    "t": "{actions/drain-bonded-item|Drain Bonded Item} (free action, once a day) lets you cast a spell you already cast today again, without using a slot."
+    "h": "3. Arcane bond",
+    "t": "{actions/drain-bonded-item|Drain Bonded Item} (free action, once per day): cast a spell you already cast today again, without using a slot."
    },
    {
-    "h": "Arcane thesis",
-    "t": "Your {classfeatures/arcane-thesis|thesis} is a special trick: a staff that grows with you, trading slots for higher ones, swapping prepared spells, flexible spellshapes, or a stronger familiar."
+    "h": "4. Arcane thesis",
+    "list": [
+     "**Staff Nexus:** a staff that stores spells and grows with you.",
+     "**Spell Blending:** trade two slots of one rank for one slot up to two ranks higher.",
+     "**Spell Substitution:** 10 minutes to swap a prepared spell.",
+     "**Experimental Spellshaping:** flexible spellshape feats.",
+     "**Improved Familiar Attunement:** a stronger familiar."
+    ]
    }
   ],
   "turn": [
@@ -2961,6 +4334,37 @@
    "{feats/widen-spell|Widen Spell}: bigger areas.",
    "{feats/counterspell-prepared|Counterspell}: cancel an enemy spell you've prepared.",
    "{feats/spellbook-prodigy|Spellbook Prodigy}: learn spells faster and more easily."
+  ],
+  "terms": [
+   {
+    "n": "Spellbook",
+    "t": "Your book of known spells. You can only prepare spells that are in it; you can copy new ones in."
+   },
+   {
+    "n": "Prepared casting",
+    "t": "Each morning you put specific spells into your slots. A slot casts only that spell."
+   },
+   {
+    "n": "Arcane school",
+    "t": "Your specialty. It gives a curriculum of spells, an extra slot per rank for them, and a school focus spell."
+   },
+   {
+    "n": "Curriculum",
+    "t": "Your school's list of spells. Only curriculum spells can go in your school slots."
+   },
+   {
+    "n": "Arcane bond",
+    "t": "An item tied to you. Once a day, Drain Bonded Item lets you recast a spell you already cast today."
+   },
+   {
+    "n": "Arcane thesis",
+    "t": "Your special research: Staff Nexus, Spell Blending, Spell Substitution, Experimental Spellshaping or Improved Familiar Attunement."
+   },
+   {
+    "n": "Spellshape",
+    "tr": "spellshape",
+    "t": "Actions used right before casting a spell to change it (wider, farther…). The very next action must be the spell."
+   }
   ]
  }
 }

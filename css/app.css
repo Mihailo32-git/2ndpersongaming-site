@@ -1846,6 +1846,13 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .cg-opt.mine { border-color: var(--accent); background: var(--accent-soft); }
 .cg-yours { float: right; margin-left: 8px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 1px 8px; }
 .cg a.ref { color: var(--link); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.cg .trait-link { color: var(--link); }
+.cg-terms { margin: 4px 0; display: flex; flex-direction: column; gap: 0; }
+.cg-term { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cg-term:last-child { border-bottom: 0; }
+.cg-term dt { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.cg-term dd { margin: 2px 0 0; }
+.cg-trait { border: 0; font: inherit; font-size: 9.5px; font-weight: 700; padding: 2px 6px; line-height: 1.3; }
 .cg-foot { margin-top: 22px !important; }
 @media (max-width: 480px) { .cg-two { grid-template-columns: minmax(0, 1fr); gap: 0; } .cg { padding: 2px 14px 24px; } }
 @media print { .guide-btn, .c-guide, .cg-open { display: none !important; } }
