@@ -5,6 +5,7 @@ import { toast, traitChips, actionGlyph, esc, showRef } from './ui.js';
 import { titleCase } from './util.js';
 import { spellList, isCantrip, ordinal } from './casting.js';
 import { openDrawer } from './drawer.js';
+import { isFavFeat, toggleFavFeat } from './prefs.js';
 
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -111,9 +112,15 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   const counted = (label, test) => { const n = items.filter((i) => !i.disabled && test(i)).length; return `${label} · ${n}`; };
   const dedChip = { id: 'ded', label: counted('Dedications', isDed), test: isDed };
   const archChip = { id: 'arch', label: counted('Archetype feats', (i) => isArch(i) && !isDed(i)), test: (i) => isArch(i) && !isDed(i) };
-  const chips = slot.type === 'class' ? [{ id: 'all', label: 'All' }, { id: 'class', label: cls?.name || 'Class', test: (i) => !isArch(i) }, dedChip, archChip]
+  // Favorites: feats the player starred (on any character), for this slot.
+  const favChip = { id: 'fav', label: '★ Favorites', cls: 'fav-chip', test: (i) => isFavFeat(i.key),
+    count: (all) => all.filter((i) => !i.disabled && isFavFeat(i.key)).length,
+    empty: (all, unavail) => (!unavail && all.some((i) => i.disabled && isFavFeat(i.key))
+      ? 'Your favorites for this slot aren’t available yet. Tap “Show unavailable” to see why.'
+      : 'No favorites for this slot yet. Tap ☆ next to a feat to keep it here, on every character.') };
+  const chips = [...(slot.type === 'class' ? [{ id: 'all', label: 'All' }, { id: 'class', label: cls?.name || 'Class', test: (i) => !isArch(i) }, dedChip, archChip]
     : slot.type === 'general' ? [{ id: 'all', label: 'All' }, { id: 'general', label: 'General', test: (i) => i.rec.cat === 'general' }, { id: 'skill', label: 'Skill', test: (i) => i.rec.cat === 'skill' }]
-    : slot.type === 'archetype' ? [dedChip, archChip] : [];
+    : slot.type === 'archetype' ? [dedChip, archChip] : [{ id: 'all', label: 'All' }]), favChip];
   // Open on the tab holding the current choice; for an empty archetype slot, on archetype feats once you have some to take.
   const cur = items.find((i) => i.key === current);
   const chip = slot.type !== 'archetype' ? (cur && slot.type === 'class' && isArch(cur) ? (isDed(cur) ? 'ded' : 'arch') : undefined)
@@ -121,6 +128,7 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   return openDrawer({
     title: `${SLOT_TITLE[slot.type] || slot.label} · level ${slot.level}`, subtitle: `${items.filter((i) => !i.disabled).length} available`,
     db, items, selected: current, chips, chip, hideDisabled: true, placeholder: 'Search feats…', onClose,
+    fav: { has: (k) => isFavFeat(k), toggle: (k) => toggleFavFeat(k) },
     detail: (it) => {
       const x = it.x;
       return recDetail(it.rec, `${x.pre.results.length ? `<p class="small"><b>Prerequisites</b> ${x.pre.results.map((r) => `<span class="${r.ok === false ? 'bad' : r.ok === null ? 'warn' : 'ok'}">${esc(r.text)}${r.via ? ` <span class="muted">(${esc(r.via)})</span>` : ''}${r.ok === false ? ' ✗' : r.ok === null ? ' ?' : ' ✓'}</span>`).join('; ')}</p>` : ''}

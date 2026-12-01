@@ -981,6 +981,12 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
   .chip-btn { min-height: 40px; }
   .inv-tabs button { min-height: 42px; }
 }
+/* Narrow screens: when the buttons don't fit beside the name, they drop to their own line instead of squeezing the name. */
+@media (max-width: 560px) {
+  .inv-item { flex-wrap: wrap; row-gap: 6px; }
+  .inv-main { flex: 1 1 150px; }
+  .inv-acts { margin-left: auto; }
+}
 
 /* ============================================================ sheet: inventory list (everything owned) */
 .il-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -1856,3 +1862,26 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .cg-foot { margin-top: 22px !important; }
 @media (max-width: 480px) { .cg-two { grid-template-columns: minmax(0, 1fr); gap: 0; } .cg { padding: 2px 14px 24px; } }
 @media print { .guide-btn, .c-guide, .cg-open { display: none !important; } }
+
+/* ============================================================ Favorite feats */
+.dr-row { position: relative; }
+.dr-row .dr-item { padding-right: 52px; }
+.dr-fav, .feat-fav, .item-fav { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; opacity: .55; }
+.dr-fav { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.dr-fav:hover, .feat-fav:hover, .item-fav:hover:not(:disabled) { opacity: 1; background: rgba(var(--ov), .06); }
+.dr-fav.on, .feat-fav.on, .item-fav.on { color: var(--hero); opacity: 1; }
+.feat-fav { flex: 0 0 auto; margin: -6px -6px -6px 0; }
+.dr-take-btns { display: flex; gap: 8px; align-items: stretch; }
+.dr-take-btns .take { flex: 1 1 auto; min-width: 0; }
+.dr-dfav { flex: 0 0 auto; min-width: 48px; padding: 0 12px; font-size: 20px; line-height: 1; color: var(--muted); }
+.dr-dfav.on { color: var(--hero); }
+.chipbtn.fav-chip[aria-pressed=false] { color: var(--hero); }
+.feat-favs { margin-bottom: 6px; }
+@media (pointer: coarse) { .dr-fav, .feat-fav, .item-fav { width: 44px; height: 44px; } .dr-row .dr-item { padding-right: 58px; } }
+.item-fav { flex: 0 0 auto; margin: -4px -6px -4px -4px; }
+.item-fav:disabled { cursor: default; }
+.il-name .item-fav { margin-left: auto; }
+.fav-seg { margin-bottom: 12px; max-width: 100%; overflow-x: auto; }
+.fav-empty { padding: 8px 2px; }
+.fav-items { max-width: 760px; }
+@media print { .feat-fav, .item-fav { display: none !important; } }

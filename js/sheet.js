@@ -4,6 +4,7 @@ import { characterValues } from './formula.js';
 import { DB, refOf } from './data.js';
 import { Engine, normalizeBuild, asObj } from './engine.js';
 import { Store, api } from './store.js';
+import { attachPrefs, isFavFeat, toggleFavFeat, onPrefsChange } from './prefs.js';
 import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER } from './actions.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, hpPad, esc } from './ui.js';
@@ -30,6 +31,7 @@ const db = await new DB({ base: 'data/' }).init();
 await Promise.all([db.load(['equipment', 'item-actions']), db.loadTraits()]); // traits: which ones can be tapped for their text
 const engine = new Engine(db);
 const store = await new Store().init();
+attachPrefs(store); // favorite feats, shared by all characters on the account
 
 const params = new URLSearchParams(location.search);
 const shareToken = params.get('share');
@@ -57,7 +59,7 @@ if (!readOnly && charRec.id && store.conflictFor(charRec.id)) {
 }
 const build = normalizeBuild(charRec.build);
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
-  used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
+  used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
 for (const k of ['used', 'prep', 'innateUsed', 'dailyUsed', 'companions', 'freqUsed', 'situational', 'alchemy', 'toggles']) state[k] = asObj(state[k]);
 for (const k of Object.keys(state.prep)) state.prep[k] = asObj(state.prep[k]);
@@ -66,6 +68,7 @@ for (const k of Object.keys(state.companions)) state.companions[k] = asObj(state
 state.alchemy.prep = asObj(state.alchemy.prep);
 if (!Array.isArray(state.favEffects)) state.favEffects = [];
 if (!Array.isArray(state.favActions)) state.favActions = [];
+if (!Array.isArray(state.favItems)) state.favItems = [];
 if (state.effects.length || state.favEffects.length) await db.load(['spell-effects', 'feat-effects', 'equipment-effects']);
 await loadRunes(db);
 let ch = null;
@@ -461,6 +464,7 @@ function TABS() {
     { id: 'companions', label: 'Companions' },
     { id: 'crafting', label: 'Crafting' },
     { id: 'notes', label: 'Notes' },
+    { id: 'favorites', label: 'Favorites' },
   ];
 }
 
@@ -472,11 +476,12 @@ TAB_RENDER.skills = (el) => {
   const aside = $('.sheet-cols > .col-right');
   el.innerHTML = `<div class="phone-skills">${aside ? aside.innerHTML : ''}</div>`;
 };
-const ACT_TABS = [{ id: 'fav', label: '★ Favorites' }, { id: 'basic', label: 'Basic' }, { id: 'skill', label: 'Skill' }, { id: 'special', label: 'Special' }];
+const ACT_TABS = [{ id: 'basic', label: 'Basic' }, { id: 'skill', label: 'Skill' }, { id: 'special', label: 'Special' }];
 const COSTS = [{ id: '1', label: '◆', title: 'One action' }, { id: '2', label: '◆◆', title: 'Two actions' }, { id: '3', label: '◆◆◆', title: 'Three actions' },
   { id: 'reaction', label: '⟲', title: 'Reaction' }, { id: 'free', label: '◇', title: 'Free action' }, { id: 'activity', label: 'Longer', title: 'Activities that take longer' }];
 const MODES = [{ id: 'encounter', label: 'Combat' }, { id: 'exploration', label: 'Exploration' }, { id: 'downtime', label: 'Downtime' }];
 const actF = Object.assign({ tab: 'basic', cost: '', mode: '', q: '', usable: false }, (() => { try { return JSON.parse(sessionStorage.getItem('pf2e.actFilters') || '{}'); } catch (e) { return {}; } })());
+if (actF.tab === 'fav') actF.tab = 'basic'; // favorites have their own tab now
 const saveActF = () => { try { sessionStorage.setItem('pf2e.actFilters', JSON.stringify({ ...actF, q: '' })); } catch (e) { /* ignore */ } };
 
 /** Everything the Actions tab lists, sorted into basic / skill / special. */
@@ -584,6 +589,73 @@ function actionExtras(ref) {
   return html ? `<div class="act-extras">${html}</div>` : '';
 }
 
+// ---- Action rows: shared by the Actions tab and the Favorites tab.
+const actRight = (x) => {
+  if (x.total != null) {
+    if (x.cant) return '<span class="act-roll muted">Needs trained</span>';
+    return x.attack ? `<span class="act-roll mono" title="Multiple attack penalty">${signed(x.total)} <i>${signed(x.total - 5)}</i> <i>${signed(x.total - 10)}</i></span>` : `<span class="act-roll mono">${signed(x.total)}</span>`;
+  }
+  if (x.rolls && x.rolls.length) return `<span class="act-roll">${x.rolls.map((r) => `${esc(r.label)} <b class="mono">${signed(r.total)}</b>`).join(' · ')}</span>`;
+  if (x.src) return `<span class="src">${esc(x.src)}${effectiveFreq(x.rec, ch) && !isActionDup(x.rec, limitedActionRefs(ch)) ? ' · ' + esc(freqText(effectiveFreq(x.rec, ch))) : ''}</span>`;
+  return '';
+};
+const actFavBtn = (x) => { const r = refOf(x.rec), on = state.favActions.includes(r); return readOnly && !on ? '' : `<button type="button" class="act-fav ${on ? 'on' : ''}" data-afav="${esc(r)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(x.rec.name) + ' from favorites' : 'Add ' + esc(x.rec.name) + ' to favorites'}" ${readOnly ? 'disabled' : ''}>${on ? '★' : '☆'}</button>`; };
+const actRow = (x) => `<div class="act-row ${x.cant ? 'cant' : ''}" data-row-show="${esc(refOf(x.rec))}" role="button" tabindex="0">${actFavBtn(x)}
+  <span class="glyph" title="${esc(COSTS.find((c) => c.id === costOf(x.rec))?.title || '')}">${actionGlyph(x.rec) || '<span class="muted">—</span>'}</span>
+  <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${actRight(x)}${actUsesPips(x.rec)}</div>`;
+// Limited uses: one pip per use; tap to mark one used (tap again when all are used to clear them).
+function actUsesPips(rec) {
+  const fr = !isActionDup(rec, limitedActionRefs(ch)) && parseFreq(effectiveFreq(rec, ch));
+  if (!fr) return '';
+  const used = Math.min(fr.max, state.freqUsed[rec.slug] || 0);
+  return `<button type="button" class="uses ${used >= fr.max ? 'spent' : ''}" data-uses="${esc(rec.slug)}" data-max="${fr.max}" ${readOnly ? 'disabled' : ''} aria-label="${esc(rec.name)}: ${used} of ${fr.max} used (${esc(freqText(fr))})" title="${esc(freqText(fr))}">${Array.from({ length: fr.max }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}<span>${used >= fr.max ? 'used' : fr.max - used + ' left'}</span></button>`;
+}
+/** Actions grouped under their headings. kind ('basic', 'skill', 'special' or 'fav') decides the order. */
+function actListHtml(items, kind) {
+  const heads = [];
+  const byHead = {};
+  for (const x of items) { if (!byHead[x.head]) { byHead[x.head] = []; heads.push(x); } byHead[x.head].push(x); }
+  if (kind === 'special') heads.sort((a, b) => ORIGIN_ORDER.indexOf(a.head) - ORIGIN_ORDER.indexOf(b.head));
+  const BASIC_HEADS = ['Basic actions', 'Specialty basic actions', 'Exploration activities', 'Downtime activities'];
+  if (kind === 'basic') heads.sort((a, b) => BASIC_HEADS.indexOf(a.head) - BASIC_HEADS.indexOf(b.head));
+  const order = { reaction: 3, free: 2, action: 1 };
+  return heads.map((h) => {
+    const rows = byHead[h.head].slice();
+    if (kind !== 'skill') rows.sort((a, b) => (order[a.rec.action] || 0) - (order[b.rec.action] || 0) || a.rec.name.localeCompare(b.rec.name));
+    else rows.sort((a, b) => Number(a.cant) - Number(b.cant) || a.rec.name.localeCompare(b.rec.name));
+    const sub = kind === 'skill' ? `<span class="act-head-roll">${rankBadge(h.headRank)}<b class="mono">${signed(h.headTotal)}</b></span>` : '';
+    return `<div class="act-group"><h4 class="act-head"><span>${esc(h.head)}</span>${sub}</h4>${rows.map(actRow).join('')}</div>`;
+  }).join('');
+}
+/** Use pips, resets, ☆ and tap-for-details in a list of action rows; redraw() draws that list again. */
+function wireActList(list, redraw) {
+  $$('[data-uses]', list).forEach((u) => (u.onclick = (e) => {
+    e.stopPropagation();
+    if (readOnly) return;
+    const slug = u.dataset.uses, max = Number(u.dataset.max);
+    state.freqUsed[slug] = ((state.freqUsed[slug] || 0) + 1) % (max + 1);
+    if (!state.freqUsed[slug]) delete state.freqUsed[slug];
+    saveState(); redraw();
+  }));
+  $$('[data-ureset]', list).forEach((b) => (b.onclick = () => {
+    const t = Number(b.dataset.ureset);
+    for (const x of limitedList(ch, state)) if (x.tier <= t) delete state.freqUsed[x.slug];
+    saveState(); redraw();
+  }));
+  $$('[data-afav]', list).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    if (readOnly) return;
+    const r = b.dataset.afav;
+    state.favActions = state.favActions.includes(r) ? state.favActions.filter((x) => x !== r) : [...state.favActions, r];
+    saveState(); redraw();
+  }));
+  $$('[data-row-show]', list).forEach((r) => {
+    const open = () => showRef(db, r.dataset.rowShow, { extras: actionExtras });
+    r.onclick = open;
+    r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
+}
+
 TAB_RENDER.actions = (el) => {
   el.innerHTML = `<h3 class="sub-head">Strikes</h3>${(ch.toggles || []).length ? `<div class="strike-toggles" role="group" aria-label="Strike options">${ch.toggles.map((t) => (t.subs.length
     ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
@@ -612,31 +684,7 @@ TAB_RENDER.actions = (el) => {
   const pass = (x) => (!actF.cost || costOf(x.rec) === actF.cost) && (!actF.mode || modeOf(x.rec) === actF.mode)
     && (!q() || x.rec.name.toLowerCase().includes(q()) || (x.head || '').toLowerCase().includes(q()))
     && !(actF.tab === 'skill' && actF.usable && x.cant);
-  const right = (x) => {
-    if (x.total != null) {
-      if (x.cant) return '<span class="act-roll muted">Needs trained</span>';
-      return x.attack ? `<span class="act-roll mono" title="Multiple attack penalty">${signed(x.total)} <i>${signed(x.total - 5)}</i> <i>${signed(x.total - 10)}</i></span>` : `<span class="act-roll mono">${signed(x.total)}</span>`;
-    }
-    if (x.rolls && x.rolls.length) return `<span class="act-roll">${x.rolls.map((r) => `${esc(r.label)} <b class="mono">${signed(r.total)}</b>`).join(' · ')}</span>`;
-    if (x.src) return `<span class="src">${esc(x.src)}${effectiveFreq(x.rec, ch) && !isActionDup(x.rec, limitedActionRefs(ch)) ? ' · ' + esc(freqText(effectiveFreq(x.rec, ch))) : ''}</span>`;
-    return '';
-  };
-  const favBtn = (x) => { const r = refOf(x.rec), on = state.favActions.includes(r); return readOnly && !on ? '' : `<button type="button" class="act-fav ${on ? 'on' : ''}" data-afav="${esc(r)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(x.rec.name) + ' from favorites' : 'Add ' + esc(x.rec.name) + ' to favorites'}" ${readOnly ? 'disabled' : ''}>${on ? '★' : '☆'}</button>`; };
-  const row = (x) => `<div class="act-row ${x.cant ? 'cant' : ''}" data-row-show="${esc(refOf(x.rec))}" role="button" tabindex="0">${favBtn(x)}
-    <span class="glyph" title="${esc(COSTS.find((c) => c.id === costOf(x.rec))?.title || '')}">${actionGlyph(x.rec) || '<span class="muted">—</span>'}</span>
-    <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${right(x)}${usesPips(x.rec)}</div>`;
-  // Limited uses: one pip per use; tap to mark one used (tap again when all are used to clear them).
-  function usesPips(rec) {
-    const fr = !isActionDup(rec, limitedActionRefs(ch)) && parseFreq(effectiveFreq(rec, ch));
-    if (!fr) return '';
-    const used = Math.min(fr.max, state.freqUsed[rec.slug] || 0);
-    return `<button type="button" class="uses ${used >= fr.max ? 'spent' : ''}" data-uses="${esc(rec.slug)}" data-max="${fr.max}" ${readOnly ? 'disabled' : ''} aria-label="${esc(rec.name)}: ${used} of ${fr.max} used (${esc(freqText(fr))})" title="${esc(freqText(fr))}">${Array.from({ length: fr.max }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('')}<span>${used >= fr.max ? 'used' : fr.max - used + ' left'}</span></button>`;
-  }
   const draw = () => {
-    // Favorites: starred actions from every tab, once each, under their usual headings.
-    const seen = new Set();
-    groups.fav = [];
-    for (const k of ['basic', 'skill', 'special']) for (const x of groups[k]) { const r = refOf(x.rec); if (state.favActions.includes(r) && !seen.has(r)) { seen.add(r); groups.fav.push(x); } }
     const counts = {};
     for (const t of ACT_TABS) counts[t.id] = groups[t.id].filter(pass).length;
     $$('[data-tog]', el).forEach((i) => (i.onchange = () => { state.toggles[i.dataset.tog] = i.type === 'checkbox' ? i.checked : (i.value || null); change(); }));
@@ -644,23 +692,10 @@ TAB_RENDER.actions = (el) => {
     $('[data-usable]', el).hidden = actF.tab !== 'skill';
     const items = groups[actF.tab].filter(pass);
     if (!items.length) {
-      list.innerHTML = `<p class="muted small act-empty">${actF.tab === 'fav' && !groups.fav.length ? 'No favorites yet. Tap ☆ in the corner of an action to keep it here.' : actF.tab === 'special' && !groups.special.length ? 'No special actions yet — they come from your class, feats, archetypes, ancestry and equipped items.' : 'Nothing matches these filters.'}</p>`;
+      list.innerHTML = `<p class="muted small act-empty">${actF.tab === 'special' && !groups.special.length ? 'No special actions yet — they come from your class, feats, archetypes, ancestry and equipped items.' : 'Nothing matches these filters.'}</p>`;
       return;
     }
-    const heads = [];
-    const byHead = {};
-    for (const x of items) { if (!byHead[x.head]) { byHead[x.head] = []; heads.push(x); } byHead[x.head].push(x); }
-    if (actF.tab === 'special') heads.sort((a, b) => ORIGIN_ORDER.indexOf(a.head) - ORIGIN_ORDER.indexOf(b.head));
-    const BASIC_HEADS = ['Basic actions', 'Specialty basic actions', 'Exploration activities', 'Downtime activities'];
-    if (actF.tab === 'basic') heads.sort((a, b) => BASIC_HEADS.indexOf(a.head) - BASIC_HEADS.indexOf(b.head));
-    const order = { reaction: 3, free: 2, action: 1 };
-    list.innerHTML = heads.map((h) => {
-      const rows = byHead[h.head].slice();
-      if (actF.tab !== 'skill') rows.sort((a, b) => (order[a.rec.action] || 0) - (order[b.rec.action] || 0) || a.rec.name.localeCompare(b.rec.name));
-      else rows.sort((a, b) => Number(a.cant) - Number(b.cant) || a.rec.name.localeCompare(b.rec.name));
-      const sub = actF.tab === 'skill' ? `<span class="act-head-roll">${rankBadge(h.headRank)}<b class="mono">${signed(h.headTotal)}</b></span>` : '';
-      return `<div class="act-group"><h4 class="act-head"><span>${esc(h.head)}</span>${sub}</h4>${rows.map(row).join('')}</div>`;
-    }).join('');
+    list.innerHTML = actListHtml(items, actF.tab);
     // Special actions: how many limited uses are spent, and resets for the short ones.
     const lim = actF.tab === 'special' ? limitedList(ch, state) : [];
     if (lim.length) {
@@ -668,31 +703,7 @@ TAB_RENDER.actions = (el) => {
       list.insertAdjacentHTML('afterbegin', `<div class="uses-bar"><span><b>Limited uses</b> <span class="muted">${spent} of ${total} spent · daily ones come back when you Rest</span></span>
         ${readOnly ? '' : RESET_TIERS.filter((r) => lim.some((x) => x.tier <= r.tier && x.used)).map((r) => `<button type="button" class="chipbtn" data-ureset="${r.tier}">↺ ${esc(r.label)}</button>`).join('')}</div>`);
     }
-    $$('[data-uses]', list).forEach((u) => (u.onclick = (e) => {
-      e.stopPropagation();
-      if (readOnly) return;
-      const slug = u.dataset.uses, max = Number(u.dataset.max);
-      state.freqUsed[slug] = ((state.freqUsed[slug] || 0) + 1) % (max + 1);
-      if (!state.freqUsed[slug]) delete state.freqUsed[slug];
-      saveState(); draw();
-    }));
-    $$('[data-ureset]', list).forEach((b) => (b.onclick = () => {
-      const t = Number(b.dataset.ureset);
-      for (const x of limitedList(ch, state)) if (x.tier <= t) delete state.freqUsed[x.slug];
-      saveState(); draw();
-    }));
-    $$('[data-afav]', list).forEach((b) => (b.onclick = (e) => {
-      e.stopPropagation();
-      if (readOnly) return;
-      const r = b.dataset.afav;
-      state.favActions = state.favActions.includes(r) ? state.favActions.filter((x) => x !== r) : [...state.favActions, r];
-      saveState(); draw();
-    }));
-    $$('[data-row-show]', list).forEach((r) => {
-      const open = () => showRef(db, r.dataset.rowShow, { extras: actionExtras });
-      r.onclick = open;
-      r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
-    });
+    wireActList(list, draw);
   };
   $$('[data-acttab]', el).forEach((b) => (b.onclick = () => { actF.tab = b.dataset.acttab; saveActF(); draw(); }));
   $$('[data-cost]', el).forEach((b) => (b.onclick = () => { actF.cost = actF.cost === b.dataset.cost ? '' : b.dataset.cost; saveActF(); $$('[data-cost]', el).forEach((x) => { x.classList.toggle('on', x.dataset.cost === actF.cost); x.setAttribute('aria-pressed', String(x.dataset.cost === actF.cost)); }); draw(); }));
@@ -703,20 +714,37 @@ TAB_RENDER.actions = (el) => {
   draw();
 };
 
+// ---- Feat rows: shared by the Feats tab and the Favorites tab. ☆ marks a favorite feat (kept in the player's account).
+const featSelText = (key) => {
+  const inst = ch.items.find((i) => i.key === key);
+  const vals = inst ? Object.values(inst.selLabel || {}) : [];
+  return vals.length ? `<div class="sub">${esc(vals.join(', '))}</div>` : '';
+};
+const featStar = (f) => {
+  if (readOnly) return '';
+  const on = isFavFeat(f.rec.slug);
+  return `<button type="button" class="feat-fav ${on ? 'on' : ''}" data-ffav="${esc(f.rec.slug)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(f.rec.name) + ' from favorites' : 'Add ' + esc(f.rec.name) + ' to favorites'}" title="${on ? 'Favorite feat' : 'Add to favorite feats'}">${on ? '★' : '☆'}</button>`;
+};
+const featEntry = (f) => `<div class="entry"><span class="lvl">${f.slot ? f.slot.level : ''}</span><div class="grow"><span class="name" data-show="${esc(refOf(f.rec))}">${esc(f.rec.name)}</span> <span class="muted small">${actionGlyph(f.rec)}</span>${f.source ? `<div class="sub">from ${esc(f.source)}</div>` : ''}${featSelText(f.key)}</div>${featStar(f)}</div>`;
+const featBySlot = (a, b) => (a.slot?.level || 0) - (b.slot?.level || 0);
+function wireFeatFavs(el) {
+  $$('[data-ffav]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const on = toggleFavFeat(b.dataset.ffav);
+    toast(on ? 'Added to favorite feats' : 'Removed from favorite feats', 'ok'); // the tab redraws itself (onPrefsChange)
+  }));
+}
+
 TAB_RENDER.feats = (el) => {
   const group = (f) => (!f.slot ? 'Other feats' : { ancestry: 'Ancestry feats', class: 'Class feats', archetype: 'Archetype feats', skill: 'Skill feats', general: 'General feats' }[f.slot.type]);
   const groups = {};
   for (const f of ch.feats) (groups[group(f)] = groups[group(f)] || []).push(f);
   const order = ['Ancestry feats', 'Class feats', 'Archetype feats', 'Skill feats', 'General feats', 'Other feats'];
-  const selText = (key) => {
-    const inst = ch.items.find((i) => i.key === key);
-    const vals = inst ? Object.values(inst.selLabel || {}) : [];
-    return vals.length ? `<div class="sub">${esc(vals.join(', '))}</div>` : '';
-  };
-  const feats = order.filter((g) => groups[g]).map((g) => `<h3 class="sub-head">${g}</h3>${groups[g].sort((a, b) => (a.slot?.level || 0) - (b.slot?.level || 0)).map((f) => `<div class="entry"><span class="lvl">${f.slot ? f.slot.level : ''}</span><div class="grow"><span class="name" data-show="${esc(refOf(f.rec))}">${esc(f.rec.name)}</span> <span class="muted small">${actionGlyph(f.rec)}</span>${f.source ? `<div class="sub">from ${esc(f.source)}</div>` : ''}${selText(f.key)}</div></div>`).join('')}`).join('');
+  const feats = order.filter((g) => groups[g]).map((g) => `<h3 class="sub-head">${g}</h3>${groups[g].sort(featBySlot).map(featEntry).join('')}`).join('');
   const feats2 = ch.items.filter((i) => ['classfeatures', 'ancestryfeatures', 'heritages', 'ancestries', 'backgrounds', 'deities'].includes(i.pack));
   el.innerHTML = `<div class="grid2"><div>${feats || '<p class="muted">No feats yet.</p>'}</div>
-    <div><h3 class="sub-head">Ancestry, background &amp; class features</h3>${feats2.map((i) => `<div class="entry"><span class="lvl">${i.rec.level || ''}</span><div class="grow"><span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span> <span class="muted tiny">${esc({ classfeatures: 'Class feature', ancestryfeatures: 'Ancestry feature', heritages: 'Heritage', ancestries: 'Ancestry', backgrounds: 'Background', deities: 'Deity' }[i.pack])}</span>${selText(i.key)}</div></div>`).join('')}</div></div>`;
+    <div><h3 class="sub-head">Ancestry, background &amp; class features</h3>${feats2.map((i) => `<div class="entry"><span class="lvl">${i.rec.level || ''}</span><div class="grow"><span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span> <span class="muted tiny">${esc({ classfeatures: 'Class feature', ancestryfeatures: 'Ancestry feature', heritages: 'Heritage', ancestries: 'Ancestry', backgrounds: 'Background', deities: 'Deity' }[i.pack])}</span>${featSelText(i.key)}</div></div>`).join('')}</div></div>`;
+  wireFeatFavs(el);
 };
 
 // ------------------------------------------------------------------ spells
@@ -1286,6 +1314,59 @@ function openShop() {
   refreshSub();
 }
 
+// ---- Item rows: shared by the Equipment tab and the Favorites tab. ☆ marks a favorite item (kept per character).
+const itemFavOn = (it) => (state.favItems || []).includes(it.id);
+const itemFavBtn = (it) => {
+  const on = itemFavOn(it), nm = esc(itemName(it));
+  return readOnly && !on ? '' : `<button type="button" class="item-fav ${on ? 'on' : ''}" data-ifav="${esc(it.id)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + nm + ' from favorites' : 'Add ' + nm + ' to favorites'}" title="${on ? 'Favorite item' : 'Add to favorite items'}" ${readOnly ? 'disabled' : ''}>${on ? '★' : '☆'}</button>`;
+};
+function wireItemFavs(el) {
+  $$('[data-ifav]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    if (readOnly) return;
+    const id = b.dataset.ifav, fav = state.favItems || [];
+    state.favItems = fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id];
+    toast(state.favItems.includes(id) ? 'Added to favorite items' : 'Removed from favorite items', 'ok');
+    change();
+  }));
+}
+const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
+const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
+const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}">${invIcon(k.icon)}
+  <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
+  <div class="inv-acts no-print">${actions}</div>${itemFavBtn(it)}</div>`;
+const eqBulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
+const eqBtn = (attr, id, label, cls = '') => `<button type="button" class="btn small ${cls}" ${attr}="${esc(id)}">${label}</button>`;
+const eqInvestBtn = (it) => ((it.rec.traits || []).includes('invested') ? `<button type="button" class="inv-toggle ${it.invested ? 'on' : ''}" data-invest="${esc(it.id)}" aria-pressed="${!!it.invested}">${it.invested ? 'Invested' : 'Invest'}</button>` : '');
+const eqConsSub = ({ it, k }) => {
+  const h = spellHolder(it.rec);
+  const hs = h ? (heldSpell(it) ? (h.kind === 'wand' && state.wandUsed?.[it.id] ? '<span class="warn-text">used today</span>' : '') : '<span class="warn-text">no spell chosen yet</span>') : '';
+  return [hs, it.rec.level ? 'Level ' + it.rec.level : '', it.rec.cat && it.rec.cat !== 'other' ? titleCase(it.rec.cat) : '', eqBulk(it.rec)].filter(Boolean).join(' · ');
+};
+// A wand or scroll: choose its spell first; then a wand is cast once a day and a scroll is used up.
+const eqConsActs = (x) => {
+  const h = spellHolder(x.it.rec);
+  if (!h) return eqBtn('data-use', x.it.id, x.k.cons === 'ammo' ? 'Shoot' : 'Use', 'primary');
+  if (!x.it.spell) return eqBtn('data-wspell', x.it.id, 'Choose spell', 'primary');
+  const used = h.kind === 'wand' && state.wandUsed?.[x.it.id];
+  return eqBtn('data-wspell', x.it.id, 'Change')
+    + (h.kind === 'wand'
+      ? `<button type="button" class="btn small ${used ? '' : 'primary'}" data-wcast="${esc(x.it.id)}" aria-pressed="${!!used}" title="${used ? 'Used today: tap to undo. Casting again today overcharges it (DC 10 flat check: broken on a success, destroyed on a failure).' : 'Cast the spell (once a day)'}">${used ? 'Used' : 'Cast'}</button>`
+      : eqBtn('data-use', x.it.id, 'Cast', 'primary'));
+};
+/** One item's row with the buttons that fit where it is: worn armor, in your hands, worn, a consumable, treasure or gear. */
+function itemRow(x) {
+  const { it, k } = x;
+  if (it.equipped && k.slot === 'armor') return eqRow(x, `AC +${x.it.rec.ac || 0}${x.it.potency ? ` (+${x.it.potency} rune)` : ''} · Dex cap ${x.it.rec.dexCap ?? '—'}${x.it.rec.checkPen ? ` · check ${x.it.rec.checkPen}` : ''}${x.it.rec.speedPen ? ` · speed ${x.it.rec.speedPen} ft` : ''}`, eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Take off')));
+  if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
+  if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
+  if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
+  if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1))].join(' · '), '');
+  const act = x.k.slot === 'armor' ? eqBtn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? eqBtn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? eqBtn('data-equip', x.it.id, 'Wear') : '';
+  const sub = [x.k.slot === 'hands' ? (x.k.hands === 2 ? '2 hands' : '1 hand') : x.k.slot === 'worn' ? wornLabel(x.it.rec.usage) : x.k.slot === 'armor' ? 'Armor' : titleCase(x.it.rec.type === 'equipment' ? 'gear' : x.it.rec.type), eqBulk(x.it.rec)].filter(Boolean).join(' · ');
+  return eqRow(x, sub, eqRuneBtn(x.it) + act);
+}
+
 TAB_RENDER.equipment = (el) => {
   const items = ch.inventory.map((it) => ({ it, k: invKind(it.rec) }));
   const armor = items.filter((x) => x.k.slot === 'armor' && x.it.equipped);
@@ -1296,61 +1377,32 @@ TAB_RENDER.equipment = (el) => {
   const treasure = items.filter((x) => x.k.group === 'treasure');
   const hands = held.reduce((a, x) => a + (x.k.hands || 1), 0);
   const invested = ch.inventory.filter((x) => x.invested).length;
-  const runes = runeBadges;
-  const runeBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
-  const qty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
-  const row = ({ it, k }, sub, actions) => `<div class="inv-item" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}">${invIcon(k.icon)}
-    <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${qty(it)} ${runes(it)}</div><div class="inv-sub">${sub}</div></div>
-    <div class="inv-acts no-print">${actions}</div></div>`;
-  const bulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
-  const btn = (attr, id, label, cls = '') => `<button type="button" class="btn small ${cls}" ${attr}="${esc(id)}">${label}</button>`;
-  const investBtn = (it) => ((it.rec.traits || []).includes('invested') ? `<button type="button" class="inv-toggle ${it.invested ? 'on' : ''}" data-invest="${esc(it.id)}" aria-pressed="${!!it.invested}">${it.invested ? 'Invested' : 'Invest'}</button>` : '');
-  const consSub = ({ it, k }) => {
-    const h = spellHolder(it.rec);
-    const hs = h ? (heldSpell(it) ? (h.kind === 'wand' && state.wandUsed?.[it.id] ? '<span class="warn-text">used today</span>' : '') : '<span class="warn-text">no spell chosen yet</span>') : '';
-    return [hs, it.rec.level ? 'Level ' + it.rec.level : '', it.rec.cat && it.rec.cat !== 'other' ? titleCase(it.rec.cat) : '', bulk(it.rec)].filter(Boolean).join(' · ');
-  };
-  // A wand or scroll: choose its spell first; then a wand is cast once a day and a scroll is used up.
-  const consActs = (x) => {
-    const h = spellHolder(x.it.rec);
-    if (!h) return btn('data-use', x.it.id, x.k.cons === 'ammo' ? 'Shoot' : 'Use', 'primary');
-    if (!x.it.spell) return btn('data-wspell', x.it.id, 'Choose spell', 'primary');
-    const used = h.kind === 'wand' && state.wandUsed?.[x.it.id];
-    return btn('data-wspell', x.it.id, 'Change')
-      + (h.kind === 'wand'
-        ? `<button type="button" class="btn small ${used ? '' : 'primary'}" data-wcast="${esc(x.it.id)}" aria-pressed="${!!used}" title="${used ? 'Used today: tap to undo. Casting again today overcharges it (DC 10 flat check: broken on a success, destroyed on a failure).' : 'Cast the spell (once a day)'}">${used ? 'Used' : 'Cast'}</button>`
-        : btn('data-use', x.it.id, 'Cast', 'primary'));
-  };
   const consShown = cons.filter((x) => invF.cons === 'all' || x.k.cons === invF.cons);
   const consCount = (id) => (id === 'all' ? cons.length : cons.filter((x) => x.k.cons === id).length);
 
   const armorSlot = armor.length
-    ? armor.map((x) => row(x, `AC +${x.it.rec.ac || 0}${x.it.potency ? ` (+${x.it.potency} rune)` : ''} · Dex cap ${x.it.rec.dexCap ?? '—'}${x.it.rec.checkPen ? ` · check ${x.it.rec.checkPen}` : ''}${x.it.rec.speedPen ? ` · speed ${x.it.rec.speedPen} ft` : ''}`, runeBtn(x.it) + (readOnly ? '' : btn('data-stow', x.it.id, 'Take off')))).join('')
+    ? armor.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('armor')}<span>No armor. ${gear.some((x) => x.k.slot === 'armor') ? 'Wear one from your gear.' : 'Unarmored.'}</span></div>`;
   const heldRows = held.length
-    ? held.map((x) => row(x, [x.k.hands === 2 ? '2 hands' : '1 hand', x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', bulk(x.it.rec)].filter(Boolean).join(' · '), runeBtn(x.it) + (readOnly ? '' : btn('data-stow', x.it.id, 'Stow')))).join('')
+    ? held.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('weapon')}<span>Empty hands. Wield a weapon, shield or staff from your gear.</span></div>`;
   const wornRows = worn.length
-    ? worn.map((x) => row(x, [wornLabel(x.it.rec.usage), bulk(x.it.rec)].filter(Boolean).join(' · '), investBtn(x.it) + btn('data-stow', x.it.id, 'Remove'))).join('')
+    ? worn.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('worn')}<span>Nothing worn. Rings, cloaks, boots, tattoos… go here.</span></div>`;
 
   let pack = '';
   if (invF.tab === 'cons') {
     pack = `<div class="inv-chips" role="group" aria-label="Kind of consumable">${CONS_TABS.filter((t) => t.id === 'all' || consCount(t.id)).map((t) => `<button type="button" class="chip-btn ${invF.cons === t.id ? 'on' : ''}" data-cons="${t.id}">${t.label} <span class="n">${consCount(t.id)}</span></button>`).join('')}</div>
-      ${consShown.map((x) => row(x, consSub(x), readOnly ? '' : consActs(x))).join('') || '<p class="muted small">No consumables here.</p>'}`;
+      ${consShown.map(itemRow).join('') || '<p class="muted small">No consumables here.</p>'}`;
   } else if (invF.tab === 'gear') {
-    pack = gear.map((x) => {
-      const act = x.k.slot === 'armor' ? btn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? btn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? btn('data-equip', x.it.id, 'Wear') : '';
-      const sub = [x.k.slot === 'hands' ? (x.k.hands === 2 ? '2 hands' : '1 hand') : x.k.slot === 'worn' ? wornLabel(x.it.rec.usage) : x.k.slot === 'armor' ? 'Armor' : titleCase(x.it.rec.type === 'equipment' ? 'gear' : x.it.rec.type), bulk(x.it.rec)].filter(Boolean).join(' · ');
-      return row(x, sub, runeBtn(x.it) + act);
-    }).join('') || '<p class="muted small">Everything you own is equipped.</p>';
+    pack = gear.map(itemRow).join('') || '<p class="muted small">Everything you own is equipped.</p>';
   } else {
     const cp = build.money || 0;
     const coins = [['gp', Math.floor(cp / 100)], ['sp', Math.floor((cp % 100) / 10)], ['cp', cp % 10]];
     const coinHtml = coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('');
     pack = (readOnly ? `<div class="inv-coins">${coinHtml}</div>` : `<button type="button" class="inv-coins coins-btn" data-money aria-label="Add or spend money">${coinHtml}</button>`) + `
       <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatPrice(cp))}${readOnly ? '' : ' · tap the coins to add or spend'}</div>
-      ${treasure.map((x) => row(x, [titleCase(x.it.rec.cat || 'treasure'), formatPrice(x.it.rec.price * (x.it.qty || 1))].join(' · '), '')).join('') || '<p class="muted small">No gems or art objects.</p>'}`;
+      ${treasure.map(itemRow).join('') || '<p class="muted small">No gems or art objects.</p>'}`;
   }
 
   el.innerHTML = `
@@ -1380,12 +1432,20 @@ TAB_RENDER.equipment = (el) => {
       </section>
     </div>`;
 
-  const find = (id) => build.inventory.find((x) => x.id === id);
-  const commit = () => { saveBuild(); change(); };
   wireRunesShop(el);
   $$('[data-invtab]', el).forEach((b) => (b.onclick = () => { invF.tab = b.dataset.invtab; saveInvF(); TAB_RENDER.equipment(el); wireInv(el); }));
   $$('[data-cons]', el).forEach((b) => (b.onclick = () => { invF.cons = b.dataset.cons; saveInvF(); TAB_RENDER.equipment(el); wireInv(el); }));
+  const enc = $('#addEncumbered', el);
+  if (enc && !readOnly) enc.onclick = () => { state.conditions.push({ slug: 'encumbered', value: 1 }); change(); toast('Added Encumbered'); };
+  wireItems(el);
+};
+
+function wireItems(el) {
+  wireItemFavs(el);
   if (readOnly) return;
+  const find = (id) => build.inventory.find((x) => x.id === id);
+  const commit = () => { saveBuild(); change(); };
+  const held = ch.inventory.map((it) => ({ it, k: invKind(it.rec) })).filter((x) => x.k.slot === 'hands' && x.it.equipped);
   $$('[data-equip]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const it = find(b.dataset.equip); if (!it) return;
@@ -1398,8 +1458,6 @@ TAB_RENDER.equipment = (el) => {
     if (k.slot === 'hands' && held.reduce((a, x) => a + (x.k.hands || 1), 0) + (k.hands || 1) > 2) toast('Your hands are full: stow something to free them.');
     commit();
   }));
-  const enc = $('#addEncumbered', el);
-  if (enc) enc.onclick = () => { state.conditions.push({ slug: 'encumbered', value: 1 }); change(); toast('Added Encumbered'); };
   $$('[data-stow]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = find(b.dataset.stow); if (!it) return; it.equipped = false; it.invested = false; commit(); }));
   $$('[data-invest]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
@@ -1435,7 +1493,8 @@ TAB_RENDER.equipment = (el) => {
     });
     commit();
   }));
-};
+}
+
 // ------------------------------------------------------------------ inventory: everything the character owns, in one list
 const LIST_KINDS = [
   { id: 'all', label: 'All' },
@@ -1471,7 +1530,7 @@ TAB_RENDER.inventory = (el) => {
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
     $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span></div>
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
@@ -1480,6 +1539,7 @@ TAB_RENDER.inventory = (el) => {
     $('.il-foot', el).innerHTML = `<span>${shown.length} item${shown.length === 1 ? '' : 's'}</span><span>Bulk <b>${esc(formatBulk(Math.round(tb * 10) / 10))}</b></span><span>Value <b>${esc(formatPrice(tv))}</b></span><span>Money <b>${esc(formatPrice(build.money))}</b></span>`;
     wireInv(el);
     wireRunesShop(el);
+    wireItemFavs(el);
     const find = (id) => build.inventory.find((x) => x.id === id);
     $$('[data-qup]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = find(b.dataset.qup); if (!it) return; it.qty = (it.qty || 1) + 1; saveBuild(); change(); }));
     $$('[data-wspell]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pickHeldSpell(b.dataset.wspell); }));
@@ -1792,6 +1852,43 @@ TAB_RENDER.companions = (el) => {
   renderCompanions(el, { db, build, state, ch, readOnly, saveBuild, saveState, rerender: () => render() });
 };
 
+// ------------------------------------------------------------------ favorites: starred actions, items and feats in one place
+const FAV_TABS = [{ id: 'actions', label: 'Actions' }, { id: 'items', label: 'Items' }, { id: 'feats', label: 'Feats' }];
+let favTab = (() => { try { return sessionStorage.getItem('pf2e.favTab') || 'actions'; } catch (e) { return 'actions'; } })();
+TAB_RENDER.favorites = (el) => {
+  // Starred actions from every action list, once each, under their usual headings.
+  const groups = actionGroups(), seen = new Set(), acts = [];
+  for (const k of ['basic', 'skill', 'special']) for (const x of groups[k]) { const r = refOf(x.rec); if (state.favActions.includes(r) && !seen.has(r)) { seen.add(r); acts.push(x); } }
+  const items = ch.inventory.filter(itemFavOn).map((it) => ({ it, k: invKind(it.rec) }));
+  const feats = readOnly ? [] : ch.feats.filter((f) => isFavFeat(f.rec.slug)).sort(featBySlot);
+  const n = { actions: acts.length, items: items.length, feats: feats.length };
+  if (!FAV_TABS.some((t) => t.id === favTab)) favTab = 'actions';
+  el.innerHTML = `<div class="act-seg fav-seg" role="tablist" aria-label="Kinds of favorites">${FAV_TABS.map((t) => `<button type="button" role="tab" data-favtab="${t.id}" aria-selected="${favTab === t.id}">${t.label} <span class="n">${n[t.id]}</span></button>`).join('')}</div>
+    <div class="fav-body"></div>`;
+  const body = $('.fav-body', el);
+  const empty = (t) => `<p class="muted small fav-empty">${t}</p>`;
+  const draw = () => {
+    $$('[data-favtab]', el).forEach((b) => b.setAttribute('aria-selected', String(favTab === b.dataset.favtab)));
+    if (favTab === 'actions') {
+      body.innerHTML = acts.length ? `<div class="act-list">${actListHtml(acts, 'fav')}</div>`
+        : empty('No favorite actions yet. In the Actions tab, tap ☆ in the corner of an action to keep it here.');
+      wireActList(body, () => TAB_RENDER.favorites(el));
+    } else if (favTab === 'items') {
+      body.innerHTML = items.length ? `<div class="fav-items">${items.map(itemRow).join('')}</div>`
+        : empty('No favorite items yet. Tap ☆ next to an item in the Equipment or Inventory tab to keep it here, with its Use, Cast or Wield button.');
+      wireItems(body);
+      wireRunesShop(body);
+      wireInv(body);
+    } else {
+      body.innerHTML = feats.length ? feats.map(featEntry).join('')
+        : empty(readOnly ? 'Favorite feats are kept in each player’s own account.' : 'No favorite feats on this character yet. Tap ☆ next to a feat in the Feats tab or the feat picker. Favorite feats follow you to all your characters.');
+      wireFeatFavs(body);
+      wireShow(body);
+    }
+  };
+  $$('[data-favtab]', el).forEach((b) => (b.onclick = () => { favTab = b.dataset.favtab; try { sessionStorage.setItem('pf2e.favTab', favTab); } catch (e) { /* ignore */ } draw(); }));
+  draw();
+};
 TAB_RENDER.notes = (el) => {
   el.innerHTML = `<h3 class="sub-head">Session notes</h3><textarea id="notesArea" ${readOnly ? 'readonly' : ''} placeholder="Loot, NPCs, quests…" aria-label="Session notes">${esc(state.notes || '')}</textarea>
     ${build.details?.notes ? `<h3 class="sub-head">Character notes</h3><p style="white-space:pre-wrap;color:var(--ink2)">${esc(build.details.notes)}</p>` : ''}`;
@@ -1975,4 +2072,6 @@ function openCondition(i) {
 
 compute();
 render();
+// The account's favorite feats can arrive after the first render.
+onPrefsChange(() => { if (tab === 'feats' || tab === 'favorites') render(); });
 })().catch((e) => { console.error(e); const m = document.getElementById('main') || document.getElementById('list'); if (m && !m.querySelector('.bad')) m.insertAdjacentHTML('afterbegin', '<p class="bad">Something went wrong: ' + String(e.message || e).replace(/</g, '&lt;') + '</p>'); });

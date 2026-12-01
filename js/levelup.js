@@ -3,6 +3,7 @@
 import { DB } from './data.js';
 import { Engine, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
+import { attachPrefs } from './prefs.js';
 import { mountAccount, saveWithConflictCheck } from './account.js';
 import { modal, toast, showRef, wireRefs, actionGlyph, esc } from './ui.js';
 import { ATTRS, SKILLS, RANKS, signed, titleCase, deepClone, refParts, loreName } from './util.js';
@@ -19,6 +20,7 @@ const db = await new DB({ base: 'data/' }).init();
 await db.load(['equipment']);
 const engine = new Engine(db);
 const store = await new Store().init();
+attachPrefs(store); // favorite feats, shared by all characters on the account
 mountAccount(store);
 const params = new URLSearchParams(location.search);
 let charRec;

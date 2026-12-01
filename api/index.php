@@ -14,6 +14,8 @@
  *   POST reset    {token,password}           set a new password from that link, logs you in
  *   POST account  {name?, current?, password?}   change display name and/or password
  *   POST delete_account {password}           delete the account and all its characters
+ *   GET  prefs                  account preferences ({favFeats: [feat slugs]})
+ *   POST prefs {favFeats}       replace the favorite feats
  *   GET  characters             list of your characters
  *   GET  character&id=N         one character (build + state + version)
  *   POST character {id?,name,build,state?,version?,force?}  create or update (state only replaced when sent);
@@ -103,9 +105,9 @@ function db(): PDO {
     return $pdo;
 }
 
-/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. */
+/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). */
 function ensureSchema(PDO $pdo): void {
-    $want = '7';
+    $want = '8';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -149,6 +151,7 @@ function ensureSchema(PDO $pdo): void {
     if (!$hasCol('login_attempts', 'kind')) $pdo->exec($lite ? "ALTER TABLE login_attempts ADD COLUMN kind TEXT NOT NULL DEFAULT 'login'" : "ALTER TABLE login_attempts ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'login'");
     if (!$hasCol('users', 'is_admin')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0" : "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0");
     if (!$hasCol('users', 'last_seen_at')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN last_seen_at TEXT NULL" : "ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL");
+    if (!$hasCol('users', 'prefs')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN prefs TEXT NULL" : "ALTER TABLE users ADD COLUMN prefs MEDIUMTEXT NULL");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -554,6 +557,29 @@ switch ("$method $route") {
         $_SESSION = [];
         session_destroy();
         ok(['ok' => true]);
+
+    // Account preferences that follow the player to every device: favorite feats (a list of feat slugs).
+    case 'GET prefs':
+        $u = needUser();
+        $st = db()->prepare('SELECT prefs FROM users WHERE id = ?');
+        $st->execute([$u['id']]);
+        ok(['prefs' => jsonOut($st->fetchColumn() ?: null, true)]);
+
+    case 'POST prefs':
+        $u = needUser();
+        $b = body();
+        $fav = $b['favFeats'] ?? null;
+        if (!is_array($fav)) fail(400, 'Expected a list of favorite feats');
+        if (count($fav) > 1000) fail(400, 'Too many favorite feats (1000 at most)');
+        $clean = [];
+        foreach ($fav as $f) if (is_string($f) && preg_match('/^[a-z0-9][a-z0-9-]{0,99}$/', $f)) $clean[$f] = true;
+        $st = db()->prepare('SELECT prefs FROM users WHERE id = ?');
+        $st->execute([$u['id']]);
+        $prefs = json_decode((string)$st->fetchColumn(), true);
+        if (!is_array($prefs)) $prefs = [];
+        $prefs['favFeats'] = array_keys($clean);
+        db()->prepare('UPDATE users SET prefs = ? WHERE id = ?')->execute([json_encode($prefs, JSON_UNESCAPED_SLASHES), $u['id']]);
+        ok(['prefs' => $prefs]);
 
     case 'GET characters':
         $u = needUser();

@@ -6,6 +6,7 @@ import * as T from './todo.js';
 import { DB, refOf } from './data.js';
 import { Engine, newBuild, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
+import { attachPrefs } from './prefs.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
@@ -27,6 +28,7 @@ const main = $('#main');
 const db = await new DB({ base: 'data/' }).init();
 const engine = new Engine(db);
 const store = await new Store().init();
+attachPrefs(store); // favorite feats, shared by all characters on the account
 
 // ------------------------------------------------------------------ load character
 const params = new URLSearchParams(location.search);

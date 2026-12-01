@@ -19,6 +19,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
  *  detail(item) → HTML for the detail pane; textRef(item) → rules-text ref loaded below it
  *  instant: pick on click (no detail pane)
  *  pickLabel(item), canPick(item), onPick(item) — return false from onPick to keep the drawer open
+ *  fav: { has(key), toggle(key) → on } — a ☆ on every row and in the detail pane (favorite feats); chips can
+ *    have a count(items) for a live number in their label, and empty: text for when that chip shows nothing
  *  custom(body, api) — render custom content instead of a list
  *  db (for rules text), onClose
  */
@@ -42,7 +44,7 @@ export function openDrawer(opts) {
       <button type="button" class="dr-close" aria-label="Close">×</button></header>
     ${o.custom ? '<div class="dr-custom"></div>' : `
     <div class="dr-filters">${o.search ? `<input type="search" placeholder="${esc(o.placeholder)}" aria-label="Search">` : ''}
-      ${o.chips.length || o.hideDisabled ? `<div class="dr-chips">${o.chips.map((c, i) => `<button type="button" class="chipbtn" data-chip="${esc(c.id)}" aria-pressed="${o.chip ? c.id === o.chip : i === 0}">${esc(c.label)}</button>`).join('')}
+      ${o.chips.length || o.hideDisabled ? `<div class="dr-chips">${o.chips.map((c, i) => `<button type="button" class="chipbtn ${c.cls || ''}" data-chip="${esc(c.id)}" aria-pressed="${o.chip ? c.id === o.chip : i === 0}">${esc(c.label)}</button>`).join('')}
         ${o.hideDisabled ? '<button type="button" class="chipbtn" data-unavail aria-pressed="false">Show unavailable</button>' : ''}</div>` : ''}
       ${o.levelFilter ? (() => { const n = Array.from({ length: o.levelFilter.max + 1 }, (_, i) => i);
         return `<div class="dr-level" role="group" aria-label="${esc(o.levelFilter.label || 'Item level')}"><span class="lbl">${esc(o.levelFilter.label || 'Item level')}</span>
@@ -95,14 +97,27 @@ export function openDrawer(opts) {
     return out.map((it, i) => ({ it, i, g: groupAt.get(it.group), r: rank(it.name) }))
       .sort((a, b) => a.g - b.g || a.r - b.r || a.i - b.i).map((x) => x.it);
   };
+  const favBtn = (it) => {
+    const on = o.fav.has(it.key);
+    return `<button type="button" class="dr-fav ${on ? 'on' : ''}" data-fav="${esc(String(it.key))}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(it.name) + ' from favorites' : 'Add ' + esc(it.name) + ' to favorites'}" title="${on ? 'Favorite' : 'Add to favorites'}">${on ? '★' : '☆'}</button>`;
+  };
+  // Chips with a count show a live number (favorites change while the drawer is open).
+  const chipLabels = () => o.chips.forEach((c) => {
+    if (!c.count) return;
+    const b = $(`[data-chip="${c.id}"]`, el);
+    if (b) b.textContent = `${c.label} · ${c.count(o.items)}`;
+  });
   const draw = () => {
     const items = visible();
     let html = '', last = null;
+    chipLabels();
     for (const it of items.slice(0, o.limit)) {
       if (it.group && it.group !== last) { html += `<div class="dr-group">${esc(it.group)}</div>`; last = it.group; }
       const sel = it.key === o.selected;
+      if (o.fav) html += '<div class="dr-row">';
       html += `<button type="button" role="option" aria-selected="${sel}" class="dr-item ${sel ? 'selected' : ''} ${it.key === st.focus && !sel ? 'focused' : ''} ${it.disabled ? 'disabled' : ''}" data-key="${esc(String(it.key))}">
         ${it.level != null ? `<span class="lvl">${esc(it.level)}</span>` : ''}<span class="nm"><span class="t">${esc(it.name)}</span>${it.badge || ''}${it.meta ? `<br><span class="m ${it.metaClass || ''}">${it.meta}</span>` : ''}</span>${sel ? '<span class="ok">✓</span>' : ''}</button>`;
+      if (o.fav) html += favBtn(it) + '</div>';
     }
     if (items.length > o.limit) html += `<p class="empty-note">Showing the first ${o.limit} — search to narrow it down.</p>`;
     // Matches hidden only by the level filter get a way to show them.
@@ -120,7 +135,11 @@ export function openDrawer(opts) {
         if (n) html += `<button type="button" class="dr-more" data-goto="${esc(c.id)}">${n} in ${esc(c.label.replace(/ · \d+$/, ''))} — show</button>`;
       }
     }
-    listEl.innerHTML = html || `<p class="empty-note">Nothing matches.${o.hideDisabled && !st.unavail ? ' Try “Show unavailable”.' : ''}</p>`;
+    const chipNow = o.chips.find((c) => c.id === st.chip);
+    const emptyTxt = chipNow && chipNow.empty && !st.q.trim() ? (typeof chipNow.empty === 'function' ? chipNow.empty(o.items, st.unavail) : chipNow.empty) : '';
+    listEl.innerHTML = html || (emptyTxt ? `<p class="empty-note">${esc(emptyTxt)}</p>`
+      : `<p class="empty-note">Nothing matches.${o.hideDisabled && !st.unavail ? ' Try “Show unavailable”.' : ''}</p>`);
+    $$('[data-fav]', listEl).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleFav(b.dataset.fav); }));
     const more = $('.dr-more:not([data-goto])', listEl);
     if (more) more.onclick = () => setLvl(st.minLvl, lf.max);
     $$('[data-goto]', listEl).forEach((b) => (b.onclick = () => setChip(b.dataset.goto)));
@@ -135,6 +154,25 @@ export function openDrawer(opts) {
       el.classList.add('show-detail');
     }));
   };
+  // Starring keeps the list where it is (the row stays put even in the Favorites tab until the next redraw there).
+  function toggleFav(key) {
+    const it = o.items.find((x) => String(x.key) === key);
+    if (!it) return;
+    o.fav.toggle(it.key);
+    const top = listEl.scrollTop;
+    draw();
+    listEl.scrollTop = top;
+    const d = $('[data-dfav]', detailEl);
+    if (d && d.dataset.dfav === key) setDetailFav(d, it);
+  }
+  function setDetailFav(b, it) {
+    const on = o.fav.has(it.key);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? '★' : '☆';
+    b.setAttribute('aria-label', on ? `Remove ${it.name} from favorites` : `Add ${it.name} to favorites`);
+    b.title = on ? 'Favorite: tap to remove' : 'Add to favorites';
+  }
   const pick = (it) => {
     const r = o.onPick(it);
     if (r !== false) close();
@@ -146,9 +184,11 @@ export function openDrawer(opts) {
     detailEl.innerHTML = `${o.detail ? o.detail(it) : `<h3>${esc(it.name)}</h3>`}
       ${o.textRef ? '<div class="rules-text small" style="margin-top:8px">Loading…</div>' : ''}
       <div class="dr-take">${sel ? '<p class="ok small" style="margin:0 0 8px">✓ Current choice</p>' : ''}
-        ${sel && !o.repickSelected ? '' : `<button type="button" class="btn primary block take" ${can ? '' : 'disabled'}>${esc(o.pickLabel ? o.pickLabel(it) : 'Choose ' + it.name)}</button>`}</div>`;
+        <div class="dr-take-btns">${sel && !o.repickSelected ? '' : `<button type="button" class="btn primary block take" ${can ? '' : 'disabled'}>${esc(o.pickLabel ? o.pickLabel(it) : 'Choose ' + it.name)}</button>`}${o.fav ? `<button type="button" class="btn dr-dfav" data-dfav="${esc(String(it.key))}" aria-pressed="false"></button>` : ''}</div></div>`;
     const take = $('.take', detailEl);
     if (take) take.onclick = () => pick(it);
+    const df = $('[data-dfav]', detailEl);
+    if (df) { setDetailFav(df, it); df.onclick = () => toggleFav(String(it.key)); }
     if (o.textRef && o.db) {
       const ref = o.textRef(it);
       const html = ref ? await o.db.text(ref) : '';
