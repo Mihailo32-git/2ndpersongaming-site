@@ -319,7 +319,9 @@ function partyOut(array $p): array {
 
 // ------------------------------------------------------------------ World
 const WORLD_CATS = ['map', 'npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, lore, organization, session, other files, notes
-const WORLD_PIN_TYPES = ['town', 'dungeon', 'danger', 'quest', 'shop', 'camp', 'landmark', 'person', 'map', 'other'];
+const WORLD_PIN_TYPES = ['landmark', 'location', 'city', 'event', 'person'];
+// The first set of pin types, turned into the nearest current one when a map is saved.
+const WORLD_PIN_OLD = ['town' => 'city', 'dungeon' => 'location', 'danger' => 'event', 'quest' => 'event', 'shop' => 'location', 'camp' => 'location', 'map' => 'location', 'other' => 'location'];
 const WORLD_MAP_MAX = 25 * 1024 * 1024; // one map picture
 const WORLD_QUOTA = 500 * 1024 * 1024; // pictures and documents per party
 const WORLD_PDF_MAX = 40 * 1024 * 1024;  // one PDF
@@ -413,7 +415,7 @@ function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
             $pinSeen[$pid] = true;
             $note = mb_substr(trim(str_replace("\r", '', (string)($x['note'] ?? ''))), 0, 600);
             $pins[] = ['id' => $pid, 'x' => round((float)$px, 5), 'y' => round((float)$py, 5),
-                'type' => in_array($x['type'] ?? '', WORLD_PIN_TYPES, true) ? $x['type'] : 'other',
+                'type' => in_array($x['type'] ?? '', WORLD_PIN_TYPES, true) ? $x['type'] : (WORLD_PIN_OLD[$x['type'] ?? ''] ?? 'location'),
                 'label' => $text($x['label'] ?? '', 80), 'note' => $note, 'page' => $link($x['page'] ?? ''), 'map' => $link($x['map'] ?? ''),
                 'hide' => !empty($x['hide'])];
         }

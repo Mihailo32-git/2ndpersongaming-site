@@ -23,7 +23,7 @@ const fileUrl = (id) => `${API}?r=world_file&id=${id}`;
 const dlUrl = (id) => fileUrl(id) + '&dl=1';
 const PDF_MAX = 40 * 1024 * 1024;
 
-// Kinds of pages, in this order. The ids stay as first saved (npc, place, handout), the names are what people see.
+// Types of pages, in this order. The ids stay as first saved (npc, place, handout), the names are what people see.
 const CATS = [
   { id: 'map', label: 'Maps', one: 'Map' },
   { id: 'npc', label: 'People', one: 'Person' }, { id: 'place', label: 'Locations', one: 'Location' }, { id: 'lore', label: 'Lore', one: 'Lore' },
@@ -225,7 +225,7 @@ function renderSide() {
       <button type="button" class="btn primary" id="wNew" ${offline ? 'disabled title="Offline"' : ''}>+ New page</button>
     </div>
     ${mainMapBanner(open)}
-    <div class="wl-chips" role="group" aria-label="Kinds of pages">${[{ id: 'all', label: 'All' }, ...CATS].map((c) => { const n = count(c.id); return n || c.id === 'all' || c.id === filter.cat ? `<button type="button" class="chip-btn" data-cat="${c.id}" aria-pressed="${filter.cat === c.id}">${c.label} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
+    <div class="wl-chips" role="group" aria-label="Types of pages">${[{ id: 'all', label: 'All' }, ...CATS].map((c) => { const n = count(c.id); return n || c.id === 'all' || c.id === filter.cat ? `<button type="button" class="chip-btn" data-cat="${c.id}" aria-pressed="${filter.cat === c.id}">${c.label} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
     <nav class="wl-list" aria-label="Pages">${groups || `<p class="muted small wl-none">${pages.size ? 'No pages match.' : isGm() ? 'No pages yet. Start with a person, a location, or the recap of your last session. Pages you write stay hidden until you reveal them.' : 'Nothing here yet. Pages your GM reveals show up here, and you can write your own notes with “New page”.'}</p>`}</nav>
     ${usage}`;
   const q = $('#wQ', el);
@@ -377,7 +377,7 @@ function pinCard(map, pin) {
       ${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon(isMap ? 'map' : 'page')}</span>`}
       <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">${isMap ? 'Open the map' : 'Read the page'}</span></span><span class="wmc-go">›</span></button>`;
   };
-  return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(pin.type)}</span>
+  return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}${pin.hide ? ' · <span class="wl-hidden">Hidden from players</span>' : ''}</div></div></div>
     ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${link(pin.page, false)}${link(pin.map, true)}
@@ -432,7 +432,7 @@ function savePins(mapId, change, msg, reopen = null) {
 /** The window for adding or changing a pin. */
 function editPin(map, pin, x, y) {
   const isNewPin = !pin;
-  const cur = pin ? { ...pin } : { id: randHex().slice(0, 8), x, y, type: 'other', label: '', note: '', page: '', map: '', hide: true };
+  const cur = pin ? { ...pin, type: pinType(pin).id } : { id: randHex().slice(0, 8), x, y, type: 'location', label: '', note: '', page: '', map: '', hide: true };
   const opt = (q, sel) => `<option value="${esc(q.id)}" ${q.id === sel ? 'selected' : ''}>${esc(q.title)}${!q.visible ? ' (hidden)' : ''}</option>`;
   const pageOpts = CATS.filter((c) => c.id !== 'map').map((c) => {
     const list = [...pages.values()].filter((q) => q.category === c.id).sort(byTitle);
@@ -442,7 +442,7 @@ function editPin(map, pin, x, y) {
   const m = modal(isNewPin ? 'New pin' : 'Pin', { cls: 'wpin-modal' });
   m.body.innerHTML = `<form class="wpf">
       <label class="wpf-row"><span>Name</span><input type="text" name="label" maxlength="80" value="${esc(cur.label)}" placeholder="Or leave empty to use the page’s title"></label>
-      <label class="wpf-row"><span>Kind</span><span class="wpf-kind"><span class="wpf-ico" style="--c:${pinType(cur).color}">${pinIcon(cur.type)}</span>
+      <label class="wpf-row"><span>Type</span><span class="wpf-kind"><span class="wpf-ico" style="--c:${pinType(cur).color}">${pinIcon(cur.type)}</span>
         <select name="type">${PIN_TYPES.map((t) => `<option value="${t.id}" ${t.id === cur.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></span></label>
       <label class="wpf-row"><span>Opens a page</span><select name="page"><option value="">Nothing</option>${pageOpts}</select></label>
       ${maps.length ? `<label class="wpf-row"><span>Opens a map</span><select name="map"><option value="">Nothing</option>${maps.map((q) => opt(q, cur.map)).join('')}</select></label>` : ''}
@@ -454,7 +454,6 @@ function editPin(map, pin, x, y) {
   const f = $('form', m.body), F = (n) => f.elements.namedItem(n);
   const ico = $('.wpf-ico', f), typeSel = F('type'), mapSel = F('map');
   typeSel.onchange = () => { const t = pinType({ type: typeSel.value }); ico.style.setProperty('--c', t.color); ico.innerHTML = pinIcon(t.id); };
-  if (mapSel) mapSel.onchange = () => { if (mapSel.value && typeSel.value === 'other') { typeSel.value = 'map'; typeSel.onchange(); } };
   $('[data-cancel]', f).onclick = () => m.close();
   const del = $('[data-del]', f);
   if (del) del.onclick = async () => {
@@ -588,7 +587,7 @@ function renderEditor(el) {
       <div class="wp-cat">${d.isNew ? 'New page' : 'Editing'}</div>
       <input type="text" id="wTitle" class="wp-title-in" placeholder="Title (a name, a place, “Session 12”…)" maxlength="150" value="${esc(d.title)}" aria-label="Title">
       <div class="row wp-ed-row">
-        <label class="small">Kind <select id="wCat">${CATS.filter((c) => c.id !== 'map' || isGm() || d.category === 'map').map((c) => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${c.one}</option>`).join('')}</select></label>
+        <label class="small">Type <select id="wCat">${CATS.filter((c) => c.id !== 'map' || isGm() || d.category === 'map').map((c) => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${c.one}</option>`).join('')}</select></label>
         ${isGm() && mineOrNew
           ? `<label class="small wp-vis"><input type="checkbox" id="wVisIn" ${d.visible ? 'checked' : ''}> Players can see it</label>`
           : !isGm() ? `<label class="small">Who sees it <select id="wVisSel"><option value="1" ${d.visible ? 'selected' : ''}>The whole party</option><option value="0" ${d.visible ? '' : 'selected'}>Only me and the GM</option></select></label>` : ''}

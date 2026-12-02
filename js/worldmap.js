@@ -3,33 +3,27 @@
 // Pin positions are fractions of the picture (0–1), so they stay put however the map is zoomed.
 
 const ICONS = {
-  town: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
-  dungeon: '<path d="M5 21V10a7 7 0 0 1 14 0v11"/><path d="M3 21h18"/><path d="M9 21v-8M12 21v-9M15 21v-8"/>',
-  danger: '<path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18h.01"/>',
-  quest: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
-  shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-  camp: '<path d="M2 20h20"/><path d="M4 20L12 5l8 15"/><path d="M12 20l-3-6M12 20l3-6"/>',
   landmark: '<path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/>',
+  location: '<path d="M2 20l7-12 4 7 2.5-3.5L22 20z"/>',
+  city: '<path d="M3 21h18"/><path d="M5 21V10l4-3v14"/><path d="M9 21V4h6v17"/><path d="M15 21v-10h4v10"/>',
+  event: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   map: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
   other: '<circle cx="12" cy="12" r="3.5"/>',
   page: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
 };
-/** Kinds of pins, in the order they're offered. */
+/** Types of pins, in the order they're offered. */
 export const PIN_TYPES = [
-  { id: 'town', label: 'Town or city', color: '#d9a62e' },
-  { id: 'dungeon', label: 'Dungeon or ruin', color: '#8f63d2' },
-  { id: 'danger', label: 'Danger', color: '#d9453d' },
-  { id: 'quest', label: 'Quest', color: '#3d8fe0' },
-  { id: 'shop', label: 'Shop or trader', color: '#2f9e6e' },
-  { id: 'camp', label: 'Camp or rest', color: '#d77a2d' },
   { id: 'landmark', label: 'Landmark', color: '#1f9f9f' },
+  { id: 'location', label: 'Location', color: '#2f9e6e' },
+  { id: 'city', label: 'City', color: '#d9a62e' },
+  { id: 'event', label: 'Event', color: '#d9453d' },
   { id: 'person', label: 'Person', color: '#cf5b93' },
-  { id: 'map', label: 'Another map', color: '#4b6fd1' },
-  { id: 'other', label: 'Other', color: '#6e7781' },
 ];
 export const PIN = Object.fromEntries(PIN_TYPES.map((t) => [t.id, t]));
-export const pinType = (p) => PIN[p && p.type] || PIN.other;
+// Pins saved with the first set of types show as the nearest new one (the server converts them when the map is saved).
+const OLD = { town: 'city', dungeon: 'location', danger: 'event', quest: 'event', shop: 'location', camp: 'location', map: 'location', other: 'location' };
+export const pinType = (p) => PIN[p && p.type] || PIN[OLD[p && p.type]] || PIN.location;
 export const pinIcon = (type, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[type] || ICONS.other}</svg>`;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C15.6 37 2 28 2 17a15 15 0 0 1 30 0c0 11-13.6 20-15 26z"/></svg>';
@@ -119,7 +113,7 @@ export function mountMap(host, opts) {
     layer.innerHTML = pins.map((p) => {
       const t = pinType(p);
       return `<button type="button" class="wpin ${p.hide ? 'hid' : ''}" data-pin="${esc(p.id)}" style="--c:${t.color}" aria-label="${esc(nameOf(p))}${p.hide ? ' (hidden from players)' : ''}">
-        ${MARKER}${pinIcon(p.type, 'wpin-ico')}<span class="wpin-label">${esc(nameOf(p))}</span></button>`;
+        ${MARKER}${pinIcon(t.id, 'wpin-ico')}<span class="wpin-label">${esc(nameOf(p))}</span></button>`;
     }).join('');
     if (opts.list) drawList();
     apply();
@@ -129,7 +123,7 @@ export function mountMap(host, opts) {
     const sorted = pins.slice().sort((a, b) => order(a) - order(b) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' }));
     opts.list.innerHTML = sorted.length ? `<h3 class="wm-title">Places on this map <span class="n">${sorted.length}</span></h3>
       <div class="wpl">${sorted.map((p) => `<button type="button" class="wpl-item ${p.hide ? 'hid' : ''}" data-goto="${esc(p.id)}" style="--c:${pinType(p).color}">
-        <span class="wpl-ico">${pinIcon(p.type)}</span><span class="wpl-name">${esc(nameOf(p))}</span>${p.hide ? '<span class="wpl-hid">Hidden</span>' : ''}</button>`).join('')}</div>` : '';
+        <span class="wpl-ico">${pinIcon(pinType(p).id)}</span><span class="wpl-name">${esc(nameOf(p))}</span>${p.hide ? '<span class="wpl-hid">Hidden</span>' : ''}</button>`).join('')}</div>` : '';
     opts.list.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => {
       host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       focus(b.dataset.goto);
