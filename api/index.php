@@ -31,7 +31,9 @@
  *   POST world_save {party,id,title,category,body,secret?,visible?,version?}   GM: any page; players: their own
  *   POST world_delete {party,id}
  *   POST world_upload {party,page,data}      a JPEG picture (base64) for a page; answers its id
- *   GET  world_file&id=F                     the picture, if you may see the page it is on
+ *   POST world_upload {party,page,kind:'pdf',name,size,upload,at,data}   a PDF, sent in pieces of up to 1.5 MB
+ *        (base64) starting at byte `at`; the last piece answers the file's id, the others {got}
+ *   GET  world_file&id=F[&dl=1]              the picture or PDF, if you may see the page it is on
  *
  * Admin (accounts with users.is_admin = 1, or whose email is in config 'admin_emails'):
  *   GET  admin_overview | admin_users | admin_user&id=U | admin_parties
@@ -105,9 +107,9 @@ function db(): PDO {
     return $pdo;
 }
 
-/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). */
+/** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). Schema 9: World page pictures and documents (PDF). */
 function ensureSchema(PDO $pdo): void {
-    $want = '8';
+    $want = '9';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -152,6 +154,9 @@ function ensureSchema(PDO $pdo): void {
     if (!$hasCol('users', 'is_admin')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0" : "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0");
     if (!$hasCol('users', 'last_seen_at')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN last_seen_at TEXT NULL" : "ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL");
     if (!$hasCol('users', 'prefs')) $pdo->exec($lite ? "ALTER TABLE users ADD COLUMN prefs TEXT NULL" : "ALTER TABLE users ADD COLUMN prefs MEDIUMTEXT NULL");
+    if (!$hasCol('world_pages', 'media')) $pdo->exec($lite ? "ALTER TABLE world_pages ADD COLUMN media TEXT NULL" : "ALTER TABLE world_pages ADD COLUMN media MEDIUMTEXT NULL");
+    if (!$hasCol('world_files', 'kind')) $pdo->exec($lite ? "ALTER TABLE world_files ADD COLUMN kind TEXT NOT NULL DEFAULT 'img'" : "ALTER TABLE world_files ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'img'");
+    if (!$hasCol('world_files', 'name')) $pdo->exec($lite ? "ALTER TABLE world_files ADD COLUMN name TEXT NOT NULL DEFAULT ''" : "ALTER TABLE world_files ADD COLUMN name VARCHAR(200) NOT NULL DEFAULT ''");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -314,7 +319,8 @@ function partyOut(array $p): array {
 
 // ------------------------------------------------------------------ World
 const WORLD_CATS = ['npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // person, location, lore, organization, session, other files, notes
-const WORLD_QUOTA = 300 * 1024 * 1024; // pictures per party
+const WORLD_QUOTA = 500 * 1024 * 1024; // pictures and documents per party
+const WORLD_PDF_MAX = 40 * 1024 * 1024;  // one PDF
 /** The party, and whether you are its GM. Players are the owners of its member characters; anyone else gets 403. */
 function worldAccess(int $partyId, int $uid): array {
     $st = db()->prepare('SELECT * FROM parties WHERE id = ?');
@@ -339,21 +345,86 @@ function worldPage(int $partyId, string $id): ?array {
     $st->execute([$partyId, $id]);
     return $st->fetch() ?: null;
 }
+/** A page's pictures and documents: {pics:[{id,t,cap,w,h,hide}], docs:[{id,name,pages,bytes,thumb,hide}]}.
+ *  The first picture is the page's cover. `t` and `thumb` are small copies for lists; `hide` (set by the GM) keeps one from the players. */
+function worldMedia(?string $json): array {
+    $m = $json ? json_decode($json, true) : null;
+    return ['pics' => is_array($m['pics'] ?? null) ? array_values($m['pics']) : [], 'docs' => is_array($m['docs'] ?? null) ? array_values($m['docs']) : []];
+}
+/** What players may see of a page's pictures and documents: everything but what the GM hid. */
+function worldMediaFor(array $m, bool $gm): array {
+    if ($gm) return $m;
+    $show = fn($x) => empty($x['hide']);
+    return ['pics' => array_values(array_filter($m['pics'], $show)), 'docs' => array_values(array_filter($m['docs'], $show))];
+}
+/** Ids of the files a page's pictures and documents use. */
+function worldMediaIds(array $m): array {
+    $ids = [];
+    foreach ($m['pics'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['t'] ?? ''; }
+    foreach ($m['docs'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['thumb'] ?? ''; }
+    return array_values(array_filter($ids));
+}
+/** Checks pictures and documents sent by the editor: only files uploaded to this page, at most 80 pictures and 40 documents. */
+function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
+    $st = db()->prepare('SELECT id, kind, bytes, width, height FROM world_files WHERE party_id = ? AND page_id = ?');
+    $st->execute([$partyId, $pageId]);
+    $files = [];
+    foreach ($st->fetchAll() as $f) $files[$f['id']] = $f;
+    $img = fn($id) => is_string($id) && isset($files[$id]) && $files[$id]['kind'] === 'img' ? $id : '';
+    $text = fn($v, $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v)), 0, $n);
+    $out = ['pics' => [], 'docs' => []];
+    $seen = [];
+    foreach ((is_array($in['pics'] ?? null) ? $in['pics'] : []) as $x) {
+        $id = $img($x['id'] ?? null);
+        if (!$id || isset($seen[$id]) || count($out['pics']) >= 80) continue;
+        $seen[$id] = true;
+        $out['pics'][] = ['id' => $id, 't' => $img($x['t'] ?? null), 'cap' => $text($x['cap'] ?? '', 300),
+            'w' => (int)$files[$id]['width'], 'h' => (int)$files[$id]['height'], 'hide' => $gm && !empty($x['hide'])];
+    }
+    foreach ((is_array($in['docs'] ?? null) ? $in['docs'] : []) as $x) {
+        $id = (string)($x['id'] ?? '');
+        if (!isset($files[$id]) || $files[$id]['kind'] !== 'pdf' || isset($seen[$id]) || count($out['docs']) >= 40) continue;
+        $seen[$id] = true;
+        $out['docs'][] = ['id' => $id, 'name' => $text($x['name'] ?? '', 150) ?: 'Document', 'pages' => max(0, min(100000, (int)($x['pages'] ?? 0))),
+            'bytes' => (int)$files[$id]['bytes'], 'thumb' => $img($x['thumb'] ?? null), 'hide' => $gm && !empty($x['hide'])];
+    }
+    return $out;
+}
 function worldPageOut(array $w, bool $gm): array {
     $o = ['id' => $w['id'], 'title' => $w['title'], 'category' => $w['category'], 'body' => $w['body'], 'visible' => (bool)$w['visible'],
-        'author' => (string)$w['author_id'], 'version' => (int)$w['version'], 'created' => iso($w['created_at']), 'updated' => iso($w['updated_at'])];
+        'author' => (string)$w['author_id'], 'version' => (int)$w['version'], 'created' => iso($w['created_at']), 'updated' => iso($w['updated_at']),
+        'media' => worldMediaFor(worldMedia($w['media'] ?? null), $gm)];
     if ($gm) $o['secret'] = $w['secret']; // never sent to players
     return $o;
 }
-/** Deletes pictures of a page (all of them, or those its text no longer shows). */
+function worldFilePath(int $partyId, array $f): string {
+    return worldDir($partyId) . '/' . $f['id'] . (($f['kind'] ?? 'img') === 'pdf' ? '.pdf' : '.jpg');
+}
+/** Deletes files of a page (all of them, or those its text, GM notes, pictures and documents no longer use). */
 function worldDropFiles(int $partyId, string $pageId, ?string $keepIn = null): void {
-    $st = db()->prepare('SELECT id, created_at FROM world_files WHERE party_id = ? AND page_id = ?');
+    $st = db()->prepare('SELECT id, kind, created_at FROM world_files WHERE party_id = ? AND page_id = ?');
     $st->execute([$partyId, $pageId]);
     foreach ($st->fetchAll() as $f) {
-        // Pictures added in the last hour may belong to an edit that isn't saved yet.
-        if ($keepIn !== null && (str_contains($keepIn, 'img:' . $f['id']) || $f['created_at'] > now(-3600))) continue;
-        @unlink(worldDir($partyId) . '/' . $f['id'] . '.jpg');
+        // Files added in the last hour may belong to an edit that isn't saved yet.
+        if ($keepIn !== null && (str_contains($keepIn, $f['id']) || $f['created_at'] > now(-3600))) continue;
+        @unlink(worldFilePath($partyId, $f));
         db()->prepare('DELETE FROM world_files WHERE id = ?')->execute([$f['id']]);
+    }
+}
+/** Deletes files older than a day that no page uses (added to an edit that was never saved, or taken out of one). */
+function worldSweep(int $partyId): void {
+    $st = db()->prepare('SELECT id, kind, page_id FROM world_files WHERE party_id = ? AND created_at < ?');
+    $st->execute([$partyId, now(-86400)]);
+    $byPage = [];
+    foreach ($st->fetchAll() as $f) $byPage[$f['page_id']][] = $f;
+    foreach ($byPage as $pageId => $files) {
+        $w = worldPage($partyId, (string)$pageId);
+        $keep = $w ? $w['body'] . "\n" . $w['secret'] . "\n" . implode(' ', worldMediaIds(worldMedia($w['media'] ?? null))) : '';
+        foreach ($files as $f) {
+            if (str_contains($keep, $f['id'])) continue;
+            @unlink(worldFilePath($partyId, $f));
+            db()->prepare('DELETE FROM world_files WHERE id = ?')->execute([$f['id']]);
+        }
     }
 }
 function worldPurge(int $partyId): void {
@@ -895,13 +966,23 @@ switch ("$method $route") {
         $text = (string)($b['body'] ?? '');
         if (strlen($text) > 200000) fail(400, 'This page is too long (200 000 characters at most)');
         $old = worldPage((int)$p['id'], $id);
+        // Pictures and documents: only when sent (older pages of the app don't), and players keep what the GM hid from them.
+        $media = null;
+        if (isset($b['media']) && is_array($b['media'])) {
+            $media = worldMediaIn($b['media'], (int)$p['id'], $id, $gm);
+            if (!$gm && $old) {
+                $was = worldMedia($old['media'] ?? null);
+                foreach (['pics', 'docs'] as $k) foreach ($was[$k] as $x) if (!empty($x['hide'])) $media[$k][] = $x;
+            }
+        }
         if ($old) {
             if (!$gm && (int)$old['author_id'] !== $u['id']) fail(403, 'Only the GM and whoever wrote this page can change it');
             if (isset($b['version']) && (int)$b['version'] !== (int)$old['version']) fail(409, 'Someone changed this page while you were editing it', ['conflict' => true, 'page' => worldPageOut($old, $gm)]);
             $secret = $gm && isset($b['secret']) ? mb_substr((string)$b['secret'], 0, 100000) : $old['secret'];
             $visible = isset($b['visible']) ? (int)(bool)$b['visible'] : (int)$old['visible'];
-            db()->prepare('UPDATE world_pages SET title=?, category=?, body=?, secret=?, visible=?, version=version+1, updated_at=? WHERE party_id=? AND id=?')
-                ->execute([$title, $cat, $text, $secret, $visible, now(), $p['id'], $id]);
+            $mediaJson = $media !== null ? json_encode($media, JSON_UNESCAPED_UNICODE) : $old['media'];
+            db()->prepare('UPDATE world_pages SET title=?, category=?, body=?, secret=?, visible=?, media=?, version=version+1, updated_at=? WHERE party_id=? AND id=?')
+                ->execute([$title, $cat, $text, $secret, $visible, $mediaJson, now(), $p['id'], $id]);
         } else {
             $st = db()->prepare('SELECT COUNT(*) FROM world_pages WHERE party_id = ?');
             $st->execute([$p['id']]);
@@ -909,11 +990,11 @@ switch ("$method $route") {
             $secret = $gm ? mb_substr((string)($b['secret'] ?? ''), 0, 100000) : '';
             // The GM's pages start hidden; players' pages start shared with the party.
             $visible = isset($b['visible']) ? (int)(bool)$b['visible'] : ($gm ? 0 : 1);
-            db()->prepare('INSERT INTO world_pages (party_id, id, author_id, category, title, body, secret, visible, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
-                ->execute([$p['id'], $id, $u['id'], $cat, $title, $text, $secret, $visible, now(), now()]);
+            db()->prepare('INSERT INTO world_pages (party_id, id, author_id, category, title, body, secret, visible, media, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)')
+                ->execute([$p['id'], $id, $u['id'], $cat, $title, $text, $secret, $visible, $media !== null ? json_encode($media, JSON_UNESCAPED_UNICODE) : null, now(), now()]);
         }
         $w = worldPage((int)$p['id'], $id);
-        worldDropFiles((int)$p['id'], $id, $w['body'] . "\n" . $w['secret']);
+        worldDropFiles((int)$p['id'], $id, $w['body'] . "\n" . $w['secret'] . "\n" . implode(' ', worldMediaIds(worldMedia($w['media'] ?? null))));
         ok(['page' => worldPageOut($w, $gm)]);
 
     case 'POST world_delete':
@@ -935,6 +1016,53 @@ switch ("$method $route") {
         if (!preg_match('/^[A-Za-z0-9_-]{6,40}$/', $pageId)) fail(400, 'Bad page id');
         $w = worldPage((int)$p['id'], $pageId);
         if ($w && !$gm && (int)$w['author_id'] !== $u['id']) fail(403, 'Only the GM and whoever wrote this page can add pictures to it');
+        $used = function () use ($p): int {
+            $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');
+            $st->execute([$p['id']]);
+            return (int)$st->fetchColumn();
+        };
+        $full = 'This World is out of space (' . round(WORLD_QUOTA / 1048576) . ' MB). Delete pictures or documents you no longer need.';
+        if (($b['kind'] ?? '') === 'pdf') {
+            // A PDF arrives in pieces, each appended to a temporary file of yours; the last one checks it and keeps it.
+            $size = (int)($b['size'] ?? 0);
+            $at = (int)($b['at'] ?? -1);
+            $token = (string)($b['upload'] ?? '');
+            if (!preg_match('/^[a-f0-9]{16,32}$/', $token) || $at < 0 || $size < 1) fail(400, 'Bad upload');
+            if ($size > WORLD_PDF_MAX) fail(400, 'That PDF is too big (' . round(WORLD_PDF_MAX / 1048576) . ' MB at most)');
+            $piece = base64_decode((string)($b['data'] ?? ''), true);
+            if ($piece === false || $piece === '' || strlen($piece) > 1572864) fail(400, 'That part of the PDF did not arrive whole. Try again.');
+            $dir = worldDir((int)$p['id']);
+            $tmp = "$dir/up_{$u['id']}_$token.part";
+            if ($at === 0) {
+                if ($used() + $size > WORLD_QUOTA) fail(400, $full);
+                if (!str_contains(substr($piece, 0, 1024), '%PDF-')) fail(400, 'That file is not a PDF');
+                foreach (glob("$dir/up_*.part") ?: [] as $old) if (@filemtime($old) < time() - 86400) @unlink($old);
+                worldSweep((int)$p['id']);
+                if (file_put_contents($tmp, '') === false) fail(500, 'Could not save the PDF');
+            }
+            clearstatcache(true, $tmp);
+            if (!is_file($tmp)) fail(400, 'This upload ran out of time. Start it again.');
+            $have = filesize($tmp);
+            if ($at > $have) fail(400, 'A part of the PDF went missing. Start it again.');
+            if ($at + strlen($piece) > $size) fail(400, 'Bad upload');
+            // Sending a part again (after a dropped connection) replaces it instead of adding it twice.
+            $fh = fopen($tmp, 'c+');
+            if (!$fh) fail(500, 'Could not save the PDF');
+            ftruncate($fh, $at); fseek($fh, $at); fwrite($fh, $piece); fclose($fh);
+            clearstatcache(true, $tmp);
+            $have = filesize($tmp);
+            if ($have < $size) ok(['got' => $have]);
+            $fh = fopen($tmp, 'rb'); fseek($fh, max(0, $size - 4096)); $tail = (string)fread($fh, 4096); fclose($fh);
+            if (!str_contains($tail, '%%EOF')) { @unlink($tmp); fail(400, 'That PDF is incomplete or damaged'); }
+            if ($used() + $size > WORLD_QUOTA) { @unlink($tmp); fail(400, $full); }
+            $name = mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string)($b['name'] ?? ''))), 0, 150) ?: 'Document';
+            $fid = bin2hex(random_bytes(12));
+            $f = ['id' => $fid, 'kind' => 'pdf'];
+            if (!@rename($tmp, worldFilePath((int)$p['id'], $f))) { @unlink($tmp); fail(500, 'Could not save the PDF'); }
+            db()->prepare('INSERT INTO world_files (id, party_id, page_id, uploader_id, bytes, width, height, kind, name, created_at) VALUES (?,?,?,?,?,0,0,?,?,?)')
+                ->execute([$fid, $p['id'], $pageId, $u['id'], $size, 'pdf', $name, now()]);
+            ok(['id' => $fid, 'bytes' => $size, 'got' => $size]);
+        }
         $bin = base64_decode((string)($b['data'] ?? ''), true);
         if ($bin === false || strlen($bin) < 100) fail(400, 'That picture did not arrive whole. Try again.');
         if (strlen($bin) > 3 * 1024 * 1024) fail(400, 'That picture is too big');
@@ -945,9 +1073,8 @@ switch ("$method $route") {
             ob_start(); imagejpeg($im, null, 86); $re = ob_get_clean(); imagedestroy($im);
             if (is_string($re) && strlen($re) > 100) $bin = $re;
         }
-        $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');
-        $st->execute([$p['id']]);
-        if ((int)$st->fetchColumn() + strlen($bin) > WORLD_QUOTA) fail(400, 'This World is out of picture space (300 MB). Delete pages with pictures you no longer need.');
+        if (random_int(1, 10) === 1) worldSweep((int)$p['id']);
+        if ($used() + strlen($bin) > WORLD_QUOTA) fail(400, $full);
         $fid = bin2hex(random_bytes(12));
         if (file_put_contents(worldDir((int)$p['id']) . "/$fid.jpg", $bin) === false) fail(500, 'Could not save the picture');
         db()->prepare('INSERT INTO world_files (id, party_id, page_id, uploader_id, bytes, width, height, created_at) VALUES (?,?,?,?,?,?,?,?)')
@@ -964,13 +1091,19 @@ switch ("$method $route") {
         if (!$f) fail(404, 'Not found');
         [$p, $gm] = worldAccess((int)$f['party_id'], $u['id']);
         if (!$gm && (int)$f['uploader_id'] !== $u['id']) {
-            // Players: only pictures shown in the text of a page they can see (never ones in the GM's notes).
+            // Players: only files shown on a page they can see: in its text, or among its pictures and documents
+            // (never ones in the GM's notes, or ones the GM hid).
             $w = worldPage((int)$p['id'], $f['page_id']);
-            if (!$w || (!(int)$w['visible'] && (int)$w['author_id'] !== $u['id']) || !str_contains($w['body'], 'img:' . $fid)) fail(404, 'Not found');
+            if (!$w || (!(int)$w['visible'] && (int)$w['author_id'] !== $u['id'])
+                || (!str_contains($w['body'], 'img:' . $fid) && !in_array($fid, worldMediaIds(worldMediaFor(worldMedia($w['media'] ?? null), false)), true))) fail(404, 'Not found');
         }
-        $path = worldDir((int)$p['id']) . "/$fid.jpg";
+        $path = worldFilePath((int)$p['id'], $f);
         if (!is_file($path)) fail(404, 'Not found');
-        header('Content-Type: image/jpeg');
+        if (($f['kind'] ?? 'img') === 'pdf') {
+            $fn = preg_replace('/[^A-Za-z0-9 ._()-]+/', '', (string)$f['name']) ?: 'document';
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . '; filename="' . $fn . '.pdf"; filename*=UTF-8\'\'' . rawurlencode($f['name'] ?: 'document') . '.pdf');
+        } else header('Content-Type: image/jpeg');
         header('Cache-Control: private, max-age=31536000, immutable');
         header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Content-Length: ' . filesize($path));
