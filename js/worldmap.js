@@ -34,7 +34,8 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   label(pin) → the pin's name, card(pin) → HTML for the pin's card, wireCard(el, pin, api),
  *   state ({s,tx,ty,vw,vh} to come back to), onState(state), focus (pin id to centre and open), open (pin id to open),
  *   list (an element for the "Places on this map" list), gm (shows hidden pins as such),
- *   onPlace(x, y) and onMove(id, x, y) and onEditPin(pin) — used in edit mode.
+ *   onPlace(x, y) and onMove(id, x, y) and onEditPin(pin) — used in edit mode,
+ *   onEditToggle() (shows an "Edit pins" button on the map, for full screen), max (start in full screen), onMax(on).
  * Returns { setEdit(on), focus(id), openCard(id), closeCard(), destroy() }.
  */
 export function mountMap(host, opts) {
@@ -56,6 +57,7 @@ export function mountMap(host, opts) {
         <button type="button" data-act="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" data-act="fit" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
         <button type="button" data-act="labels" aria-pressed="${labels}" title="Names on pins">Aa</button>
+        ${opts.onEditToggle ? '<button type="button" data-act="edit" aria-pressed="false" title="Edit pins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>' : ''}
         <button type="button" data-act="max" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 21H3v-7M21 3l-7 7M3 21l7-7"/></svg></button>
       </div>
     </div>`;
@@ -262,11 +264,22 @@ export function mountMap(host, opts) {
   });
 
   // ---- buttons
+  // Full screen moves the map to the end of the page (outside any card whose blur would keep it in the card) and back.
+  let spot = null;
   function setMax(on) {
+    if (on === root.classList.contains('max')) return;
+    if (on) {
+      spot = document.createComment('map');
+      root.parentNode.insertBefore(spot, root);
+      document.body.appendChild(root);
+    } else if (spot && spot.parentNode) { spot.parentNode.replaceChild(root, spot); spot = null; }
     root.classList.toggle('max', on);
     document.documentElement.classList.toggle('wmap-max-open', on);
-    root.querySelector('[data-act="max"]').setAttribute('aria-pressed', String(on));
-    if (on) view.focus({ preventScroll: true });
+    const mb = root.querySelector('[data-act="max"]');
+    mb.setAttribute('aria-pressed', String(on)); mb.title = on ? 'Leave full screen' : 'Full screen';
+    mb.innerHTML = on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 21H3v-7M21 3l-7 7M3 21l7-7"/></svg>';
+    if (opts.onMax) opts.onMax(on);
+    view.focus({ preventScroll: true });
   }
   root.querySelectorAll('.wmap-ctl [data-act]').forEach((b) => (b.onclick = () => {
     const a = b.dataset.act;
@@ -277,6 +290,7 @@ export function mountMap(host, opts) {
       labels = !labels; root.classList.toggle('no-labels', !labels); b.setAttribute('aria-pressed', String(labels));
       try { localStorage.setItem('pf2e.map.labels', labels ? '1' : '0'); } catch (e) { /* ignore */ }
     } else if (a === 'max') setMax(!root.classList.contains('max'));
+    else if (a === 'edit' && opts.onEditToggle) opts.onEditToggle();
   }));
   const onEsc = (e) => { if (e.key === 'Escape' && root.classList.contains('max') && !document.querySelector('.modal-back')) setMax(false); };
   document.addEventListener('keydown', onEsc);
@@ -300,12 +314,15 @@ export function mountMap(host, opts) {
   const api = {
     setEdit(on) {
       edit = !!on; root.classList.toggle('editing', edit);
+      const eb = root.querySelector('[data-act="edit"]'); if (eb) eb.setAttribute('aria-pressed', String(edit));
       hint.hidden = !edit;
       hint.textContent = 'Tap the map to add a pin. Drag a pin to move it, tap it to change it.';
       if (edit) closeCard();
     },
     focus, openCard, closeCard,
     destroy() {
+      // Out of full screen without telling the page (it is being drawn again, maybe still in full screen).
+      if (root.classList.contains('max')) { const cb = opts.onMax; opts.onMax = null; setMax(false); opts.onMax = cb; }
       if (ro) ro.disconnect(); else window.removeEventListener('resize', resized);
       document.removeEventListener('keydown', onEsc);
       document.documentElement.classList.remove('wmap-max-open');
@@ -313,6 +330,7 @@ export function mountMap(host, opts) {
     },
   };
   drawPins();
+  if (opts.max) setMax(true);
   if (window.ResizeObserver) { ro = new ResizeObserver(() => resized()); ro.observe(view); } else { window.addEventListener('resize', resized); }
   resized();
   return api;

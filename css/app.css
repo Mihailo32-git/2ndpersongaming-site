@@ -1851,7 +1851,7 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wmap-img.full { opacity: 0; transition: opacity .25s ease; }
 .wmap.loaded .wmap-img.full { opacity: 1; }
 .wmap.loaded .wmap-img.low { visibility: hidden; }
-.wmap-pins { position: absolute; inset: 0; pointer-events: none; }
+.wmap-pins { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 .wpin { position: absolute; left: 0; top: 0; width: 30px; height: 40px; margin: -40px 0 0 -15px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .wpin-shape { position: absolute; left: 0; top: 0; width: 30px; height: 39px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
 .wpin-shape path { fill: var(--c); stroke: rgba(0, 0, 0, .5); stroke-width: 1.4; }
@@ -1868,14 +1868,17 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wmap-ctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .wmap-ctl button { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 16, 22, .78); color: #fff; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
 .wmap-ctl button[data-act="labels"] { font-size: 13px; }
+.wmap-ctl button[data-act="edit"][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .wmap-ctl button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .wmap-ctl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .wmap-ctl button:hover { background: rgba(12, 16, 22, .95); }
 .wmap-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); max-width: calc(100% - 120px); padding: 6px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; text-align: center; pointer-events: none; }
-.wmap.max { position: fixed; inset: 0; z-index: 90; border-radius: 0; border: 0; }
-.wmap.max .wmap-view { height: 100vh; max-height: none; }
+/* Full screen: the map is moved to the end of <body> (a blurred card would otherwise keep it inside the card) and covers the window. */
+.wmap.max { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; display: flex; flex-direction: column; border-radius: 0; border: 0; }
+.wmap.max .wmap-view { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
+.wmap.max .wmap-ctl { top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
 html.wmap-max-open, html.wmap-max-open body { overflow: hidden; }
-.wmap.failed .wmap-view::after { content: 'The map picture could not be loaded.'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.wmap.failed .wmap-view::after { content: 'The map picture could not be loaded.'; position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 /* a pin's card */
 .wmap-card { position: absolute; left: 0; top: 0; z-index: 2; width: 300px; max-width: calc(100% - 16px); padding: 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); cursor: default; touch-action: auto; display: grid; gap: 10px; }
 .wmap-card[hidden] { display: none; }

@@ -45,6 +45,7 @@ let editing = null;      // the draft being edited: { id, title, category, body,
 let uploads = 0, upMsg = '';  // files being added to the draft right now
 let mapCtl = null;          // the map on screen (destroyed before the next render)
 let mapEditFor = null;      // the map whose "Edit pins" mode is on
+let mapMaxFor = null;       // the map shown full screen (kept while it is drawn again after a save)
 let reopenPin = null;       // a pin whose card opens again after the map is drawn again
 const mapStates = {};       // map id → how it was zoomed and moved, kept while the World is open
 let dirty = false;
@@ -248,6 +249,7 @@ function renderMain() {
   const landing = !pageFromHash() && window.matchMedia('(min-width: 800px)').matches ? mainMap() : null;
   const p = current() || landing;
   if (!p || p.id !== mapEditFor) mapEditFor = null;
+  if (!p || p.id !== mapMaxFor) mapMaxFor = null;
   if (!p) {
     el.innerHTML = `<div class="wp-empty muted">${pages.size ? 'Pick a page to read it.' : ''}</div>`;
     if (pageFromHash() && W) el.innerHTML = '<div class="wp-empty"><p class="muted">This page is gone, or you can’t see it any more.</p><button type="button" class="btn small" data-back>‹ All pages</button></div>';
@@ -408,14 +410,17 @@ function mountMapPage(el, p, { live = false } = {}) {
     onPlace: (x, y) => editPin(p, null, x, y),
     onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
     onEditPin: (pin) => editPin(p, pin),
+    onEditToggle: live && canHide(p) && !offline ? () => setEdit(mapEditFor !== p.id) : null,
+    max: live && mapMaxFor === p.id, onMax: live ? (on) => { mapMaxFor = on ? p.id : null; } : null,
   });
   mapCtl = ctl;
   const btn = live ? $('#wPins', el) : null;
-  if (btn) {
-    const set = (on) => { mapEditFor = on ? p.id : null; ctl.setEdit(on); btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('primary', on); btn.lastChild.textContent = on ? ' Done' : ' Edit pins'; };
-    btn.onclick = () => set(mapEditFor !== p.id);
-    if (mapEditFor === p.id) set(true);
+  function setEdit(on) {
+    mapEditFor = on ? p.id : null; ctl.setEdit(on);
+    if (btn) { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('primary', on); btn.lastChild.textContent = on ? ' Done' : ' Edit pins'; }
   }
+  if (btn) btn.onclick = () => setEdit(mapEditFor !== p.id);
+  if (live && mapEditFor === p.id) setEdit(true);
 }
 /** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
 let pinQueue = Promise.resolve();
