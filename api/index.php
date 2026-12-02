@@ -31,7 +31,7 @@
  *   POST world_save {party,id,title,category,body,secret?,visible?,version?}   GM: any page; players: their own
  *   POST world_delete {party,id}
  *   POST world_upload {party,page,data}      a JPEG picture (base64) for a page; answers its id
- *   POST world_upload {party,page,kind:'pdf',name,size,upload,at,data}   a PDF, sent in pieces of up to 1.5 MB
+ *   POST world_upload {party,page,kind:'pdf'|'map',name,size,upload,at,data}   a PDF or a big map picture (JPEG), sent in pieces of up to 1.5 MB
  *        (base64) starting at byte `at`; the last piece answers the file's id, the others {got}
  *   GET  world_file&id=F[&dl=1]              the picture or PDF, if you may see the page it is on
  *
@@ -318,7 +318,9 @@ function partyOut(array $p): array {
 }
 
 // ------------------------------------------------------------------ World
-const WORLD_CATS = ['npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // person, location, lore, organization, session, other files, notes
+const WORLD_CATS = ['map', 'npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, lore, organization, session, other files, notes
+const WORLD_PIN_TYPES = ['town', 'dungeon', 'danger', 'quest', 'shop', 'camp', 'landmark', 'person', 'map', 'other'];
+const WORLD_MAP_MAX = 25 * 1024 * 1024; // one map picture
 const WORLD_QUOTA = 500 * 1024 * 1024; // pictures and documents per party
 const WORLD_PDF_MAX = 40 * 1024 * 1024;  // one PDF
 /** The party, and whether you are its GM. Players are the owners of its member characters; anyone else gets 403. */
@@ -346,16 +348,26 @@ function worldPage(int $partyId, string $id): ?array {
     return $st->fetch() ?: null;
 }
 /** A page's pictures and documents: {pics:[{id,t,cap,w,h,hide}], docs:[{id,name,pages,bytes,thumb,hide}]}.
- *  The first picture is the page's cover. `t` and `thumb` are small copies for lists; `hide` (set by the GM) keeps one from the players. */
+ *  The first picture is the page's cover (on a map page: the map). `t` and `thumb` are small copies for lists;
+ *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,hide}]
+ *  (x and y from 0 to 1 across the picture; page and map: the World page or other map the pin opens) and main
+ *  (the map shown when the World opens). */
 function worldMedia(?string $json): array {
     $m = $json ? json_decode($json, true) : null;
-    return ['pics' => is_array($m['pics'] ?? null) ? array_values($m['pics']) : [], 'docs' => is_array($m['docs'] ?? null) ? array_values($m['docs']) : []];
+    $list = fn($k) => is_array($m[$k] ?? null) ? array_values($m[$k]) : [];
+    $o = ['pics' => $list('pics'), 'docs' => $list('docs')];
+    if ($list('pins')) $o['pins'] = $list('pins');
+    if (!empty($m['main'])) $o['main'] = true;
+    return $o;
 }
-/** What players may see of a page's pictures and documents: everything but what the GM hid. */
+/** What players may see of a page's pictures, documents and pins: everything but what the GM hid. */
 function worldMediaFor(array $m, bool $gm): array {
     if ($gm) return $m;
     $show = fn($x) => empty($x['hide']);
-    return ['pics' => array_values(array_filter($m['pics'], $show)), 'docs' => array_values(array_filter($m['docs'], $show))];
+    $o = ['pics' => array_values(array_filter($m['pics'], $show)), 'docs' => array_values(array_filter($m['docs'], $show))];
+    if (!empty($m['pins'])) $o['pins'] = array_values(array_filter($m['pins'], $show));
+    if (!empty($m['main'])) $o['main'] = true;
+    return $o;
 }
 /** Ids of the files a page's pictures and documents use. */
 function worldMediaIds(array $m): array {
@@ -387,6 +399,26 @@ function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
         $seen[$id] = true;
         $out['docs'][] = ['id' => $id, 'name' => $text($x['name'] ?? '', 150) ?: 'Document', 'pages' => max(0, min(100000, (int)($x['pages'] ?? 0))),
             'bytes' => (int)$files[$id]['bytes'], 'thumb' => $img($x['thumb'] ?? null), 'hide' => $gm && !empty($x['hide'])];
+    }
+    // Pins (maps, GM only): kept to the picture, at most 400.
+    if ($gm) {
+        $link = fn($v) => is_string($v) && preg_match('/^[A-Za-z0-9_-]{6,40}$/', $v) ? $v : '';
+        $pins = []; $pinSeen = [];
+        foreach ((is_array($in['pins'] ?? null) ? $in['pins'] : []) as $x) {
+            if (!is_array($x) || count($pins) >= 400) continue;
+            $px = $x['x'] ?? null; $py = $x['y'] ?? null;
+            if (!is_numeric($px) || !is_numeric($py) || $px < 0 || $px > 1 || $py < 0 || $py > 1) continue;
+            $pid = is_string($x['id'] ?? null) && preg_match('/^[a-z0-9]{4,16}$/', $x['id']) ? $x['id'] : bin2hex(random_bytes(4));
+            if (isset($pinSeen[$pid])) continue;
+            $pinSeen[$pid] = true;
+            $note = mb_substr(trim(str_replace("\r", '', (string)($x['note'] ?? ''))), 0, 600);
+            $pins[] = ['id' => $pid, 'x' => round((float)$px, 5), 'y' => round((float)$py, 5),
+                'type' => in_array($x['type'] ?? '', WORLD_PIN_TYPES, true) ? $x['type'] : 'other',
+                'label' => $text($x['label'] ?? '', 80), 'note' => $note, 'page' => $link($x['page'] ?? ''), 'map' => $link($x['map'] ?? ''),
+                'hide' => !empty($x['hide'])];
+        }
+        if ($pins) $out['pins'] = $pins;
+        if (!empty($in['main'])) $out['main'] = true;
     }
     return $out;
 }
@@ -963,6 +995,7 @@ switch ("$method $route") {
         if (!preg_match('/^[A-Za-z0-9_-]{6,40}$/', $id)) fail(400, 'Bad page id');
         $title = mb_substr(trim((string)($b['title'] ?? '')), 0, 150) ?: 'Untitled';
         $cat = in_array($b['category'] ?? '', WORLD_CATS, true) ? $b['category'] : 'note';
+        if ($cat === 'map' && !$gm) $cat = 'note'; // maps are the GM's
         $text = (string)($b['body'] ?? '');
         if (strlen($text) > 200000) fail(400, 'This page is too long (200 000 characters at most)');
         $old = worldPage((int)$p['id'], $id);
@@ -973,6 +1006,9 @@ switch ("$method $route") {
             if (!$gm && $old) {
                 $was = worldMedia($old['media'] ?? null);
                 foreach (['pics', 'docs'] as $k) foreach ($was[$k] as $x) if (!empty($x['hide'])) $media[$k][] = $x;
+                // Only the GM places pins.
+                if (!empty($was['pins'])) $media['pins'] = $was['pins'];
+                if (!empty($was['main'])) $media['main'] = true;
             }
         }
         if ($old) {
@@ -992,6 +1028,18 @@ switch ("$method $route") {
             $visible = isset($b['visible']) ? (int)(bool)$b['visible'] : ($gm ? 0 : 1);
             db()->prepare('INSERT INTO world_pages (party_id, id, author_id, category, title, body, secret, visible, media, version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)')
                 ->execute([$p['id'], $id, $u['id'], $cat, $title, $text, $secret, $visible, $media !== null ? json_encode($media, JSON_UNESCAPED_UNICODE) : null, now(), now()]);
+        }
+        if ($media !== null && !empty($media['main'])) {
+            // One main map per party: the others stop being it.
+            $st = db()->prepare("SELECT id, media FROM world_pages WHERE party_id = ? AND id <> ? AND category = 'map'");
+            $st->execute([$p['id'], $id]);
+            foreach ($st->fetchAll() as $o) {
+                $om = $o['media'] ? json_decode($o['media'], true) : null;
+                if (!is_array($om) || empty($om['main'])) continue;
+                unset($om['main']);
+                db()->prepare('UPDATE world_pages SET media = ?, version = version + 1, updated_at = ? WHERE party_id = ? AND id = ?')
+                    ->execute([json_encode($om, JSON_UNESCAPED_UNICODE), now(), $p['id'], $o['id']]);
+            }
         }
         $w = worldPage((int)$p['id'], $id);
         worldDropFiles((int)$p['id'], $id, $w['body'] . "\n" . $w['secret'] . "\n" . implode(' ', worldMediaIds(worldMedia($w['media'] ?? null))));
@@ -1022,23 +1070,26 @@ switch ("$method $route") {
             return (int)$st->fetchColumn();
         };
         $full = 'This World is out of space (' . round(WORLD_QUOTA / 1048576) . ' MB). Delete pictures or documents you no longer need.';
-        if (($b['kind'] ?? '') === 'pdf') {
-            // A PDF arrives in pieces, each appended to a temporary file of yours; the last one checks it and keeps it.
+        $kind = (string)($b['kind'] ?? '');
+        if ($kind === 'pdf' || $kind === 'map') {
+            // A PDF or a map picture arrives in pieces, each appended to a temporary file of yours; the last one checks it and keeps it.
+            $isMap = $kind === 'map';
+            $max = $isMap ? WORLD_MAP_MAX : WORLD_PDF_MAX;
             $size = (int)($b['size'] ?? 0);
             $at = (int)($b['at'] ?? -1);
             $token = (string)($b['upload'] ?? '');
             if (!preg_match('/^[a-f0-9]{16,32}$/', $token) || $at < 0 || $size < 1) fail(400, 'Bad upload');
-            if ($size > WORLD_PDF_MAX) fail(400, 'That PDF is too big (' . round(WORLD_PDF_MAX / 1048576) . ' MB at most)');
+            if ($size > $max) fail(400, ($isMap ? 'That map picture' : 'That PDF') . ' is too big (' . round($max / 1048576) . ' MB at most)');
             $piece = base64_decode((string)($b['data'] ?? ''), true);
-            if ($piece === false || $piece === '' || strlen($piece) > 1572864) fail(400, 'That part of the PDF did not arrive whole. Try again.');
+            if ($piece === false || $piece === '' || strlen($piece) > 1572864) fail(400, 'That part of the file did not arrive whole. Try again.');
             $dir = worldDir((int)$p['id']);
             $tmp = "$dir/up_{$u['id']}_$token.part";
             if ($at === 0) {
                 if ($used() + $size > WORLD_QUOTA) fail(400, $full);
-                if (!str_contains(substr($piece, 0, 1024), '%PDF-')) fail(400, 'That file is not a PDF');
+                if ($isMap ? substr($piece, 0, 3) !== "\xFF\xD8\xFF" : !str_contains(substr($piece, 0, 1024), '%PDF-')) fail(400, $isMap ? 'That file is not a JPEG picture' : 'That file is not a PDF');
                 foreach (glob("$dir/up_*.part") ?: [] as $old) if (@filemtime($old) < time() - 86400) @unlink($old);
                 worldSweep((int)$p['id']);
-                if (file_put_contents($tmp, '') === false) fail(500, 'Could not save the PDF');
+                if (file_put_contents($tmp, '') === false) fail(500, 'Could not save the file');
             }
             clearstatcache(true, $tmp);
             if (!is_file($tmp)) fail(400, 'This upload ran out of time. Start it again.');
@@ -1047,21 +1098,30 @@ switch ("$method $route") {
             if ($at + strlen($piece) > $size) fail(400, 'Bad upload');
             // Sending a part again (after a dropped connection) replaces it instead of adding it twice.
             $fh = fopen($tmp, 'c+');
-            if (!$fh) fail(500, 'Could not save the PDF');
+            if (!$fh) fail(500, 'Could not save the file');
             ftruncate($fh, $at); fseek($fh, $at); fwrite($fh, $piece); fclose($fh);
             clearstatcache(true, $tmp);
             $have = filesize($tmp);
             if ($have < $size) ok(['got' => $have]);
-            $fh = fopen($tmp, 'rb'); fseek($fh, max(0, $size - 4096)); $tail = (string)fread($fh, 4096); fclose($fh);
-            if (!str_contains($tail, '%%EOF')) { @unlink($tmp); fail(400, 'That PDF is incomplete or damaged'); }
+            $iw = $ih = 0;
+            if ($isMap) {
+                $info = @getimagesize($tmp);
+                if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] < 1 || $info[1] < 1 || $info[0] > 8192 || $info[1] > 8192 || $info[0] * $info[1] > 40000000) {
+                    @unlink($tmp); fail(400, 'That map picture is damaged or too large (8192 pixels on a side at most)');
+                }
+                [$iw, $ih] = [(int)$info[0], (int)$info[1]];
+            } else {
+                $fh = fopen($tmp, 'rb'); fseek($fh, max(0, $size - 4096)); $tail = (string)fread($fh, 4096); fclose($fh);
+                if (!str_contains($tail, '%%EOF')) { @unlink($tmp); fail(400, 'That PDF is incomplete or damaged'); }
+            }
             if ($used() + $size > WORLD_QUOTA) { @unlink($tmp); fail(400, $full); }
             $name = mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string)($b['name'] ?? ''))), 0, 150) ?: 'Document';
             $fid = bin2hex(random_bytes(12));
-            $f = ['id' => $fid, 'kind' => 'pdf'];
-            if (!@rename($tmp, worldFilePath((int)$p['id'], $f))) { @unlink($tmp); fail(500, 'Could not save the PDF'); }
-            db()->prepare('INSERT INTO world_files (id, party_id, page_id, uploader_id, bytes, width, height, kind, name, created_at) VALUES (?,?,?,?,?,0,0,?,?,?)')
-                ->execute([$fid, $p['id'], $pageId, $u['id'], $size, 'pdf', $name, now()]);
-            ok(['id' => $fid, 'bytes' => $size, 'got' => $size]);
+            $f = ['id' => $fid, 'kind' => $isMap ? 'img' : 'pdf'];
+            if (!@rename($tmp, worldFilePath((int)$p['id'], $f))) { @unlink($tmp); fail(500, 'Could not save the file'); }
+            db()->prepare('INSERT INTO world_files (id, party_id, page_id, uploader_id, bytes, width, height, kind, name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$fid, $p['id'], $pageId, $u['id'], $size, $iw, $ih, $f['kind'], $isMap ? '' : $name, now()]);
+            ok(['id' => $fid, 'bytes' => $size, 'got' => $size, 'w' => $iw, 'h' => $ih]);
         }
         $bin = base64_decode((string)($b['data'] ?? ''), true);
         if ($bin === false || strlen($bin) < 100) fail(400, 'That picture did not arrive whole. Try again.');

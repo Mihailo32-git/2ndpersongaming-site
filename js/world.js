@@ -3,12 +3,14 @@
 // Players (owners of the party's characters) read what's revealed and write pages of their own, shared with the
 // party or just with the GM. Pictures are shrunk in the browser and stored on the server outside the website.
 // A page can have a set of pictures (the first is its cover) and PDF documents; the GM can hide single ones from the players.
+// Map pages (GM) are a big picture with pins that open World pages or other maps; pins stay hidden until the GM reveals them.
 import { Store, api, ConflictError, OfflineError } from './store.js';
 import { mountAccount, openAuth } from './account.js';
 import { modal, toast, confirmBox, esc } from './ui.js';
 import { uid } from './util.js';
 import { pickImage } from './portrait.js';
 import { pdfFacts, openPdf, formatBytes } from './pdfview.js';
+import { mountMap, PIN_TYPES, pinType, pinIcon } from './worldmap.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
 (async () => {
@@ -23,6 +25,7 @@ const PDF_MAX = 40 * 1024 * 1024;
 
 // Kinds of pages, in this order. The ids stay as first saved (npc, place, handout), the names are what people see.
 const CATS = [
+  { id: 'map', label: 'Maps', one: 'Map' },
   { id: 'npc', label: 'People', one: 'Person' }, { id: 'place', label: 'Locations', one: 'Location' }, { id: 'lore', label: 'Lore', one: 'Lore' },
   { id: 'org', label: 'Organizations', one: 'Organization' }, { id: 'session', label: 'Sessions', one: 'Session' },
   { id: 'handout', label: 'Other files', one: 'Other files' }, { id: 'note', label: 'Notes', one: 'Notes' },
@@ -40,6 +43,10 @@ let offline = false;
 let filter = { cat: 'all', q: '' };
 let editing = null;      // the draft being edited: { id, title, category, body, secret, visible, media, isNew, version }
 let uploads = 0, upMsg = '';  // files being added to the draft right now
+let mapCtl = null;          // the map on screen (destroyed before the next render)
+let mapEditFor = null;      // the map whose "Edit pins" mode is on
+let reopenPin = null;       // a pin whose card opens again after the map is drawn again
+const mapStates = {};       // map id → how it was zoomed and moved, kept while the World is open
 let dirty = false;
 let pollTimer = null;
 
@@ -105,7 +112,8 @@ const isGm = () => !!(W && W.party.isGm);
 const gmId = () => Object.keys(W.people).find((k) => W.people[k].gm);
 const canEdit = (p) => isGm() || (p && p.author === W.me);
 const current = () => { const id = pageFromHash(); return id ? pages.get(id) : null; };
-function pageFromHash() { const m = location.hash.match(/^#p=([A-Za-z0-9_-]{6,40})$/); return m ? m[1] : null; }
+function pageFromHash() { const m = location.hash.match(/^#p=([A-Za-z0-9_-]{6,40})(?:&pin=[a-z0-9]{4,16})?$/); return m ? m[1] : null; }
+function pinFromHash() { const m = location.hash.match(/&pin=([a-z0-9]{4,16})$/); return m ? m[1] : null; }
 function go(id) { if (id) location.hash = 'p=' + id; else history.pushState('', '', location.pathname + location.search); onHash(); }
 function author(p) {
   const who = W.people[p.author];
@@ -190,7 +198,7 @@ function render() {
 
 function visibleList() {
   const q = filter.q.trim().toLowerCase();
-  const extra = (p) => { const m = media(p); return m.pics.map((x) => x.cap || '').concat(m.docs.map((x) => x.name || '')).join(' ').toLowerCase(); };
+  const extra = (p) => { const m = media(p); return m.pics.map((x) => x.cap || '').concat(m.docs.map((x) => x.name || ''), m.pins.map((x) => (x.label || '') + ' ' + (x.note || ''))).join(' ').toLowerCase(); };
   return [...pages.values()].filter((p) => (filter.cat === 'all' || p.category === filter.cat)
     && (!q || p.title.toLowerCase().includes(q) || p.body.toLowerCase().includes(q) || (p.secret || '').toLowerCase().includes(q) || extra(p).includes(q)));
 }
@@ -216,6 +224,7 @@ function renderSide() {
       <input type="search" id="wQ" placeholder="Search pages…" aria-label="Search pages" value="${esc(filter.q)}">
       <button type="button" class="btn primary" id="wNew" ${offline ? 'disabled title="Offline"' : ''}>+ New page</button>
     </div>
+    ${mainMapBanner(open)}
     <div class="wl-chips" role="group" aria-label="Kinds of pages">${[{ id: 'all', label: 'All' }, ...CATS].map((c) => { const n = count(c.id); return n || c.id === 'all' || c.id === filter.cat ? `<button type="button" class="chip-btn" data-cat="${c.id}" aria-pressed="${filter.cat === c.id}">${c.label} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
     <nav class="wl-list" aria-label="Pages">${groups || `<p class="muted small wl-none">${pages.size ? 'No pages match.' : isGm() ? 'No pages yet. Start with a person, a location, or the recap of your last session. Pages you write stay hidden until you reveal them.' : 'Nothing here yet. Pages your GM reveals show up here, and you can write your own notes with “New page”.'}</p>`}</nav>
     ${usage}`;
@@ -225,10 +234,20 @@ function renderSide() {
   $('#wNew', el).onclick = () => newPage();
 }
 
+function mainMapBanner(open) {
+  const mm = mainMap(); if (!mm) return '';
+  const pic = coverOf(mm);
+  return `<a href="#p=${esc(mm.id)}" class="wl-mainmap ${mm.id === open ? 'on' : ''}"><img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">
+    <span class="wl-mm-t">${pinIcon('map')}<span>${esc(mm.title)}</span></span></a>`;
+}
 function renderMain() {
   const el = $('#wMain'); if (!el) return;
+  if (mapCtl) { mapCtl.destroy(); mapCtl = null; }
   if (editing) return renderEditor(el);
-  const p = current();
+  // With no page open, a wide screen shows the party's main map.
+  const landing = !pageFromHash() && window.matchMedia('(min-width: 800px)').matches ? mainMap() : null;
+  const p = current() || landing;
+  if (!p || p.id !== mapEditFor) mapEditFor = null;
   if (!p) {
     el.innerHTML = `<div class="wp-empty muted">${pages.size ? 'Pick a page to read it.' : ''}</div>`;
     if (pageFromHash() && W) el.innerHTML = '<div class="wp-empty"><p class="muted">This page is gone, or you can’t see it any more.</p><button type="button" class="btn small" data-back>‹ All pages</button></div>';
@@ -237,7 +256,7 @@ function renderMain() {
   markSeen(p);
   const mine = canEdit(p);
   el.innerHTML = pageHtml(p, {
-    back: true,
+    back: !landing,
     meta: `${p.author === W.me ? 'You wrote this' : 'By ' + esc(author(p))} · updated ${esc(ago(p.updated))}`,
     actions: mine && !offline ? `<div class="row wp-actions">
         <button type="button" class="btn small" id="wEdit">Edit</button>
@@ -248,15 +267,19 @@ function renderMain() {
   });
   wireBack(el);
   wireBody(el, p);
+  if (p.category === 'map') mountMapPage(el, p, { live: true });
   const ed = $('#wEdit', el); if (ed) ed.onclick = () => startEdit(p);
-  const vis = $('#wVis', el); if (vis) vis.onclick = () => save({ ...p, visible: !p.visible }, visDone(p, !p.visible));
+  const vis = $('#wVis', el); if (vis) vis.onclick = () => save({ ...p, visible: !p.visible }, visDone(p, !p.visible), { stay: p.category === 'map' });
   const del = $('#wDel', el); if (del) del.onclick = async () => {
     if (!(await confirmBox(`Delete “${p.title}”? Its pictures go with it. This can’t be undone.`))) return;
     try { await api('world_delete', { party: partyId, id: p.id }); pages.delete(p.id); toast('Page deleted'); go(null); } catch (e) { toast(e.message, 'error'); }
   };
 }
 // ------------------------------------------------------------------ pictures and documents on a page
-const media = (p) => ({ pics: (p && p.media && Array.isArray(p.media.pics) && p.media.pics) || [], docs: (p && p.media && Array.isArray(p.media.docs) && p.media.docs) || [] });
+const media = (p) => {
+  const m = (p && p.media) || {};
+  return { pics: Array.isArray(m.pics) ? m.pics : [], docs: Array.isArray(m.docs) ? m.docs : [], pins: Array.isArray(m.pins) ? m.pins : [], main: !!m.main };
+};
 /** Whether pictures and documents on this page can be hidden from the players one by one: the GM's own pages. */
 const canHide = (p) => isGm() && !!p && (p.isNew || p.author === W.me);
 const isWide = (x) => !!(x && x.w && x.h && x.w >= x.h * 1.15);
@@ -271,7 +294,7 @@ function eyeBtn(kind, i, x, quick) {
 /** A page as it is read: cover picture, title, text, its pictures, its documents and (GM) the GM notes.
  *  meta: the "by … · updated …" line; actions: the Edit/Reveal/Delete row; quick: show the GM's hide switches. */
 function pageHtml(p, { back = false, meta = '', actions = '', quick = false } = {}) {
-  const m = media(p), cover = m.pics[0];
+  const m = media(p), cover = p.category === 'map' ? null : m.pics[0];
   const coverBtn = (kind) => `<button type="button" class="wp-cover ${kind}" data-gal="0" aria-label="Open the picture${cover.cap ? ': ' + esc(cover.cap) : ''}"><img src="${fileUrl(cover.id)}" alt="${esc(cover.cap || '')}">${cover.hide ? `<span class="wm-eye off static">${EYE_OFF}<span>Hidden</span></span>` : ''}</button>`;
   const head = `
       <div class="wp-cat">${esc(CAT[p.category]?.one || 'Notes')}${!p.visible ? ` · <span class="wl-hidden">${!isGm() ? 'Only you and the GM' : p.isNew || p.author === W.me ? 'Hidden from players' : 'Only its author and you'}</span>` : ''}</div>
@@ -295,14 +318,157 @@ function pageHtml(p, { back = false, meta = '', actions = '', quick = false } = 
           <span class="wd-meta">${esc([pagesLabel(x.pages), formatBytes(x.bytes)].filter(Boolean).join(' · ') || 'PDF')}</span>
         </button>${eyeBtn('docs', i, x, quick)}</div>`).join('')}</div>
     </section>` : '';
+  const secret = isGm() && p.secret ? `<div class="wp-secret"><div class="wp-secret-h">GM only · players never see this</div><div class="rules-text">${md(p.secret)}</div></div>` : '';
+  const backBtn = back ? '<button type="button" class="btn small ghost wp-back" data-back>‹ All pages</button>' : '';
+  if (p.category === 'map') {
+    const pic = m.pics[0];
+    return `
+    <div class="wp-head">${backBtn}${head}</div>
+    ${onMapHtml(p)}
+    ${pic ? `${quick ? `<div class="wmap-bar"><button type="button" class="btn small" id="wPins" aria-pressed="false">${pinIcon('other')} Edit pins</button><span class="muted tiny">New pins start hidden from the players.</span></div>` : ''}
+      <div class="wmap-host"></div>` : `<div class="wmap-none muted">${pinIcon('map')}<p>No map picture yet.${canEdit(p) && !offline ? ' Edit this page to add one.' : ''}</p></div>`}
+    <div class="wmap-places"></div>
+    ${p.body ? `<div class="wp-body rules-text">${md(p.body)}</div>` : ''}
+    ${docs}${secret}`;
+  }
   return `
     <div class="wp-head ${cover ? (isWide(cover) ? 'has-banner' : 'has-portrait') : ''}">
-      ${back ? '<button type="button" class="btn small ghost wp-back" data-back>‹ All pages</button>' : ''}
+      ${backBtn}
       ${cover && isWide(cover) ? coverBtn('banner') + head : cover ? `<div class="wp-hero">${coverBtn('portrait')}<div class="wp-hero-txt">${head}</div></div>` : head}
     </div>
+    ${onMapHtml(p)}
     <div class="wp-body rules-text">${md(p.body) || (cover || m.docs.length ? '' : '<p class="muted">This page is empty.</p>')}</div>
     ${gallery}${docs}
-    ${isGm() && p.secret ? `<div class="wp-secret"><div class="wp-secret-h">GM only · players never see this</div><div class="rules-text">${md(p.secret)}</div></div>` : ''}`;
+    ${secret}`;
+}
+
+// ------------------------------------------------------------------ maps
+const coverOf = (p) => media(p).pics[0] || null;
+/** The party's main map (the one shown when the World opens), if this user can see it. */
+const mainMap = () => [...pages.values()].find((p) => p.category === 'map' && media(p).main && coverOf(p)) || null;
+/** The maps a page (or another map) is pinned on: [{ map, pin }], one per map. */
+function onMaps(id) {
+  const out = [];
+  for (const m of pages.values()) {
+    if (m.category !== 'map' || m.id === id) continue;
+    const pin = media(m).pins.find((x) => x.page === id || x.map === id);
+    if (pin) out.push({ map: m, pin });
+  }
+  return out.sort((a, b) => byTitle(a.map, b.map));
+}
+function onMapHtml(p) {
+  const list = p.isNew ? [] : onMaps(p.id);
+  if (!list.length) return '';
+  return `<div class="wp-onmap"><span class="muted small">${p.category === 'map' ? 'Part of' : 'On the map'}</span>
+    ${list.map(({ map, pin }) => `<a class="wp-onmap-a" href="#p=${esc(map.id)}&pin=${esc(pin.id)}">${pinIcon('map')}<span>${esc(map.title)}</span></a>`).join('')}</div>`;
+}
+/** A pin's name: its own, or the title of the page or map it opens, or its kind. */
+function pinName(pin) {
+  const pg = pin.page && pages.get(pin.page), mp = pin.map && pages.get(pin.map);
+  return pin.label || (pg && pg.title) || (mp && mp.title) || pinType(pin).label;
+}
+function pinCard(map, pin) {
+  const t = pinType(pin);
+  const link = (id, isMap) => {
+    const q = id && pages.get(id);
+    if (!q) return '';
+    const pic = coverOf(q);
+    return `<button type="button" class="wmc-link" data-open="${esc(q.id)}">
+      ${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon(isMap ? 'map' : 'page')}</span>`}
+      <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">${isMap ? 'Open the map' : 'Read the page'}</span></span><span class="wmc-go">›</span></button>`;
+  };
+  return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(pin.type)}</span>
+      <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}${pin.hide ? ' · <span class="wl-hidden">Hidden from players</span>' : ''}</div></div></div>
+    ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${link(pin.page, false)}${link(pin.map, true)}
+    ${canHide(map) && !offline ? `<div class="wmc-gm"><button type="button" class="btn small" data-pedit>Edit</button>
+      <button type="button" class="btn small ${pin.hide ? 'primary' : ''}" data-phide>${pin.hide ? 'Reveal to players' : 'Hide from players'}</button></div>` : ''}`;
+}
+/** Draws the map of a map page into its .wmap-host. `live`: the page as read (pins can be edited), not the editor's Preview. */
+function mountMapPage(el, p, { live = false } = {}) {
+  const host = $('.wmap-host', el), pic = coverOf(p);
+  if (!host || !pic) return;
+  const m = media(p);
+  const focusPin = live ? pinFromHash() : null;
+  if (focusPin) history.replaceState('', '', '#p=' + p.id); // centred once, not again on every redraw
+  const ctl = mountMap(host, {
+    src: fileUrl(pic.id), low: pic.t ? fileUrl(pic.t) : '', w: pic.w, h: pic.h, pins: m.pins,
+    label: pinName,
+    card: (pin) => pinCard(p, pin),
+    wireCard: (c, pin) => {
+      $$('[data-open]', c).forEach((b) => (b.onclick = () => go(b.dataset.open)));
+      const e = $('[data-pedit]', c); if (e) e.onclick = () => editPin(p, pin);
+      const h = $('[data-phide]', c);
+      if (h) h.onclick = () => savePins(p.id, (pins) => pins.map((x) => (x.id === pin.id ? { ...x, hide: !x.hide } : x)),
+        pin.hide ? (p.visible ? 'The players can see this pin now' : 'Shown once you reveal the map') : 'Hidden from the players', pin.id);
+    },
+    state: mapStates[p.id], onState: (st) => { mapStates[p.id] = st; },
+    focus: focusPin, open: live ? reopenPin : null,
+    list: live ? $('.wmap-places', el) : null,
+    onPlace: (x, y) => editPin(p, null, x, y),
+    onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
+    onEditPin: (pin) => editPin(p, pin),
+  });
+  mapCtl = ctl;
+  const btn = live ? $('#wPins', el) : null;
+  if (btn) {
+    const set = (on) => { mapEditFor = on ? p.id : null; ctl.setEdit(on); btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('primary', on); btn.lastChild.textContent = on ? ' Done' : ' Edit pins'; };
+    btn.onclick = () => set(mapEditFor !== p.id);
+    if (mapEditFor === p.id) set(true);
+  }
+}
+/** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
+let pinQueue = Promise.resolve();
+function savePins(mapId, change, msg, reopen = null) {
+  pinQueue = pinQueue.then(async () => {
+    const cur = pages.get(mapId); if (!cur) return;
+    const m = JSON.parse(JSON.stringify(media(cur)));
+    m.pins = change(m.pins);
+    reopenPin = reopen;
+    try { await save({ ...cur, media: m }, msg, { stay: true }); } finally { reopenPin = null; }
+  }).catch(() => {});
+  return pinQueue;
+}
+/** The window for adding or changing a pin. */
+function editPin(map, pin, x, y) {
+  const isNewPin = !pin;
+  const cur = pin ? { ...pin } : { id: randHex().slice(0, 8), x, y, type: 'other', label: '', note: '', page: '', map: '', hide: true };
+  const opt = (q, sel) => `<option value="${esc(q.id)}" ${q.id === sel ? 'selected' : ''}>${esc(q.title)}${!q.visible ? ' (hidden)' : ''}</option>`;
+  const pageOpts = CATS.filter((c) => c.id !== 'map').map((c) => {
+    const list = [...pages.values()].filter((q) => q.category === c.id).sort(byTitle);
+    return list.length ? `<optgroup label="${esc(c.label)}">${list.map((q) => opt(q, cur.page)).join('')}</optgroup>` : '';
+  }).join('');
+  const maps = [...pages.values()].filter((q) => q.category === 'map' && q.id !== map.id).sort(byTitle);
+  const m = modal(isNewPin ? 'New pin' : 'Pin', { cls: 'wpin-modal' });
+  m.body.innerHTML = `<form class="wpf">
+      <label class="wpf-row"><span>Name</span><input type="text" name="label" maxlength="80" value="${esc(cur.label)}" placeholder="Or leave empty to use the page’s title"></label>
+      <label class="wpf-row"><span>Kind</span><span class="wpf-kind"><span class="wpf-ico" style="--c:${pinType(cur).color}">${pinIcon(cur.type)}</span>
+        <select name="type">${PIN_TYPES.map((t) => `<option value="${t.id}" ${t.id === cur.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></span></label>
+      <label class="wpf-row"><span>Opens a page</span><select name="page"><option value="">Nothing</option>${pageOpts}</select></label>
+      ${maps.length ? `<label class="wpf-row"><span>Opens a map</span><select name="map"><option value="">Nothing</option>${maps.map((q) => opt(q, cur.map)).join('')}</select></label>` : ''}
+      <label class="wpf-row"><span>Note</span><textarea name="note" rows="3" maxlength="600" placeholder="A line or two shown on the pin">${esc(cur.note)}</textarea></label>
+      <label class="wpf-check"><input type="checkbox" name="hide" ${cur.hide ? 'checked' : ''}> Hidden from players</label>
+      <div class="row wpf-btns">${isNewPin ? '' : '<button type="button" class="btn ghost danger-text" data-del>Delete pin</button>'}<span class="grow"></span>
+        <button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">${isNewPin ? 'Add pin' : 'Save'}</button></div>
+    </form>`;
+  const f = $('form', m.body), F = (n) => f.elements.namedItem(n);
+  const ico = $('.wpf-ico', f), typeSel = F('type'), mapSel = F('map');
+  typeSel.onchange = () => { const t = pinType({ type: typeSel.value }); ico.style.setProperty('--c', t.color); ico.innerHTML = pinIcon(t.id); };
+  if (mapSel) mapSel.onchange = () => { if (mapSel.value && typeSel.value === 'other') { typeSel.value = 'map'; typeSel.onchange(); } };
+  $('[data-cancel]', f).onclick = () => m.close();
+  const del = $('[data-del]', f);
+  if (del) del.onclick = async () => {
+    if (!(await confirmBox(`Delete the pin “${pinName(cur)}”?`))) return;
+    m.close();
+    savePins(map.id, (pins) => pins.filter((q) => q.id !== cur.id), 'Pin deleted');
+  };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const next = { ...cur, label: F('label').value.trim(), type: typeSel.value, page: F('page').value, map: mapSel ? mapSel.value : '', note: F('note').value.trim(), hide: F('hide').checked };
+    m.close();
+    savePins(map.id, (pins) => (isNewPin ? pins.concat([next]) : pins.map((q) => (q.id === cur.id ? next : q))), isNewPin ? 'Pin added' : 'Pin saved', isNewPin ? null : cur.id);
+  };
+  setTimeout(() => { if (isNewPin) F('label').focus(); }, 50);
 }
 
 /** Pictures in a window over the page: one at a time, with arrows, swiping and the arrow keys. */
@@ -391,8 +557,8 @@ async function onHash() {
 
 // ------------------------------------------------------------------ editing
 function newPage(title) {
-  const cat = filter.cat !== 'all' ? filter.cat : isGm() ? 'npc' : 'note';
-  editing = { id: (uid() + uid()).replace(/[^A-Za-z0-9_-]/g, '') || ('p' + Date.now()), title: typeof title === 'string' ? title : '', category: cat, body: '', secret: '', visible: !isGm(), media: { pics: [], docs: [] }, isNew: true };
+  const cat = filter.cat !== 'all' && (filter.cat !== 'map' || isGm()) ? filter.cat : isGm() ? 'npc' : 'note';
+  editing = { id: (uid() + uid()).replace(/[^A-Za-z0-9_-]/g, '') || ('p' + Date.now()), title: typeof title === 'string' ? title : '', category: cat, body: '', secret: '', visible: !isGm(), media: { pics: [], docs: [], pins: [], main: false }, isNew: true };
   dirty = false; uploads = 0; upMsg = '';
   const grid = $('.world-grid'); if (grid) grid.classList.add('page-open');
   renderMain();
@@ -422,7 +588,7 @@ function renderEditor(el) {
       <div class="wp-cat">${d.isNew ? 'New page' : 'Editing'}</div>
       <input type="text" id="wTitle" class="wp-title-in" placeholder="Title (a name, a place, “Session 12”…)" maxlength="150" value="${esc(d.title)}" aria-label="Title">
       <div class="row wp-ed-row">
-        <label class="small">Kind <select id="wCat">${CATS.map((c) => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${c.one}</option>`).join('')}</select></label>
+        <label class="small">Kind <select id="wCat">${CATS.filter((c) => c.id !== 'map' || isGm() || d.category === 'map').map((c) => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${c.one}</option>`).join('')}</select></label>
         ${isGm() && mineOrNew
           ? `<label class="small wp-vis"><input type="checkbox" id="wVisIn" ${d.visible ? 'checked' : ''}> Players can see it</label>`
           : !isGm() ? `<label class="small">Who sees it <select id="wVisSel"><option value="1" ${d.visible ? 'selected' : ''}>The whole party</option><option value="0" ${d.visible ? '' : 'selected'}>Only me and the GM</option></select></label>` : ''}
@@ -451,7 +617,7 @@ function renderEditor(el) {
   const grow = (x) => { if (!x) return; x.style.height = 'auto'; x.style.height = Math.max(x === sec ? 90 : 220, x.scrollHeight + 4) + 'px'; };
   [ta, sec].forEach((x) => { if (!x) return; grow(x); x.oninput = () => { dirty = true; collect(); grow(x); }; x.onfocus = () => (lastTa = x); });
   $('#wTitle', el).oninput = () => { dirty = true; collect(); };
-  $('#wCat', el).onchange = () => { dirty = true; collect(); };
+  $('#wCat', el).onchange = () => { dirty = true; collect(); drawMediaEd(); };
   const vi = $('#wVisIn', el), vs = $('#wVisSel', el);
   if (vi) vi.onchange = () => { dirty = true; collect(); };
   if (vs) vs.onchange = () => { dirty = true; collect(); };
@@ -465,6 +631,7 @@ function renderEditor(el) {
     const grid = $('.world-grid'); if (grid) grid.classList.toggle('page-open', !!pageFromHash());
   };
   wireBody(el, tab === 'preview' ? d : null);
+  if (tab === 'preview' && d.category === 'map') mountMapPage($('.wp-preview', el), d);
   drawMediaEd();
 }
 function collect() {
@@ -563,15 +730,23 @@ function drawMediaEd() {
         ${hideBtn('docs', i, x)}
         <button type="button" class="wm-act wm-rm" data-rm="docs:${i}" aria-label="Remove the document" title="Remove">×</button>
       </div></div>`;
-  box.innerHTML = `
+  const isMap = d.category === 'map', mp = mm.pics[0];
+  if (!mm.pins) mm.pins = [];
+  box.innerHTML = (isMap ? `
+    <div class="wm-h"><b>Map picture</b><span class="muted tiny">JPG or PNG. Big maps are fine (kept up to about 16 megapixels).</span>
+      <span class="grow"></span><button type="button" class="btn small ${mp ? '' : 'primary'}" id="wMapPic" ${offline ? 'disabled' : ''}>${mp ? 'Replace the picture' : '+ Choose the map picture'}</button></div>
+    ${mp ? `<div class="wm-mappic"><img src="${fileUrl(mp.t || mp.id)}" alt=""><div class="muted tiny">${mp.w} × ${mp.h} pixels${mm.pins.length ? ` · ${mm.pins.length} ${mm.pins.length === 1 ? 'pin' : 'pins'} (they stay where they are if the new picture has the same shape)` : ' · add pins on the map after saving'}</div></div>` : ''}
+    ${hideOk ? `<label class="small wm-main"><input type="checkbox" id="wMainMap" ${mm.main ? 'checked' : ''}> Show this map first when the World opens</label>` : ''}` : `
     <div class="wm-h"><b>Pictures</b><span class="muted tiny">${mm.pics.length ? 'The first one is the page’s cover.' : 'The first one becomes the page’s cover.'}</span>
       <span class="grow"></span><button type="button" class="btn small" id="wAddPics" ${offline ? 'disabled' : ''}>+ Add pictures</button></div>
-    ${mm.pics.length ? `<div class="wm-pics">${mm.pics.map(pic).join('')}</div>` : ''}
+    ${mm.pics.length ? `<div class="wm-pics">${mm.pics.map(pic).join('')}</div>` : ''}`) + `
     <div class="wm-h"><b>Documents</b><span class="muted tiny">PDF files, up to ${PDF_MAX / 1048576} MB each.</span>
       <span class="grow"></span><button type="button" class="btn small" id="wAddDocs" ${offline ? 'disabled' : ''}>+ Add PDF</button></div>
     ${mm.docs.length ? `<div class="wm-docs">${mm.docs.map(doc).join('')}</div>` : ''}
     <div class="wm-up small" id="wUp" aria-live="polite">${esc(upMsg)}</div>`;
-  $('#wAddPics', box).onclick = () => addPics();
+  if ($('#wAddPics', box)) $('#wAddPics', box).onclick = () => addPics();
+  if ($('#wMapPic', box)) $('#wMapPic', box).onclick = () => addMapPic();
+  if ($('#wMainMap', box)) $('#wMainMap', box).onchange = (e) => { mm.main = e.target.checked; dirty = true; };
   $('#wAddDocs', box).onclick = () => addDocs();
   $$('[data-cap]', box).forEach((x) => (x.oninput = () => { const it = mm.pics[Number(x.dataset.cap)]; if (it) { it.cap = x.value; dirty = true; } }));
   $$('[data-dname]', box).forEach((x) => (x.oninput = () => { const it = mm.docs[Number(x.dataset.dname)]; if (it) { it.name = x.value; dirty = true; } }));
@@ -608,6 +783,69 @@ async function addPics() {
   if (editing === draft) { setUp(failed ? `${done - failed} of ${files.length} added.` : ''); drawMediaEd(); renderSide(); }
 }
 
+/** Sends a file in 1 MB pieces (each tried again if the connection drops); answers the server's last reply. */
+async function sendInParts(draft, blob, kind, name, label) {
+  const token = randHex(), CH = 1024 * 1024;
+  let last = null;
+  for (let at = 0; at < blob.size; at += CH) {
+    if (editing !== draft) return null;
+    setUp(`Uploading ${label}… ${Math.floor((at / blob.size) * 100)}%`);
+    const data = await b64Of(blob.slice(at, at + CH));
+    for (let tries = 0; ; tries++) {
+      try { last = await api('world_upload', { party: partyId, page: draft.id, kind, name, size: blob.size, upload: token, at, data }, {}, 90000); break; } catch (e) {
+        if (tries >= 3 || (e.status && e.status < 500)) throw e;
+        setUp(`Connection trouble, trying again… (${label})`);
+        await sleep(1500 * (tries + 1));
+      }
+    }
+  }
+  return last && last.id ? last : null;
+}
+/** A big JPEG of a picture for a map (at most 8192 px on a side and about 16 megapixels, which tablets can still draw),
+ *  and a small copy (base64) for lists. */
+async function mapJpeg(file) {
+  if (!file || !/^image\//.test(file.type || 'image/')) throw new Error('That file is not a picture.');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('This picture could not be opened. Try a JPG or PNG.')); i.src = url; });
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    if (!iw || !ih) throw new Error('This picture could not be opened.');
+    const k = Math.min(1, 8192 / Math.max(iw, ih), Math.sqrt(16000000 / (iw * ih)));
+    const w = Math.max(1, Math.floor(iw * k)), h = Math.max(1, Math.floor(ih * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('This picture is too big for this device. Try a smaller one.'))), 'image/jpeg', 0.88));
+    const ks = Math.min(1, 480 / Math.max(w, h));
+    const t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * ks)); t.height = Math.max(1, Math.round(h * ks));
+    const tg = t.getContext('2d'); tg.drawImage(c, 0, 0, t.width, t.height);
+    const small = t.toDataURL('image/jpeg', 0.8);
+    c.width = c.height = 0; t.width = t.height = 0;
+    return { blob, small: small.slice(small.indexOf(',') + 1), w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+/** Sets (or replaces) a map page's picture. Pins keep their places, measured across the picture. */
+async function addMapPic() {
+  const [file] = await pickFiles('image/*', false);
+  if (!file || !editing) return;
+  const draft = editing;
+  uploads++;
+  try {
+    setUp('Preparing the map picture…');
+    const im = await mapJpeg(file);
+    if (im.blob.size > 25 * 1024 * 1024) throw new Error('The map picture is still too big after shrinking it. Try a smaller one.');
+    const t = await api('world_upload', { party: partyId, page: draft.id, data: im.small }, {}, 60000);
+    const r = await sendInParts(draft, im.blob, 'map', 'map', 'the map picture');
+    if (!r || editing !== draft) return;
+    if (W.usage) W.usage.bytes += (t.bytes || 0) + im.blob.size;
+    const pic = { id: r.id, t: t.id, cap: '', w: r.w || im.w, h: r.h || im.h, hide: false };
+    if (draft.media.pics.length) draft.media.pics[0] = pic; else draft.media.pics.push(pic);
+    if (!draft.title.trim()) draft.title = niceName(file);
+    dirty = true;
+  } catch (e) { toast(e.message, 'error'); } finally {
+    uploads--;
+    if (editing === draft) { setUp(''); const ti = $('#wTitle'); if (ti && !ti.value && draft.title) ti.value = draft.title; drawMediaEd(); renderSide(); }
+  }
+}
 /** Adds PDFs to the draft's Documents: its page count and a picture of its first page are read here (when this browser
  *  can), then the file is sent in 1 MB pieces, each tried again if the connection drops. */
 async function addDocs() {
@@ -628,22 +866,8 @@ async function addDocs() {
       if (facts && facts.thumb) {
         try { const t = await api('world_upload', { party: partyId, page: draft.id, data: facts.thumb }, {}, 60000); thumb = t.id; if (W.usage) W.usage.bytes += t.bytes || 0; } catch (e) { /* the document works without its picture */ }
       }
-      const token = randHex(), CH = 1024 * 1024;
-      let id = '';
-      for (let at = 0; at < file.size; at += CH) {
-        if (editing !== draft) break;
-        setUp(`Uploading “${name}”… ${Math.floor((at / file.size) * 100)}%`);
-        const data = await b64Of(file.slice(at, at + CH));
-        let r = null;
-        for (let tries = 0; ; tries++) {
-          try { r = await api('world_upload', { party: partyId, page: draft.id, kind: 'pdf', name, size: file.size, upload: token, at, data }, {}, 90000); break; } catch (e) {
-            if (tries >= 3 || (e.status && e.status < 500)) throw e;
-            setUp(`Connection trouble, trying again… (“${name}”)`);
-            await sleep(1500 * (tries + 1));
-          }
-        }
-        if (r && r.id) id = r.id;
-      }
+      const r = await sendInParts(draft, file, 'pdf', name, `“${name}”`);
+      const id = r ? r.id : '';
       if (!id || editing !== draft) break;
       if (W.usage) W.usage.bytes += file.size;
       draft.media.docs.push({ id, name, pages: (facts && facts.pages) || 0, bytes: file.size, thumb, hide: false });
