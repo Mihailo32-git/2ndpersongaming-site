@@ -353,7 +353,8 @@ export class Engine {
 
     if (ch.ancestry) {
       this._item(ch, ch.ancestry, 'ancestry', null, 0);
-      for (const it of ch.ancestry.items || []) if (it.level <= L) this._grant(ch, it.ref, 'ancestry', ch.ancestry.name, 1);
+      for (const it of ch.ancestry.items || []) if (it.level <= L) { ch._lvl = it.level || 1; this._grant(ch, it.ref, 'ancestry', ch.ancestry.name, 1); }
+      ch._lvl = undefined;
     }
     if (ch.heritage) this._item(ch, ch.heritage, 'heritage', null, 0);
     if (ch.background) {
@@ -362,7 +363,8 @@ export class Engine {
     }
     if (ch.class) {
       this._item(ch, ch.class, 'class', null, 0);
-      for (const it of ch.class.items || []) if (it.level <= L) this._grant(ch, it.ref, 'class', ch.class.name, 1, 'cf:' + refParts(it.ref)[1]);
+      for (const it of ch.class.items || []) if (it.level <= L) { ch._lvl = it.level || 1; this._grant(ch, it.ref, 'class', ch.class.name, 1, 'cf:' + refParts(it.ref)[1]); }
+      ch._lvl = undefined;
     }
     // Feats in slots
     ch.slots = this.featSlots(build, ch.class);
@@ -377,6 +379,8 @@ export class Engine {
     }
     for (const id of Object.keys(build.feats || {})) if (!slotIds.has(id) && build.feats[id] && Number(id.split('-').pop()) <= L) ch.warnings.push(`Feat in slot ${id} no longer has a slot (check the free archetype and ancestry paragon settings)`);
 
+    // Gear and effects: no level of their own (the proficiency timeline shows them as "now").
+    ch._lvl = null;
     // Worn items (rings, cloaks, boots, tattoos…) give their bonuses while worn — and invested, if they need it.
     for (const it of build.inventory || []) {
       if (!it.equipped) continue;
@@ -415,6 +419,7 @@ export class Engine {
       if (e.lvl) ch.effectLvl['effect:' + i] = e.lvl;
       this._item(ch, rec, 'effect:' + i, rec.name.replace(/^(Spell )?Effect: /, ''), 1);
     });
+    ch._lvl = undefined;
 
     this._attributes(ch);
     this._proficiencies(ch);
@@ -465,7 +470,8 @@ export class Engine {
     if (depth > 6 || ch.seen.has(key)) return null;
     ch.seen.add(key);
     const pack = rec._pack;
-    const inst = { key, rec, pack, ref: refOf(rec), source: sourceName, sel: {}, selLabel: {}, slot };
+    // lvl: the character level it came at (feat slot, class feature level; granted items share their parent's).
+    const inst = { key, rec, pack, ref: refOf(rec), source: sourceName, sel: {}, selLabel: {}, slot, lvl: slot ? slot.level : ch._lvl === undefined ? 1 : ch._lvl };
     ch.items.push(inst);
     if (pack === 'feats' || pack === 'classfeatures' || pack === 'ancestryfeatures') ch.options.add('feat:' + rec.slug);
     if (pack === 'classfeatures') ch.options.add('feature:' + rec.slug);
@@ -487,7 +493,9 @@ export class Engine {
       for (const l of sub.languages?.granted || []) ch.grantedLanguages.push(l);
       if (sub.keyOptions?.length) ch.keyOptions = sub.keyOptions;
     }
+    const prevLvl = ch._lvl; ch._lvl = inst.lvl;
     for (const r of rec.rules || []) this._rule(ch, r, inst, depth);
+    ch._lvl = prevLvl;
     return inst;
   }
 
@@ -855,21 +863,48 @@ export class Engine {
     };
     ch.ranks = R;
     ch.skillSources = {};
+    // Proficiency timeline: what raised each rank, and at which level ({rank, lvl, src}; lvl null = gear or an effect, now).
+    // Keys: skill:<slug>, lore:<name>, perception, save:<save>, defense:<category>, attack:<category>, spellcasting, classDC.
+    const plog = (ch.profLog = {});
+    const log = (key, rank, lvl, src) => { if (rank > 0) (plog[key] || (plog[key] = [])).push({ rank, lvl: lvl === undefined ? 1 : lvl, src }); };
+    const KIND = { backgrounds: 'background', heritages: 'heritage', ancestries: 'ancestry' };
+    // A rank that grows with your level ("ternary(gte(@actor.level,5),2,1)", Skilled Human, ancestry Lores): the level each
+    // step arrived at, for the timeline. null for a plain number.
+    const stepsOf = (inst, expr) => {
+      if (typeof expr !== 'string' || !/@actor\.level/.test(expr) || inst.lvl == null) return null;
+      const out = [], keep = ch.level; let prev = 0;
+      try {
+        for (let lv = inst.lvl; lv <= keep; lv++) { ch.level = lv; const v = Number(this._value(ch, inst, expr)) || 0; if (v > prev) { out.push({ lvl: lv, rank: Math.min(4, v) }); prev = v; } }
+      } finally { ch.level = keep; }
+      return out.length ? out : null;
+    };
+    const logSteps = (key, inst, expr, rank) => { const st = stepsOf(inst, expr); if (st) for (const x of st) log(key, x.rank, x.lvl, srcOf(inst)); else log(key, rank, inst.lvl, srcOf(inst)); };
+    const srcOf = (inst) => inst.rec.name + (KIND[inst.pack] ? ` (${KIND[inst.pack]})` : '');
+    if (cls) {
+      const cn = cls.name;
+      log('perception', R.perception, 1, cn);
+      for (const [k, v] of Object.entries(R.saves)) log('save:' + k, v, 1, cn);
+      for (const [k, v] of Object.entries(R.defenses)) log('defense:' + k, v, 1, cn);
+      for (const [k, v] of Object.entries(R.attacks)) log('attack:' + k, v, 1, cn);
+      log('spellcasting', R.spellcasting, 1, cn);
+      log('classDC', R.classDC, 1, cn);
+    }
     // One name per Lore (loreName): a pick saved as "lore:Underworld" is the background's "Underworld Lore".
-    const train = (skill, src) => {
-      if (skill.startsWith('lore:')) { const n = loreName(skill.slice(5)); if (R.lores[n] >= 1) return false; R.lores[n] = 1; return true; }
+    const train = (skill, src, lvl = 1, logSrc = src) => {
+      if (skill.startsWith('lore:')) { const n = loreName(skill.slice(5)); if (R.lores[n] >= 1) return false; R.lores[n] = 1; log('lore:' + n, 1, lvl, logSrc); return true; }
       if (R.skills[skill] === undefined) return false;
       if (R.skills[skill] >= 1) return false;
-      R.skills[skill] = 1; ch.skillSources[skill] = src; return true;
+      R.skills[skill] = 1; ch.skillSources[skill] = src; log('skill:' + skill, 1, lvl, logSrc); return true;
     };
 
     // Fixed training
     let extraPicks = 0;
-    for (const s of ch.background?.skills || []) train(s, 'Background');
-    for (const l of ch.background?.lore || []) R.lores[loreName(l)] = Math.max(R.lores[loreName(l)] || 0, 1);
-    for (const s of cls?.trainedSkills || []) if (train(s, 'Class') === false && R.skills[s] !== undefined) extraPicks++;
+    const bgName = ch.background ? ch.background.name + ' (background)' : 'Background';
+    for (const s of ch.background?.skills || []) train(s, 'Background', 1, bgName);
+    for (const l of ch.background?.lore || []) { const n = loreName(l); if (!(R.lores[n] >= 1)) log('lore:' + n, 1, 1, bgName); R.lores[n] = Math.max(R.lores[n] || 0, 1); }
+    for (const s of cls?.trainedSkills || []) if (train(s, 'Class', 1, cls.name + ' (class)') === false && R.skills[s] !== undefined) extraPicks++;
     // Clerics and champions are trained in their deity's divine skill.
-    if (ch.deity && ch.deityInst?.key.startsWith('cf:')) for (const s of ch.deity.skill || []) train(s, ch.deity.name);
+    if (ch.deity && ch.deityInst?.key.startsWith('cf:')) for (const s of ch.deity.skill || []) train(s, ch.deity.name, ch.deityInst.lvl ?? 1);
 
     // Training from rules (upgrade to trained) before choices, so overlaps can be spotted.
     const aels = ch.rules.filter((x) => x.r.key === 'ActiveEffectLike')
@@ -886,6 +921,7 @@ export class Engine {
         if (!label || label.includes('{')) label = titleCase(lm[1].replace(/-/g, ' '));
         if (!/lore$/i.test(label)) label += ' Lore';
         const rank = Math.max(1, Math.min(4, Number(this._value(ch, inst, r.value.rank)) || 1));
+        if (rank > (R.lores[label] || 0)) logSteps('lore:' + label, inst, r.value.rank, rank);
         R.lores[label] = Math.max(R.lores[label] || 0, rank);
         continue;
       }
@@ -896,12 +932,18 @@ export class Engine {
         if ((r.mode === 'override' || r.mode === 'downgrade') && val === 0 && inst.key.startsWith('effect:')) { (ch.skillDowns || (ch.skillDowns = [])).push({ skill: m[1], src: inst.rec.name }); continue; }
         if (r.mode === 'upgrade' || r.mode === 'override') {
           if (val <= 1) {
-            const t = train(m[1], inst.rec.name);
-            if (t === false && R.skills[m[1]] === undefined) R.lores[titleCase(m[1])] = 1;
-            // Already trained (e.g. Dwarven Lore's Crafting for an alchemist): you become trained in another skill instead.
+            const t = train(m[1], inst.rec.name, inst.lvl, srcOf(inst));
+            if (t === false && R.skills[m[1]] === undefined) {
+              const n = titleCase(m[1]), nr = Math.max(R.lores[n] || 0, R.lores[n] && r.dupRank ? r.dupRank : 1);
+              if (nr > (R.lores[n] || 0)) log('lore:' + n, nr, inst.lvl, srcOf(inst));
+              R.lores[n] = nr;
+            }
+            // Already trained: some feats make you an expert in it instead (dupRank, e.g. Rose Warden Dedication);
+            // otherwise (e.g. Dwarven Lore's Crafting for an alchemist) you become trained in another skill instead.
+            else if (t === false && r.dupRank) skillUps.push({ skill: m[1], rank: r.dupRank, src: inst.rec.name, lvl: inst.lvl, lsrc: srcOf(inst) });
             else if (t === false && !dupSeen.has(m[1] + '|' + inst.key)) { dupSeen.add(m[1] + '|' + inst.key); extraPicks++; }
           }
-          else skillUps.push({ skill: m[1], rank: val, src: inst.rec.name });
+          else skillUps.push({ skill: m[1], rank: val, src: inst.rec.name, lvl: inst.lvl, lsrc: srcOf(inst), steps: stepsOf(inst, r.value) });
         }
       }
     }
@@ -910,7 +952,7 @@ export class Engine {
     const classPicks = (cls?.additionalSkills || 0) + extraPicks;
     ch.classSkillPicks = classPicks;
     const picks = (build.skills?.class || []).slice(0, classPicks);
-    for (const s of picks) if (s && train(s, 'Class choice') === false) ch.warnings.push(`Class skill choice "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
+    for (const s of picks) if (s && train(s, 'Class skill choice', 1) === false) ch.warnings.push(`Class skill choice "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
     if (picks.filter(Boolean).length < classPicks) ch.warnings.push(`Choose ${classPicks - picks.filter(Boolean).length} more class skill${classPicks - picks.filter(Boolean).length > 1 ? 's' : ''}`);
     ch.intPicks = {};
     let prevInt = 0;
@@ -923,13 +965,13 @@ export class Engine {
     }
     for (const [lv, n] of Object.entries(ch.intPicks)) {
       const list = (build.skills?.int?.[lv] || []).slice(0, n);
-      for (const s of list) if (s && train(s, 'Intelligence') === false) ch.warnings.push(`Intelligence skill "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
+      for (const s of list) if (s && train(s, 'Intelligence', +lv, +lv === 1 ? 'Intelligence modifier' : 'Intelligence increase') === false) ch.warnings.push(`Intelligence skill "${s.startsWith('lore:') ? loreName(s.slice(5)) : titleCase(s)}" is already trained — pick another`);
       if (list.filter(Boolean).length < n) ch.warnings.push(`Level ${lv}: choose ${n - list.filter(Boolean).length} skill(s) from Intelligence`);
     }
 
     // Automatic upgrades from features (Skilled Human's expert at 5th…) count first, so increases build on them.
     for (const u of skillUps) {
-      if (R.skills[u.skill] !== undefined) R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank);
+      if (R.skills[u.skill] !== undefined) { if (u.steps) for (const x of u.steps) log('skill:' + u.skill, x.rank, x.lvl, u.lsrc); else log('skill:' + u.skill, u.rank, u.lvl, u.lsrc || u.src); R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank); }
     }
     // Skill increases, in level order, with level limits (master at 7, legendary at 15).
     ch.increaseLevels = (cls?.skillIncreaseLevels || []).filter((l) => l <= L);
@@ -942,6 +984,7 @@ export class Engine {
       const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
       if (next > limit) { ch.warnings.push(`Level ${lv}: ${titleCase(isLore ? s.slice(5) : s)} can't go above ${['', 'trained', 'expert', 'master', 'legendary'][limit]} yet`); continue; }
       if (isLore) R.lores[loreName(s.slice(5))] = next; else R.skills[s] = next;
+      log(isLore ? 'lore:' + loreName(s.slice(5)) : 'skill:' + s, next, lv, 'Skill increase');
     }
     for (const u of skillUps) {
       if (R.skills[u.skill] !== undefined) R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank);
@@ -950,8 +993,11 @@ export class Engine {
     // Class features / feats: subfeatures.proficiencies
     const classSlug = cls?.slug;
     const classSet = new Set(this.db.list('classes').map((c) => c.slug));
+    const pkey = (k) => (k in R.saves ? 'save:' + k : k === 'perception' ? 'perception' : k in R.defenses ? 'defense:' + k : k in R.attacks ? 'attack:' + k
+      : k === 'spellcasting' ? 'spellcasting' : k === classSlug ? 'classDC' : null);
     for (const u of ch.profUps) {
       const k = u.target, rank = u.rank;
+      if (pkey(k)) log(pkey(k), rank, u.inst.lvl, srcOf(u.inst));
       if (k in R.saves) R.saves[k] = Math.max(R.saves[k], rank);
       else if (k === 'perception') R.perception = Math.max(R.perception, rank);
       else if (k in R.defenses) R.defenses[k] = Math.max(R.defenses[k], rank);
@@ -988,12 +1034,14 @@ export class Engine {
         }
       };
       let m;
-      if ((m = path.match(/^system\.saves\.(\w+)\.rank$/)) && m[1] in R.saves) R.saves[m[1]] = up(R.saves[m[1]]);
-      else if (path === 'system.perception.rank' || path === 'system.attributes.perception.rank') R.perception = up(R.perception);
-      else if ((m = path.match(/^system\.proficiencies\.defenses\.([\w-]+)\.rank$/))) R.defenses[m[1]] = up(R.defenses[m[1]] || 0);
-      else if ((m = path.match(/^system\.proficiencies\.attacks\.([\w-]+)\.rank$/))) R.attacks[m[1]] = up(R.attacks[m[1]] || 0);
-      else if (path === 'system.proficiencies.spellcasting.rank') R.spellcasting = up(R.spellcasting);
-      else if ((m = path.match(/^system\.proficiencies\.classDCs\.([\w-]+)\.rank$/)) && m[1] === classSlug) R.classDC = up(R.classDC);
+      // A rank going up goes into the proficiency timeline.
+      const upL = (key, cur) => { const v = up(cur); if (v > cur) { if (r.mode === 'upgrade' || r.mode === 'override') logSteps(key, inst, val, v); else log(key, v, inst.lvl, srcOf(inst)); } return v; };
+      if ((m = path.match(/^system\.saves\.(\w+)\.rank$/)) && m[1] in R.saves) R.saves[m[1]] = upL('save:' + m[1], R.saves[m[1]]);
+      else if (path === 'system.perception.rank' || path === 'system.attributes.perception.rank') R.perception = upL('perception', R.perception);
+      else if ((m = path.match(/^system\.proficiencies\.defenses\.([\w-]+)\.rank$/))) R.defenses[m[1]] = upL('defense:' + m[1], R.defenses[m[1]] || 0);
+      else if ((m = path.match(/^system\.proficiencies\.attacks\.([\w-]+)\.rank$/))) R.attacks[m[1]] = upL('attack:' + m[1], R.attacks[m[1]] || 0);
+      else if (path === 'system.proficiencies.spellcasting.rank') R.spellcasting = upL('spellcasting', R.spellcasting);
+      else if ((m = path.match(/^system\.proficiencies\.classDCs\.([\w-]+)\.rank$/)) && m[1] === classSlug) R.classDC = upL('classDC', R.classDC);
       else if ((m = path.match(/^system\.proficiencies\.classDCs\.([\w-]+)\.attribute$/)) && m[1] !== classSlug) {
         const v = this._subst(val, ch, inst);
         if (typeof v === 'string' && ATTRS.includes(v)) (R.otherDCs[m[1]] = R.otherDCs[m[1]] || { rank: 0, attr: null }).attr = v;
@@ -1243,7 +1291,7 @@ export class Engine {
     for (const [name, rank] of Object.entries(R.lores)) {
       const { mods } = statMods('lore', 'int', ['skill-check', 'lore-skill-check', 'int-skill-check', 'check', sluggify(name)]);
       const s = profAdjust(stackMods(mods), rankBonus(rank, L));
-      ch.lores[name] = { total: A.int + rankBonus(rank, L) + s.total, rank };
+      ch.lores[name] = { total: A.int + rankBonus(rank, L) + s.total, rank, mods: s.used };
     }
     // Class DC
     if (ch.class) {

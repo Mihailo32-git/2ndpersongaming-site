@@ -1459,6 +1459,24 @@ html[data-theme="light"] .gm-enc-top .gm-enc-name:hover, html[data-theme="light"
 .attr-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
 .attr-pick .chip-btn { justify-content: center; min-height: 36px; padding: 2px; font-size: 12.5px; font-weight: 700; position: relative; }
 .alt-attr-btn { display: block; margin: 14px 0 0 auto; min-height: 32px; color: var(--muted); }
+/* Stat windows: Timeline (left) and alternate ability score (right) along the bottom */
+.stat-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.stat-foot .alt-attr-btn { margin: 0 0 0 auto; }
+.tl-btn { min-height: 32px; color: var(--muted); }
+.tl-btn:hover, .tl-btn[aria-expanded="true"] { color: var(--accent); }
+.tl-panel { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tl-panel h4 { margin: 0 0 8px; font-size: 13px; }
+.tl-panel h4 + .tl-math, .tl-panel .tl-list + h4, .tl-panel .tl-none + h4, .tl-panel .tl-note + h4 { margin-top: 14px; }
+.tl-list { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.tl-row { position: relative; display: grid; grid-template-columns: 4.6rem auto 1fr; align-items: center; gap: 8px; padding: 5px 0 5px 16px; font-size: 13px; }
+.tl-row::before { content: ''; position: absolute; left: 3px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--accent); }
+.tl-row::after { content: ''; position: absolute; left: 6px; top: calc(50% + 6px); bottom: calc(-50% + 6px); width: 2px; background: var(--line); }
+.tl-row:last-child::after { display: none; }
+.tl-row.tl-off { opacity: .55; }
+.tl-lv { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-what { min-width: 0; }
+.tl-none, .tl-note { margin: 4px 0 0; }
+.tl-math td { font-size: 13px; }
 .alt-attr-btn:hover { color: var(--accent); }
 .attr-pick .chip-btn .muted { font-weight: 500; font-size: 11.5px; margin-left: 3px; }
 .attr-dflt { position: absolute; top: 2px; right: 6px; color: var(--muted); font-size: 12px; }

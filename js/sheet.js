@@ -213,23 +213,66 @@ function toggleUnleash() {
 // (on the sheet, the Actions tab, the GM screen) until they're ticked off.
 function statInfo(key) {
   const base = (st) => st.total - (st.mods || []).reduce((a, m) => a + m.value, 0);
-  if (key === 'ac') return { title: 'Armor Class', stat: ch.ac, isDC: true, label: `10 + Dex ${signed(ch.ac.dex)}${ch.ac.dexCap != null ? ' (cap ' + ch.ac.dexCap + ')' : ''} + ${RANKS[ch.ac.rank].toLowerCase()} in ${ch.ac.category}`, value: base(ch.ac) };
-  if (key === 'perception') return { title: 'Perception', stat: ch.perception, label: `Wis + ${RANKS[ch.perception.rank].toLowerCase()}`, value: base(ch.perception) };
-  if (ch.saves[key]) { const s = ch.saves[key]; return { title: titleCase(key), stat: s, label: `${ATTR_NAMES[s.attr]} + ${RANKS[s.rank].toLowerCase()}`, value: base(s) }; }
+  // tl: what the Timeline panel needs (where the rank came from, and the parts of the number).
+  if (key === 'ac') return { title: 'Armor Class', stat: ch.ac, isDC: true, label: `10 + Dex ${signed(ch.ac.dex)}${ch.ac.dexCap != null ? ' (cap ' + ch.ac.dexCap + ')' : ''} + ${RANKS[ch.ac.rank].toLowerCase()} in ${ch.ac.category}`, value: base(ch.ac),
+    tl: { log: 'defense:' + ch.ac.category, what: ch.ac.category === 'unarmored' ? 'unarmored defense' : ch.ac.category + ' armor', attr: 'Dexterity' + (ch.ac.dexCap != null && ch.ac.dex < ch.attrs.dex ? ` (capped at ${signed(ch.ac.dexCap)} by armor)` : ''), attrVal: ch.ac.dex } };
+  if (key === 'perception') return { title: 'Perception', stat: ch.perception, label: `Wis + ${RANKS[ch.perception.rank].toLowerCase()}`, value: base(ch.perception), tl: { log: 'perception', attr: 'Wisdom', attrVal: ch.attrs.wis } };
+  if (ch.saves[key]) { const s = ch.saves[key]; return { title: titleCase(key), stat: s, label: `${ATTR_NAMES[s.attr]} + ${RANKS[s.rank].toLowerCase()}`, value: base(s), tl: { log: 'save:' + key, attr: ATTR_NAMES[s.attr], attrVal: ch.attrs[s.attr] } }; }
+  if (key.startsWith('lore:')) {
+    const name = key.slice(5), l = ch.lores[name] || { total: 0, rank: 0, mods: [] };
+    return { title: /lore$/i.test(name) ? name : name + ' Lore', stat: l, label: `Intelligence + ${RANKS[l.rank].toLowerCase()} proficiency`, value: base(l), tl: { log: key, attr: 'Intelligence', attrVal: ch.attrs.int } };
+  }
   const st = ch.skills[key];
-  if (st.via) return { title: titleCase(key), stat: st, label: `${ATTR_NAMES[st.attr]} + ${RANKS[st.rank].toLowerCase()} in ${st.via}`, value: base(st) };
-  return { title: titleCase(key), stat: st, skill: true, label: `${ATTR_NAMES[st.attr]}${st.attr !== st.defaultAttr ? ' (house rule)' : ''} + ${RANKS[st.rank].toLowerCase()} proficiency`, value: base(st) };
+  if (st.via) return { title: titleCase(key), stat: st, label: `${ATTR_NAMES[st.attr]} + ${RANKS[st.rank].toLowerCase()} in ${st.via}`, value: base(st), tl: { log: 'skill:crafting', what: 'Crafting (used for Medicine)', attr: ATTR_NAMES[st.attr], attrVal: ch.attrs[st.attr] } };
+  return { title: titleCase(key), stat: st, skill: true, label: `${ATTR_NAMES[st.attr]}${st.attr !== st.defaultAttr ? ' (house rule)' : ''} + ${RANKS[st.rank].toLowerCase()} proficiency`, value: base(st),
+    tl: { log: 'skill:' + key, attr: ATTR_NAMES[st.attr] + (st.attr !== st.defaultAttr ? ' (house rule)' : ''), attrVal: ch.attrs[st.attr] } };
+}
+// The Timeline panel at the bottom of a stat window: when the rank went up and what did it, then the number taken apart.
+let tlOpen = localStorage.getItem('pf2e.statTimeline') === '1';
+function tlHistory(logKey, rank) {
+  const ev = (ch.profLog?.[logKey] || []).slice().sort((a, b) => (a.lvl ?? 99) - (b.lvl ?? 99) || a.rank - b.rank);
+  const rows = []; let max = 0;
+  for (const e of ev) if (e.rank > max) { max = e.rank; rows.push(e); }
+  if (rank > max) rows.push({ rank, lvl: null, src: 'something the timeline can\'t trace' });
+  if (!rows.length) return `<p class="muted small tl-none">Untrained: nothing has trained this yet.</p>`;
+  const lowered = rank < max ? `<p class="small muted tl-note">It's ${esc(RANKS[rank].toLowerCase())} right now: an effect has lowered it.</p>` : '';
+  return `<ol class="tl-list">${rows.map((e) => `<li class="tl-row ${e.rank > rank ? 'tl-off' : ''}"><span class="tl-lv">${e.lvl == null ? 'Now' : 'Level ' + e.lvl}</span>${rankBadge(e.rank)}<span class="tl-what"><b>${esc(RANKS[e.rank])}</b> <span class="muted">from</span> ${esc(e.src)}</span></li>`).join('')}</ol>${lowered}`;
+}
+function tlMath({ base = 0, attr, attrVal, rank, mods = [], total, isDC, extraLabel }) {
+  const L = ch.level;
+  const rows = [];
+  if (base) rows.push(['Base', base, '']);
+  if (attr) rows.push([attr, attrVal, 'attribute modifier']);
+  rows.push([RANKS[rank] + ' proficiency', rank ? rank * 2 : 0, rank ? 'rank bonus' : 'no bonus']);
+  if (rank) rows.push(['Your level', L, 'added when trained or better']);
+  for (const m of mods) rows.push([m.label, m.value, (m.type || '') + (m.situational ? ' · situational' : '')]);
+  const known = rows.reduce((a, r) => a + r[1], 0);
+  if (known !== total) rows.push([extraLabel || 'Other modifiers', total - known, '']);
+  return `<table class="stat-table tl-math">${rows.map(([l, v, n]) => `<tr><td>${esc(l)}${n ? ` <span class="muted small">${esc(n)}</span>` : ''}</td><td class="mod">${signed(v)}</td></tr>`).join('')}
+    <tr><th>Total</th><th class="mod">${isDC ? total : signed(total)}</th></tr></table>`;
+}
+function tlPanel(t) {
+  return `<div class="tl-panel"><h4>${t.what ? esc(titleCase(t.what)) + ' proficiency' : 'Proficiency'}</h4>${tlHistory(t.log, t.rank)}
+    <h4>${t.mathTitle ? esc(t.mathTitle) + ': how' : 'How'} ${t.isDC ? t.total : signed(t.total)} adds up</h4>${tlMath(t)}</div>`;
+}
+const tlButton = () => `<button type="button" class="linkish small tl-btn" data-tlopen aria-expanded="${tlOpen}">${tlOpen ? 'Hide timeline' : 'Timeline'}</button>`;
+function wireTl(root, redraw) {
+  const b = $('[data-tlopen]', root);
+  if (b) b.onclick = () => { tlOpen = !tlOpen; try { localStorage.setItem('pf2e.statTimeline', tlOpen ? '1' : '0'); } catch (e) { /* private mode */ } redraw(); };
 }
 function statModal(key) {
   const m = modal(statInfo(key).title);
   let showPick = false; // the alternate ability score picker stays hidden until asked for
   const draw = () => {
-    const { stat, isDC, label, value, skill } = statInfo(key);
+    const { stat, isDC, label, value, skill, tl, title } = statInfo(key);
     const notes = stat.notes || [];
     const alt = skill && stat.attr !== stat.defaultAttr;
+    // Bottom row: Timeline on the left, the alternate ability score on the right.
+    const altBtn = skill && !readOnly && !showPick ? `<button type="button" class="linkish small alt-attr-btn" data-altopen aria-expanded="false">Alternate ability score${alt ? `: ${esc(ATTR_NAMES[stat.attr])}` : ''}</button>` : '';
+    const foot = `<div class="stat-foot">${tl ? tlButton() : ''}${altBtn}</div>${tl && tlOpen ? tlPanel({ ...tl, what: tl.what || title, base: isDC ? 10 : 0, rank: stat.rank || 0, mods: stat.mods || [], total: stat.total, isDC }) : ''}`;
     // House rule: another attribute for this skill, when the GM allows it.
     const attrPick = !skill ? '' : readOnly ? (alt ? `<p class="small attr-note">Uses <b>${esc(ATTR_NAMES[stat.attr])}</b> instead of ${esc(ATTR_NAMES[stat.defaultAttr])} (house rule).</p>` : '')
-      : !showPick ? `<button type="button" class="linkish small alt-attr-btn" data-altopen aria-expanded="false">Alternate ability score${alt ? `: ${esc(ATTR_NAMES[stat.attr])}` : ''}</button>`
+      : !showPick ? ''
       : `<div class="attr-pick-wrap"><div class="small"><b>Alternate ability score</b> <span class="muted">normally ${esc(ATTR_NAMES[stat.defaultAttr])}; pick another only if your GM allows it</span></div>
         <div class="attr-pick" role="radiogroup" aria-label="Ability score for ${esc(titleCase(key))}">${ATTRS.map((a) => `<button type="button" role="radio" aria-checked="${stat.attr === a}" class="chip-btn ${stat.attr === a ? 'on' : ''}" data-attr="${a}" title="${esc(ATTR_NAMES[a])}${a === stat.defaultAttr ? ' (normal)' : ''}">${a.toUpperCase()}${a === stat.defaultAttr ? '<span class="attr-dflt" aria-hidden="true">•</span>' : ''} <span class="muted">${signed(ch.attrs[a])}</span></button>`).join('')}</div></div>`;
     m.body.innerHTML = `<table class="stat-table"><tr><td>${esc(label)}</td><td class="mod">${isDC ? value : signed(value)}</td></tr>
@@ -240,7 +283,8 @@ function statModal(key) {
         <p class="muted small" style="margin-top:0">${readOnly ? 'Ticked ones are on.' : 'Tick one while it applies: it counts until you untick it.'}</p>
         <div class="sit-list">${notes.map((n) => `<label class="sit-row ${n.on ? 'on' : ''}"><input type="checkbox" data-sit="${esc(n.id)}" ${n.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}>
           <span><b class="mono">${signed(n.value)}</b> ${esc(n.type)} <span class="muted">from</span> ${esc(n.label)}${n.source && n.source !== n.label ? ` <span class="muted small">(${esc(n.source)})</span>` : ''}</span></label>`).join('')}</div>` : ''}
-      ${attrPick}`;
+      ${foot}${attrPick}`;
+    wireTl(m.body, draw);
     const ao = $('[data-altopen]', m.body); if (ao) ao.onclick = () => { showPick = true; draw(); };
     $$('[data-attr]', m.body).forEach((b) => (b.onclick = () => {
       const a = b.dataset.attr;
@@ -432,7 +476,7 @@ function render() {
     <aside class="col-right card tight" style="margin:0">
       <h2 class="label" style="margin-bottom:6px">Skills</h2>
       ${Object.keys(SKILLS).map((s) => { const k = ch.skills[s]; return `<div class="skill-row ${k.rank ? '' : 'untrained'}" data-skill="${s}" role="button" tabindex="0">${rankBadge(k.rank)}<span class="sk-name">${esc(titleCase(s))}${k.via ? ` <span class="attr-tag" title="Uses ${esc(k.via)}">CRA</span>` : k.attr !== k.defaultAttr ? ` <span class="attr-tag" title="Uses ${esc(ATTR_NAMES[k.attr])} (house rule)">${k.attr.toUpperCase()}</span>` : ''}${sitOn(k) ? ' <span class="sit-mark" title="A situational bonus is on">✓</span>' : k.notes.length ? ' <span class="warn" title="Has situational modifiers: tap to tick one on">*</span>' : ''}</span><span class="sk-mod ${sitOn(k) ? 'sit-on' : ''}">${signed(k.total)}</span></div>`; }).join('')}
-      ${Object.entries(ch.lores).map(([n, l]) => `<div class="skill-row">${rankBadge(l.rank)}<span class="sk-name">${esc(/lore$/i.test(n) ? n : n + ' Lore')}</span><span class="sk-mod">${signed(l.total)}</span></div>`).join('')}
+      ${Object.entries(ch.lores).map(([n, l]) => `<div class="skill-row" data-lore="${esc(n)}" role="button" tabindex="0">${rankBadge(l.rank)}<span class="sk-name">${esc(/lore$/i.test(n) ? n : n + ' Lore')}</span><span class="sk-mod">${signed(l.total)}</span></div>`).join('')}
       <h2 class="label" style="margin:14px 0 6px">Proficiencies</h2>
       <table class="stat-table small">
         ${Object.entries(ch.ranks.defenses).filter(([, r]) => r).map(([k, r]) => `<tr><td style="width:26px">${rankBadge(r)}</td><td>${titleCase(k)} ${k === 'unarmored' ? 'defense' : 'armor'}</td></tr>`).join('')}
@@ -1922,6 +1966,12 @@ function wire() {
       const others = ch.otherClassDCs || [];
       const mb = bm && bm.body;
       if (others.length && mb) mb.insertAdjacentHTML('beforeend', `<h4 style="margin-top:14px">From archetypes</h4><table class="stat-table">${others.map((o) => `<tr><td>${esc(o.name)} class DC <span class="muted small">${esc(ATTR_NAMES[o.attr])} + ${esc(RANKS[o.rank].toLowerCase())}</span></td><td class="mod">${o.total}</td></tr>`).join('')}</table>`);
+      if (mb) {
+        const tl = { log: 'classDC', what: (ch.class?.name || '') + ' class DC', attr: ATTR_NAMES[ch.classDC.attr], attrVal: ch.attrs[ch.classDC.attr], base: 10, rank: ch.classDC.rank, total: ch.classDC.total, isDC: true };
+        const box = document.createElement('div'); mb.appendChild(box);
+        const draw = () => { box.innerHTML = `<div class="stat-foot">${tlButton()}</div>${tlOpen ? tlPanel(tl) : ''}`; wireTl(box, draw); };
+        draw();
+      }
     }
     else if (k === 'spelldc' || k === 'spellatk') {
       const e = mainEntry();
@@ -1929,6 +1979,13 @@ function wire() {
       m.body.innerHTML = `<p>${esc(titleCase(e.trad || ''))} ${esc(e.type)} spellcasting with ${esc(attrLabel(e.attr))}, ${RANKS[e.rank].toLowerCase()} proficiency.</p>
         <table class="stat-table"><tr><td>Spell attack</td><td class="mod">${signed(e.attack)}</td></tr><tr><td>Spell DC</td><td class="mod">${e.dc}</td></tr></table>
         ${ch.spellcasting.entries.length > 1 ? `<h4 style="margin-top:12px">Other spellcasting</h4><table class="stat-table">${ch.spellcasting.entries.filter((x) => x !== e).map((x) => `<tr><td>${esc(x.label)}</td><td class="mod">${signed(x.attack)}</td><td class="mod">${x.dc}</td></tr>`).join('')}</table>` : ''}`;
+      if (e.rank === ch.ranks?.spellcasting && ATTR_NAMES[e.attr]) {
+        const isDc = k === 'spelldc';
+        const tl = { log: 'spellcasting', what: 'spellcasting', attr: ATTR_NAMES[e.attr], attrVal: ch.attrs[e.attr], base: isDc ? 10 : 0, rank: e.rank, total: isDc ? e.dc : e.attack, isDC: isDc, mathTitle: isDc ? 'Spell DC' : 'Spell attack' };
+        const box = document.createElement('div'); m.body.appendChild(box);
+        const draw = () => { box.innerHTML = `<div class="stat-foot">${tlButton()}</div>${tlOpen ? tlPanel(tl) : ''}`; wireTl(box, draw); };
+        draw();
+      }
     } else statModal(k);
   }));
   $$('[data-skill]', main).forEach((row) => {
@@ -1936,6 +1993,11 @@ function wire() {
       const s = row.dataset.skill, st = ch.skills[s];
       statModal(s);
     };
+    row.onclick = open;
+    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
+  $$('[data-lore]', main).forEach((row) => {
+    const open = () => statModal('lore:' + row.dataset.lore);
     row.onclick = open;
     row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   });
