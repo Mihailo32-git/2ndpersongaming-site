@@ -48,6 +48,7 @@ let mapEditFor = null;      // the map whose "Edit pins" mode is on
 let mapMaxFor = null;       // the map shown full screen (kept while it is drawn again after a save)
 let reopenPin = null;       // a pin whose card opens again after the map is drawn again
 const mapStates = {};       // map id → how it was zoomed and moved, kept while the World is open
+let liveMap = null, liveView = null; // the map being read now and where it's looked at (for the 2nd screen)
 let dirty = false;
 let pollTimer = null;
 
@@ -244,6 +245,7 @@ function mainMapBanner(open) {
 function renderMain() {
   const el = $('#wMain'); if (!el) return;
   if (mapCtl) { mapCtl.destroy(); mapCtl = null; }
+  liveMap = null;
   if (editing) return renderEditor(el);
   // With no page open, a wide screen shows the party's main map.
   const landing = !pageFromHash() && window.matchMedia('(min-width: 800px)').matches ? mainMap() : null;
@@ -266,6 +268,7 @@ function renderMain() {
         <span class="grow"></span>
         <button type="button" class="btn small ghost danger-text" id="wDel">Delete</button></div>` : '',
     quick: canHide(p) && !offline,
+    screen: true,
   });
   wireBack(el);
   wireBody(el, p);
@@ -295,7 +298,7 @@ function eyeBtn(kind, i, x, quick) {
 }
 /** A page as it is read: cover picture, title, text, its pictures, its documents and (GM) the GM notes.
  *  meta: the "by … · updated …" line; actions: the Edit/Reveal/Delete row; quick: show the GM's hide switches. */
-function pageHtml(p, { back = false, meta = '', actions = '', quick = false } = {}) {
+function pageHtml(p, { back = false, meta = '', actions = '', quick = false, screen = false } = {}) {
   const m = media(p), cover = p.category === 'map' ? null : m.pics[0];
   const coverBtn = (kind) => `<button type="button" class="wp-cover ${kind}" data-gal="0" aria-label="Open the picture${cover.cap ? ': ' + esc(cover.cap) : ''}"><img src="${fileUrl(cover.id)}" alt="${esc(cover.cap || '')}">${cover.hide ? `<span class="wm-eye off static">${EYE_OFF}<span>Hidden</span></span>` : ''}</button>`;
   const head = `
@@ -327,7 +330,8 @@ function pageHtml(p, { back = false, meta = '', actions = '', quick = false } = 
     return `
     <div class="wp-head">${backBtn}${head}</div>
     ${onMapHtml(p)}
-    ${pic ? `${quick ? `<div class="wmap-bar"><button type="button" class="btn small" id="wPins" aria-pressed="false">${pinIcon('other')} Edit pins</button><span class="muted tiny">New pins start hidden from the players.</span></div>` : ''}
+    ${pic ? `<div class="wmap-bar">${quick ? `<button type="button" class="btn small" id="wPins" aria-pressed="false">${pinIcon('other')} Edit pins</button><span class="muted tiny wmap-bar-hint">New pins start hidden from the players.</span>` : ''}
+        <span class="grow"></span>${screen ? screenButtons() : ''}</div>
       <div class="wmap-host"></div>` : `<div class="wmap-none muted">${pinIcon('map')}<p>No map picture yet.${canEdit(p) && !offline ? ' Edit this page to add one.' : ''}</p></div>`}
     <div class="wmap-places"></div>
     ${p.body ? `<div class="wp-body rules-text">${md(p.body)}</div>` : ''}
@@ -411,6 +415,12 @@ function mountMapPage(el, p, { live = false } = {}) {
     onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
     onEditPin: (pin) => editPin(p, pin),
     onEditToggle: live && canHide(p) && !offline ? () => setEdit(mapEditFor !== p.id) : null,
+    onView: live ? (v) => { liveView = v; if (screenOn && screenFollow) screenPost({ type: 'view', map: p.id, view: v }); } : null,
+    onCard: live ? (id) => {
+      if (!screenOn || !screenFollow) return;
+      const pin = id && media(p).pins.find((x) => x.id === id);
+      screenPost({ type: 'card', map: p.id, pin: pin && !pin.hide ? id : null });
+    } : null,
     max: live && mapMaxFor === p.id, onMax: live ? (on) => { mapMaxFor = on ? p.id : null; } : null,
   });
   mapCtl = ctl;
@@ -421,6 +431,87 @@ function mountMapPage(el, p, { live = false } = {}) {
   }
   if (btn) btn.onclick = () => setEdit(mapEditFor !== p.id);
   if (live && mapEditFor === p.id) setEdit(true);
+  if (live) {
+    liveMap = p; liveView = ctl.getView();
+    wireScreenButtons(el);
+    if (screenOn && screenFollow) sendScreen();
+  }
+}
+
+// ------------------------------------------------------------------ the 2nd screen
+// A window with only the map, as the players see it, for a TV or monitor on the GM's computer (HDMI). This page tells it
+// which map to show, where it's looked at and which pin's card is open (BroadcastChannel: same computer, instant).
+let screenCh = null, screenChFor = null, screenOn = false;
+let screenFollow = (() => { try { return sessionStorage.getItem('pf2e.screenFollow') !== '0'; } catch (e) { return true; } })();
+function screenChannel() {
+  if (!('BroadcastChannel' in window) || !partyId) return null;
+  if (screenChFor !== partyId) {
+    if (screenCh) screenCh.close();
+    screenOn = false;
+    screenCh = new BroadcastChannel('pf2e-mapscreen-' + partyId); screenChFor = partyId;
+    screenCh.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.type === 'ready') { const was = screenOn; screenOn = true; if (!was) refreshScreenButtons(); if (screenFollow) sendScreen(); }
+      else if (m.type === 'bye') { screenOn = false; refreshScreenButtons(); }
+    };
+    screenCh.postMessage({ type: 'who' });
+  }
+  return screenCh;
+}
+function screenPost(m) { const c = screenChannel(); if (c) c.postMessage(m); }
+/** A map as players see it: no hidden pins or pictures, no GM notes. */
+function forPlayers(p) {
+  const m = media(p), show = (x) => !x.hide;
+  return { id: p.id, title: p.title, category: p.category, media: { pics: m.pics.filter(show), pins: m.pins.filter(show) } };
+}
+function sendScreen() {
+  if (!liveMap || !screenOn) return;
+  const shared = [...pages.values()].filter((q) => q.visible).map((q) => ({ id: q.id, title: q.title, category: q.category, cover: coverOf(q) }));
+  screenPost({ type: 'show', map: forPlayers(liveMap), pages: shared, view: liveView });
+}
+function screenButtons() {
+  if (!('BroadcastChannel' in window)) return '';
+  return `<button type="button" class="btn small" id="wScreen" title="Open this map in a window for a TV or second monitor: players' view, no hidden pins">${SCREEN_ICON}<span>${screenOn ? ' Show this map there' : ' Show on 2nd screen'}</span></button>
+    <label class="small wmap-follow" ${screenOn ? '' : 'hidden'}><input type="checkbox" id="wFollow" ${screenFollow ? 'checked' : ''}> Follow me</label>`;
+}
+const SCREEN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+function refreshScreenButtons() {
+  const b = $('#wScreen'), f = $('.wmap-follow');
+  if (b) b.lastChild.textContent = screenOn ? ' Show this map there' : ' Show on 2nd screen';
+  if (f) f.hidden = !screenOn;
+}
+function wireScreenButtons(el) {
+  screenChannel();
+  const b = $('#wScreen', el), f = $('#wFollow', el);
+  if (b) b.onclick = () => {
+    if (screenOn) { sendScreen(); toast('Showing it on the 2nd screen'); return; }
+    openScreen();
+  };
+  if (f) f.onchange = () => {
+    screenFollow = f.checked;
+    try { sessionStorage.setItem('pf2e.screenFollow', screenFollow ? '1' : '0'); } catch (e) { /* ignore */ }
+    if (screenFollow) sendScreen();
+  };
+}
+/** Opens the 2nd-screen window and, where the browser can (Chrome, Edge), moves it onto the other screen. */
+function openScreen() {
+  if (!liveMap) return;
+  const url = `mapscreen.html?party=${encodeURIComponent(partyId)}&map=${encodeURIComponent(liveMap.id)}`;
+  const w = window.open(url, 'pf2e-mapscreen', 'popup,width=1280,height=760');
+  if (!w) { toast('The browser blocked the new window. Allow pop-ups for this site, then try again.', 'error'); return; }
+  (async () => {
+    try {
+      if (!('getScreenDetails' in window)) throw new Error('no window management');
+      const sd = await window.getScreenDetails();
+      const other = sd.screens.find((x) => x !== sd.currentScreen);
+      if (!other) throw new Error('one screen');
+      w.moveTo(other.availLeft, other.availTop);
+      w.resizeTo(other.availWidth, other.availHeight);
+      toast('Opened on the other screen. Click it once to make it full screen.');
+    } catch (e) {
+      toast('Drag the new window onto the TV and click it once to make it full screen.');
+    }
+  })();
 }
 /** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
 let pinQueue = Promise.resolve();

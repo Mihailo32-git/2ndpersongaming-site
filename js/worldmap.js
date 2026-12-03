@@ -35,8 +35,10 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   state ({s,tx,ty,vw,vh} to come back to), onState(state), focus (pin id to centre and open), open (pin id to open),
  *   list (an element for the "Places on this map" list), gm (shows hidden pins as such),
  *   onPlace(x, y) and onMove(id, x, y) and onEditPin(pin) — used in edit mode,
- *   onEditToggle() (shows an "Edit pins" button on the map, for full screen), max (start in full screen), onMax(on).
- * Returns { setEdit(on), focus(id), openCard(id), closeCard(), destroy() }.
+ *   onEditToggle() (shows an "Edit pins" button on the map, for full screen), max (start in full screen), onMax(on),
+ *   view ({cx,cy,z} to start at), onView({cx,cy,z}) (centre as fractions of the picture, zoom relative to "whole map"),
+ *   onCard(pin id or null), controls (false: no buttons, for the second screen).
+ * Returns { setEdit(on), focus(id), openCard(id), closeCard(), setView(v), getView(), destroy() }.
  */
 export function mountMap(host, opts) {
   const W = Math.max(1, opts.w || 1), H = Math.max(1, opts.h || 1);
@@ -52,7 +54,7 @@ export function mountMap(host, opts) {
         <div class="wmap-card" hidden></div>
         <div class="wmap-hint" hidden></div>
       </div>
-      <div class="wmap-ctl">
+      <div class="wmap-ctl" ${opts.controls === false ? 'hidden' : ''}>
         <button type="button" data-act="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-act="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" data-act="fit" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
@@ -95,6 +97,16 @@ export function mountMap(host, opts) {
     placeCard();
     clearTimeout(stateTimer);
     stateTimer = setTimeout(() => opts.onState && opts.onState({ s, tx, ty, vw, vh }), 200);
+    if (opts.onView && ready && !viewRaf) viewRaf = requestAnimationFrame(() => { viewRaf = 0; opts.onView(getView()); });
+  }
+  let viewRaf = 0;
+  /** Where the map is looked at, independent of the window's size: centre (0–1 across the picture) and zoom (1 = whole map). */
+  function getView() { return { cx: (vw / 2 - tx) / (W * s), cy: (vh / 2 - ty) / (H * s), z: s / fit }; }
+  function setView(v) {
+    if (!v || !isFinite(v.cx) || !isFinite(v.cy) || !isFinite(v.z)) return;
+    s = Math.max(minS(), Math.min(maxS(), fit * v.z));
+    tx = vw / 2 - v.cx * W * s; ty = vh / 2 - v.cy * H * s;
+    apply();
   }
   function zoomAt(px, py, ns) {
     const ix = (px - tx) / s, iy = (py - ty) / s;
@@ -149,10 +161,13 @@ export function mountMap(host, opts) {
     layer.querySelectorAll('.wpin.on').forEach((e) => e.classList.remove('on'));
     const el = layer.querySelector(`[data-pin="${CSS.escape(id)}"]`); if (el) el.classList.add('on');
     placeCard();
+    if (opts.onCard) opts.onCard(id);
   }
   function closeCard() {
+    const was = cardFor;
     cardFor = null; card.hidden = true; card.innerHTML = '';
     layer.querySelectorAll('.wpin.on').forEach((e) => e.classList.remove('on'));
+    if (was && opts.onCard) opts.onCard(null);
   }
   function placeCard() {
     if (!cardFor || card.hidden) return;
@@ -303,7 +318,8 @@ export function mountMap(host, opts) {
     if (!ready) {
       ready = true;
       const st = opts.state;
-      if (st && st.vw && Math.abs(st.vw - vw) < 40 && Math.abs(st.vh - vh) < 40) { s = st.s; tx = st.tx; ty = st.ty; apply(); }
+      if (opts.view) setView(opts.view);
+      else if (st && st.vw && Math.abs(st.vw - vw) < 40 && Math.abs(st.vh - vh) < 40) { s = st.s; tx = st.tx; ty = st.ty; apply(); }
       else showAll();
       if (opts.focus) focus(opts.focus); else if (opts.open) openCard(opts.open);
       return;
@@ -319,7 +335,7 @@ export function mountMap(host, opts) {
       hint.textContent = 'Tap the map to add a pin. Drag a pin to move it, tap it to change it.';
       if (edit) closeCard();
     },
-    focus, openCard, closeCard,
+    focus, openCard, closeCard, setView, getView,
     destroy() {
       // Out of full screen without telling the page (it is being drawn again, maybe still in full screen).
       if (root.classList.contains('max')) { const cb = opts.onMax; opts.onMax = null; setMax(false); opts.onMax = cb; }
@@ -327,6 +343,8 @@ export function mountMap(host, opts) {
       document.removeEventListener('keydown', onEsc);
       document.documentElement.classList.remove('wmap-max-open');
       clearTimeout(stateTimer);
+      if (viewRaf) cancelAnimationFrame(viewRaf);
+      opts.onView = null; opts.onCard = null;
     },
   };
   drawPins();

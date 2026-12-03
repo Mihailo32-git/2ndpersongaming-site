@@ -1934,6 +1934,26 @@ html.wmap-max-open, html.wmap-max-open body { overflow: hidden; }
 .wpf-ico { width: 32px; height: 32px; }
 .wpf-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .wpf-btns { gap: 8px; }
+/* the 2nd screen: the map alone, players' view */
+.wmap-follow { display: inline-flex; align-items: center; gap: 6px; }
+.wmap-follow[hidden] { display: none; }
+.mscreen-body { margin: 0; background: #07090d; overflow: hidden; }
+.mscreen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+.mscreen-map, .mscreen-map .wmap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.mscreen-map .wmap { border: 0; border-radius: 0; }
+.mscreen-map .wmap-view { height: 100%; max-height: none; min-height: 0; cursor: default; }
+.mscreen-map .wpin-label { font-size: 15px; max-width: 260px; }
+.mscreen-map .wmap-card { width: 360px; font-size: 16px; }
+.mscreen-map .wmc-title { font-size: 19px; }
+.mscreen-map .wmc-note { font-size: 16px; }
+.mscreen-map .wmap-card-x { display: none; }
+.mscreen-cover { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 8px; }
+.mscreen-title { position: absolute; left: 18px; bottom: 16px; padding: 6px 14px; border-radius: 999px; background: rgba(7, 9, 13, .72); color: #fff; font-weight: 700; font-size: 18px; pointer-events: none; }
+.mscreen-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #9aa4b2; font-size: 18px; text-align: center; }
+.mscreen-fs { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; gap: 4px; padding: 18px 26px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(7, 9, 13, .82); color: #fff; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; z-index: 5; }
+.mscreen-fs span { font-size: 14px; font-weight: 500; color: #9aa4b2; }
+.mscreen-fs[hidden] { display: none; }
+body.idle, body.idle * { cursor: none !important; }
 /* the PDF reader */
 .modal.pdfv-modal { width: min(1100px, calc(100vw - 12px)); max-width: none; height: 94vh; max-height: 94vh; }
 .pdfv-modal .modal-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
