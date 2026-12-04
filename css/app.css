@@ -1919,6 +1919,28 @@ html.wmap-max-open, html.wmap-max-open body { overflow: hidden; }
 .wmc-lt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wmc-go { font-size: 22px; color: var(--muted); padding: 0 4px; }
 .wmc-gm { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Pages attached to a pin (people, events…): on its card and on the page the pin opens */
+.wmap-card:not(.sheet) { max-height: calc(100% - 16px); overflow: auto; }
+.wmc-att { display: grid; gap: 4px; }
+.wmc-att-h { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wmc-att-list { display: grid; gap: 2px; }
+.wat { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; text-decoration: none; cursor: pointer; }
+button.wat:hover, a.wat:hover { background: rgba(var(--ov), .07); color: var(--accent); }
+span.wat { cursor: default; }
+.wat img, .wat-noimg { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; display: block; }
+.wat-noimg { display: flex; align-items: center; justify-content: center; background: rgba(var(--ov), .07); }
+.wat-noimg svg { width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 2; }
+.wat-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wat .wl-hidden { margin-left: auto; flex: 0 0 auto; }
+.wat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.wat-grid .wat { border: 1px solid var(--line); padding: 6px 10px 6px 6px; min-height: 48px; }
+.wat-grid .wat img, .wat-grid .wat-noimg { width: 36px; height: 36px; }
+.wp-attach { background: none; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); border-style: dashed; }
+.wpf-att { display: flex; flex-wrap: wrap; gap: 6px; }
+.wpf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid var(--line2); border-radius: 999px; font-size: 13px; color: var(--ink); }
+.wpf-chip button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; }
+.wpf-chip button:hover { background: rgba(var(--ov), .1); color: var(--ink); }
+.mscreen-map .wat { font-size: 16px; }
 /* places on a map, and "On the map" */
 .wmap-places { margin-top: 14px; }
 .wmap-places:empty { display: none; }

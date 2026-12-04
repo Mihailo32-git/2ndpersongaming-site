@@ -318,7 +318,7 @@ function partyOut(array $p): array {
 }
 
 // ------------------------------------------------------------------ World
-const WORLD_CATS = ['map', 'npc', 'place', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, lore, organization, session, other files, notes
+const WORLD_CATS = ['map', 'npc', 'place', 'event', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, event, lore, organization, session, other files, notes
 const WORLD_PIN_TYPES = ['landmark', 'location', 'city', 'event', 'person'];
 // The first set of pin types, turned into the nearest current one when a map is saved.
 const WORLD_PIN_OLD = ['town' => 'city', 'dungeon' => 'location', 'danger' => 'event', 'quest' => 'event', 'shop' => 'location', 'camp' => 'location', 'map' => 'location', 'other' => 'location'];
@@ -351,8 +351,9 @@ function worldPage(int $partyId, string $id): ?array {
 }
 /** A page's pictures and documents: {pics:[{id,t,cap,w,h,hide}], docs:[{id,name,pages,bytes,thumb,hide}]}.
  *  The first picture is the page's cover (on a map page: the map). `t` and `thumb` are small copies for lists;
- *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,hide}]
- *  (x and y from 0 to 1 across the picture; page and map: the World page or other map the pin opens) and main
+ *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,pages,hide}]
+ *  (x and y from 0 to 1 across the picture; page and map: the World page or other map the pin opens; pages: pages attached
+ *  to the pin, such as the people and events of a city) and main
  *  (the map shown when the World opens). */
 function worldMedia(?string $json): array {
     $m = $json ? json_decode($json, true) : null;
@@ -414,10 +415,14 @@ function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
             if (isset($pinSeen[$pid])) continue;
             $pinSeen[$pid] = true;
             $note = mb_substr(trim(str_replace("\r", '', (string)($x['note'] ?? ''))), 0, 600);
-            $pins[] = ['id' => $pid, 'x' => round((float)$px, 5), 'y' => round((float)$py, 5),
+            $att = [];
+            foreach (array_slice(is_array($x['pages'] ?? null) ? array_values($x['pages']) : [], 0, 60) as $a) { $a = $link($a); if ($a && !in_array($a, $att, true)) $att[] = $a; }
+            $pin = ['id' => $pid, 'x' => round((float)$px, 5), 'y' => round((float)$py, 5),
                 'type' => in_array($x['type'] ?? '', WORLD_PIN_TYPES, true) ? $x['type'] : (WORLD_PIN_OLD[$x['type'] ?? ''] ?? 'location'),
                 'label' => $text($x['label'] ?? '', 80), 'note' => $note, 'page' => $link($x['page'] ?? ''), 'map' => $link($x['map'] ?? ''),
                 'hide' => !empty($x['hide'])];
+            if ($att) $pin['pages'] = $att;
+            $pins[] = $pin;
         }
         if ($pins) $out['pins'] = $pins;
         if (!empty($in['main'])) $out['main'] = true;

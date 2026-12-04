@@ -28,14 +28,19 @@ function pinName(pin) {
   const pg = pin.page && pages.get(pin.page), mp = pin.map && pages.get(pin.map);
   return pin.label || (pg && pg.title) || (mp && mp.title) || pinType(pin).label;
 }
+// Page types in the World's order, for the pages attached to a pin.
+const CATS = [['npc', 'People'], ['place', 'Locations'], ['event', 'Events'], ['lore', 'Lore'], ['org', 'Organizations'], ['session', 'Sessions'], ['handout', 'Other files'], ['note', 'Notes']];
 function card(pin) {
   const t = pinType(pin);
   const linked = [pin.page, pin.map].map((id) => id && pages.get(id)).filter(Boolean)[0];
   const pic = linked && linked.cover;
+  const att = (pin.pages || []).filter((id) => id !== pin.page).map((id) => pages.get(id)).filter(Boolean);
+  const groups = CATS.map(([id, label]) => [label, att.filter((q) => q.category === id).sort((a, b) => a.title.localeCompare(b.title))]).filter((g) => g[1].length);
   return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}</div></div></div>
     ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
-    ${pic ? `<img class="mscreen-cover" src="${fileUrl(pic.id)}" alt="">` : ''}`;
+    ${pic ? `<img class="mscreen-cover" src="${fileUrl(pic.id)}" alt="">` : ''}
+    ${groups.map(([label, list]) => `<div class="wmc-att"><div class="wmc-att-h">${esc(label)}</div><div class="wmc-att-list">${list.map((q) => `<span class="wat">${q.cover ? `<img src="${fileUrl(q.cover.t || q.cover.id)}" alt="">` : ''}<span class="wat-t">${esc(q.title)}</span></span>`).join('')}</div></div>`).join('')}`;
 }
 
 function draw() {

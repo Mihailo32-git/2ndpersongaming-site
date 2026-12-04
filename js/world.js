@@ -26,7 +26,8 @@ const PDF_MAX = 40 * 1024 * 1024;
 // Types of pages, in this order. The ids stay as first saved (npc, place, handout), the names are what people see.
 const CATS = [
   { id: 'map', label: 'Maps', one: 'Map' },
-  { id: 'npc', label: 'People', one: 'Person' }, { id: 'place', label: 'Locations', one: 'Location' }, { id: 'lore', label: 'Lore', one: 'Lore' },
+  { id: 'npc', label: 'People', one: 'Person' }, { id: 'place', label: 'Locations', one: 'Location' }, { id: 'event', label: 'Events', one: 'Event' },
+  { id: 'lore', label: 'Lore', one: 'Lore' },
   { id: 'org', label: 'Organizations', one: 'Organization' }, { id: 'session', label: 'Sessions', one: 'Session' },
   { id: 'handout', label: 'Other files', one: 'Other files' }, { id: 'note', label: 'Notes', one: 'Notes' },
 ];
@@ -269,10 +270,12 @@ function renderMain() {
         <button type="button" class="btn small ghost danger-text" id="wDel">Delete</button></div>` : '',
     quick: canHide(p) && !offline,
     screen: true,
+    attach: true,
   });
   wireBack(el);
   wireBody(el, p);
   if (p.category === 'map') mountMapPage(el, p, { live: true });
+  const at = $('[data-attach]', el); if (at) at.onclick = () => attachToPin(p);
   const ed = $('#wEdit', el); if (ed) ed.onclick = () => startEdit(p);
   const vis = $('#wVis', el); if (vis) vis.onclick = () => save({ ...p, visible: !p.visible }, visDone(p, !p.visible), { stay: p.category === 'map' });
   const del = $('#wDel', el); if (del) del.onclick = async () => {
@@ -298,7 +301,7 @@ function eyeBtn(kind, i, x, quick) {
 }
 /** A page as it is read: cover picture, title, text, its pictures, its documents and (GM) the GM notes.
  *  meta: the "by … · updated …" line; actions: the Edit/Reveal/Delete row; quick: show the GM's hide switches. */
-function pageHtml(p, { back = false, meta = '', actions = '', quick = false, screen = false } = {}) {
+function pageHtml(p, { back = false, meta = '', actions = '', quick = false, screen = false, attach = false } = {}) {
   const m = media(p), cover = p.category === 'map' ? null : m.pics[0];
   const coverBtn = (kind) => `<button type="button" class="wp-cover ${kind}" data-gal="0" aria-label="Open the picture${cover.cap ? ': ' + esc(cover.cap) : ''}"><img src="${fileUrl(cover.id)}" alt="${esc(cover.cap || '')}">${cover.hide ? `<span class="wm-eye off static">${EYE_OFF}<span>Hidden</span></span>` : ''}</button>`;
   const head = `
@@ -329,7 +332,7 @@ function pageHtml(p, { back = false, meta = '', actions = '', quick = false, scr
     const pic = m.pics[0];
     return `
     <div class="wp-head">${backBtn}${head}</div>
-    ${onMapHtml(p)}
+    ${onMapHtml(p, attach)}
     ${pic ? `<div class="wmap-bar">${quick ? `<button type="button" class="btn small" id="wPins" aria-pressed="false">${pinIcon('other')} Edit pins</button><span class="muted tiny wmap-bar-hint">New pins start hidden from the players.</span>` : ''}
         <span class="grow"></span>${screen ? screenButtons() : ''}</div>
       <div class="wmap-host"></div>` : `<div class="wmap-none muted">${pinIcon('map')}<p>No map picture yet.${canEdit(p) && !offline ? ' Edit this page to add one.' : ''}</p></div>`}
@@ -342,8 +345,9 @@ function pageHtml(p, { back = false, meta = '', actions = '', quick = false, scr
       ${backBtn}
       ${cover && isWide(cover) ? coverBtn('banner') + head : cover ? `<div class="wp-hero">${coverBtn('portrait')}<div class="wp-hero-txt">${head}</div></div>` : head}
     </div>
-    ${onMapHtml(p)}
-    <div class="wp-body rules-text">${md(p.body) || (cover || m.docs.length ? '' : '<p class="muted">This page is empty.</p>')}</div>
+    ${onMapHtml(p, attach)}
+    <div class="wp-body rules-text">${md(p.body) || (cover || m.docs.length || hereList(p).length ? '' : '<p class="muted">This page is empty.</p>')}</div>
+    ${hereHtml(p)}
     ${gallery}${docs}
     ${secret}`;
 }
@@ -357,16 +361,79 @@ function onMaps(id) {
   const out = [];
   for (const m of pages.values()) {
     if (m.category !== 'map' || m.id === id) continue;
-    const pin = media(m).pins.find((x) => x.page === id || x.map === id);
+    const pin = media(m).pins.find((x) => x.page === id || x.map === id) || media(m).pins.find((x) => (x.pages || []).includes(id));
     if (pin) out.push({ map: m, pin });
   }
   return out.sort((a, b) => byTitle(a.map, b.map));
 }
-function onMapHtml(p) {
+function onMapHtml(p, canAttach = false) {
   const list = p.isNew ? [] : onMaps(p.id);
+  // The GM can attach a page to a pin from the page itself (a new person to their city, say).
+  const attach = canAttach && !p.isNew && p.category !== 'map' && pinMaps().length && !offline ? `<button type="button" class="wp-onmap-a wp-attach" data-attach>${pinIcon('other')}<span>${list.length ? 'Attach to another pin' : 'Attach to a pin'}</span></button>` : '';
+  if (!list.length && !attach) return '';
+  return `<div class="wp-onmap">${list.length ? `<span class="muted small">${p.category === 'map' ? 'Part of' : 'On the map'}</span>` : ''}
+    ${list.map(({ map, pin }) => `<a class="wp-onmap-a" href="#p=${esc(map.id)}&pin=${esc(pin.id)}">${pinIcon('map')}<span>${esc(map.title)}${pin.page !== p.id && pin.map !== p.id ? ' · ' + esc(pinName(pin)) : ''}</span></a>`).join('')}${attach}</div>`;
+}
+/** The GM's maps that have pins (pages can be attached to those pins). */
+const pinMaps = () => (isGm() ? [...pages.values()].filter((m) => m.category === 'map' && canHide(m) && media(m).pins.length).sort(byTitle) : []);
+/** Pages attached to a pin, as this user can see them, in the order of the page types. */
+function attachedOf(pin, skip) {
+  const ids = (pin.pages || []).filter((id) => id !== skip && id !== pin.page);
+  const list = ids.map((id) => pages.get(id)).filter(Boolean);
+  const order = Object.fromEntries(CATS.map((c, i) => [c.id, i]));
+  return list.sort((a, b) => (order[a.category] ?? 99) - (order[b.category] ?? 99) || byTitle(a, b));
+}
+/** Grouped by page type: [{ cat, items }]. */
+function groupByCat(list) {
+  const out = [];
+  for (const q of list) { const c = CAT[q.category] || CAT.note; let g = out.find((x) => x.cat === c); if (!g) out.push((g = { cat: c, items: [] })); g.items.push(q); }
+  return out;
+}
+/** Pages attached to the pins that open this page: the people of note and events of a city, on the city's page. */
+function hereList(p) {
+  if (p.isNew || p.category === 'map') return [];
+  const seen = new Set(), out = [];
+  for (const m of pages.values()) {
+    if (m.category !== 'map') continue;
+    for (const pin of media(m).pins) if (pin.page === p.id) for (const q of attachedOf(pin, p.id)) if (!seen.has(q.id)) { seen.add(q.id); out.push(q); }
+  }
+  const order = Object.fromEntries(CATS.map((c, i) => [c.id, i]));
+  return out.sort((a, b) => (order[a.category] ?? 99) - (order[b.category] ?? 99) || byTitle(a, b));
+}
+const attRow = (q, tag = 'a') => {
+  const pic = coverOf(q);
+  const inner = `${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wat-noimg">${pinIcon('page')}</span>`}<span class="wat-t">${esc(q.title)}</span>${!q.visible ? '<span class="wl-hidden">Hidden</span>' : ''}`;
+  return tag === 'a' ? `<a class="wat" href="#p=${esc(q.id)}">${inner}</a>` : `<button type="button" class="wat" data-open="${esc(q.id)}">${inner}</button>`;
+};
+function hereHtml(p) {
+  const list = hereList(p);
   if (!list.length) return '';
-  return `<div class="wp-onmap"><span class="muted small">${p.category === 'map' ? 'Part of' : 'On the map'}</span>
-    ${list.map(({ map, pin }) => `<a class="wp-onmap-a" href="#p=${esc(map.id)}&pin=${esc(pin.id)}">${pinIcon('map')}<span>${esc(map.title)}</span></a>`).join('')}</div>`;
+  return groupByCat(list).map((g) => `<section class="wm-sec wat-sec"><h3 class="wm-title">${esc(g.cat.label)} <span class="n">${g.items.length}</span></h3>
+    <div class="wat-grid">${g.items.map((q) => attRow(q)).join('')}</div></section>`).join('');
+}
+/** GM: attach this page to a pin on one of their maps. */
+function attachToPin(p) {
+  const maps = pinMaps();
+  if (!maps.length) return;
+  const m = modal('Attach to a pin', { cls: 'wpin-modal' });
+  m.body.innerHTML = `<form class="wpf">
+      <p class="muted small" style="margin:0">“${esc(p.title)}” will show on the pin’s card and on the page the pin opens.</p>
+      <label class="wpf-row"><span>Pin</span><select name="pin" required><option value="">Choose a pin…</option>
+        ${maps.map((mp) => `<optgroup label="${esc(mp.title)}">${media(mp).pins.slice().sort((a, b) => pinName(a).localeCompare(pinName(b))).map((pin) => {
+          const has = (pin.pages || []).includes(p.id) || pin.page === p.id;
+          return `<option value="${esc(mp.id)}|${esc(pin.id)}" ${has ? 'disabled' : ''}>${esc(pinName(pin))} · ${esc(pinType(pin).label)}${has ? ' (attached)' : ''}</option>`;
+        }).join('')}</optgroup>`).join('')}</select></label>
+      <div class="row wpf-btns"><span class="grow"></span><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Attach</button></div>
+    </form>`;
+  const f = $('form', m.body);
+  $('[data-cancel]', f).onclick = () => m.close();
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const [mapId, pinId] = f.elements.namedItem('pin').value.split('|');
+    if (!mapId || !pinId) return;
+    m.close();
+    savePins(mapId, (pins) => pins.map((x) => (x.id === pinId ? { ...x, pages: [...new Set([...(x.pages || []), p.id])] } : x)), 'Attached to the pin', null, true);
+  };
 }
 /** A pin's name: its own, or the title of the page or map it opens, or its kind. */
 function pinName(pin) {
@@ -387,6 +454,7 @@ function pinCard(map, pin) {
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}${pin.hide ? ' · <span class="wl-hidden">Hidden from players</span>' : ''}</div></div></div>
     ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${link(pin.page, false)}${link(pin.map, true)}
+    ${groupByCat(attachedOf(pin)).map((g) => `<div class="wmc-att"><div class="wmc-att-h">${esc(g.cat.label)}</div><div class="wmc-att-list">${g.items.map((q) => attRow(q, 'button')).join('')}</div></div>`).join('')}
     ${canHide(map) && !offline ? `<div class="wmc-gm"><button type="button" class="btn small" data-pedit>Edit</button>
       <button type="button" class="btn small ${pin.hide ? 'primary' : ''}" data-phide>${pin.hide ? 'Reveal to players' : 'Hide from players'}</button></div>` : ''}`;
 }
@@ -515,13 +583,13 @@ function openScreen() {
 }
 /** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
 let pinQueue = Promise.resolve();
-function savePins(mapId, change, msg, reopen = null) {
+function savePins(mapId, change, msg, reopen = null, here = false) {
   pinQueue = pinQueue.then(async () => {
     const cur = pages.get(mapId); if (!cur) return;
     const m = JSON.parse(JSON.stringify(media(cur)));
     m.pins = change(m.pins);
     reopenPin = reopen;
-    try { await save({ ...cur, media: m }, msg, { stay: true }); } finally { reopenPin = null; }
+    try { await save({ ...cur, media: m }, msg, { stay: true, here }); } finally { reopenPin = null; }
   }).catch(() => {});
   return pinQueue;
 }
@@ -542,6 +610,9 @@ function editPin(map, pin, x, y) {
         <select name="type">${PIN_TYPES.map((t) => `<option value="${t.id}" ${t.id === cur.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></span></label>
       <label class="wpf-row"><span>Opens a page</span><select name="page"><option value="">Nothing</option>${pageOpts}</select></label>
       ${maps.length ? `<label class="wpf-row"><span>Opens a map</span><select name="map"><option value="">Nothing</option>${maps.map((q) => opt(q, cur.map)).join('')}</select></label>` : ''}
+      <div class="wpf-row"><span>Attached pages</span><div class="wpf-att"></div>
+        <select name="attach" aria-label="Attach a page"></select>
+        <span class="muted tiny">People, events and other pages shown on the pin and on the page it opens.</span></div>
       <label class="wpf-row"><span>Note</span><textarea name="note" rows="3" maxlength="600" placeholder="A line or two shown on the pin">${esc(cur.note)}</textarea></label>
       <label class="wpf-check"><input type="checkbox" name="hide" ${cur.hide ? 'checked' : ''}> Hidden from players</label>
       <div class="row wpf-btns">${isNewPin ? '' : '<button type="button" class="btn ghost danger-text" data-del>Delete pin</button>'}<span class="grow"></span>
@@ -549,6 +620,19 @@ function editPin(map, pin, x, y) {
     </form>`;
   const f = $('form', m.body), F = (n) => f.elements.namedItem(n);
   const ico = $('.wpf-ico', f), typeSel = F('type'), mapSel = F('map');
+  // Attached pages: chips with × to take one off, and a list to add another.
+  let att = (cur.pages || []).filter((id) => pages.has(id));
+  const attBox = $('.wpf-att', f), attSel = F('attach');
+  const drawAtt = () => {
+    attBox.innerHTML = att.length ? att.map((id) => { const q = pages.get(id); return `<span class="wpf-chip"><span class="muted tiny">${esc(CAT[q.category]?.one || 'Page')}</span> ${esc(q.title)}<button type="button" data-unatt="${esc(id)}" aria-label="Take off ${esc(q.title)}">×</button></span>`; }).join('') : '<span class="muted small">None yet</span>';
+    $$('[data-unatt]', attBox).forEach((b) => (b.onclick = () => { att = att.filter((x) => x !== b.dataset.unatt); drawAtt(); }));
+    attSel.innerHTML = `<option value="">+ Attach a page…</option>${CATS.filter((c) => c.id !== 'map').map((c) => {
+      const list = [...pages.values()].filter((q) => q.category === c.id && !att.includes(q.id)).sort(byTitle);
+      return list.length ? `<optgroup label="${esc(c.label)}">${list.map((q) => opt(q, '')).join('')}</optgroup>` : '';
+    }).join('')}`;
+  };
+  attSel.onchange = () => { if (attSel.value) { att.push(attSel.value); drawAtt(); } };
+  drawAtt();
   typeSel.onchange = () => { const t = pinType({ type: typeSel.value }); ico.style.setProperty('--c', t.color); ico.innerHTML = pinIcon(t.id); };
   $('[data-cancel]', f).onclick = () => m.close();
   const del = $('[data-del]', f);
@@ -560,6 +644,9 @@ function editPin(map, pin, x, y) {
   f.onsubmit = (e) => {
     e.preventDefault();
     const next = { ...cur, label: F('label').value.trim(), type: typeSel.value, page: F('page').value, map: mapSel ? mapSel.value : '', note: F('note').value.trim(), hide: F('hide').checked };
+    // Pages this user can't see (none, for the GM) stay attached.
+    next.pages = [...new Set(att.concat((cur.pages || []).filter((id) => !pages.has(id))))];
+    if (!next.pages.length) delete next.pages;
     m.close();
     savePins(map.id, (pins) => (isNewPin ? pins.concat([next]) : pins.map((q) => (q.id === cur.id ? next : q))), isNewPin ? 'Pin added' : 'Pin saved', isNewPin ? null : cur.id);
   };
@@ -991,7 +1078,7 @@ async function addPicture(ta) {
   } catch (e) { if (hint) hint.textContent = ''; toast(e.message, 'error'); }
 }
 
-async function save(d, msg, { stay = false } = {}) {
+async function save(d, msg, { stay = false, here = false } = {}) {
   if (offline) { toast('You are offline. Save once the connection is back.', 'error'); return; }
   const body = { party: partyId, id: d.id, title: (d.title || '').trim() || 'Untitled', category: d.category, body: d.body || '', visible: !!d.visible };
   if (isGm()) body.secret = d.secret || '';
@@ -1004,7 +1091,9 @@ async function save(d, msg, { stay = false } = {}) {
     const wasEditing = editing && editing.id === d.id;
     if (wasEditing) { editing = null; dirty = false; tab = 'write'; }
     toast(msg || (d.isNew ? 'Page saved' + (isGm() && !d.visible ? ' (hidden from players)' : '') : 'Saved'), 'ok');
-    if (pageFromHash() !== r.page.id) location.hash = 'p=' + r.page.id; else if (stay) { const y = window.scrollY; render(); window.scrollTo(0, y); } else { render(); toTop(); }
+    // here: saved from another page (a pin's attachments, from the attached page), which stays open.
+    if (here) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    else if (pageFromHash() !== r.page.id) location.hash = 'p=' + r.page.id; else if (stay) { const y = window.scrollY; render(); window.scrollTo(0, y); } else { render(); toTop(); }
   } catch (e) {
     if (btn) btn.disabled = false;
     if (e instanceof ConflictError || e.status === 409) {
