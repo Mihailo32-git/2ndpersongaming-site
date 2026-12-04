@@ -786,6 +786,7 @@ function renderEditor(el) {
       </div>
       <textarea id="wBody" class="wp-ta" placeholder="Write here. **bold**, *italic*, # heading, - list, [[Another page]] links to it.">${esc(d.body)}</textarea>
       <div class="wm-ed" id="wMedia"></div>
+      <div class="wm-ed" id="wPinsEd"></div>
       ${isGm() ? `<div class="wp-secret-ed"><div class="wp-secret-h">GM only · players never see this</div><textarea id="wSecret" class="wp-ta small-ta" placeholder="Secrets, stat notes, what’s really going on…">${esc(d.secret || '')}</textarea></div>` : ''}
     </div>
     <div class="wp-preview" ${tab === 'preview' ? '' : 'hidden'}>${tab === 'preview' ? pageHtml(d) : ''}</div>
@@ -799,13 +800,18 @@ function renderEditor(el) {
   const grow = (x) => { if (!x) return; x.style.height = 'auto'; x.style.height = Math.max(x === sec ? 90 : 220, x.scrollHeight + 4) + 'px'; };
   [ta, sec].forEach((x) => { if (!x) return; grow(x); x.oninput = () => { dirty = true; collect(); grow(x); }; x.onfocus = () => (lastTa = x); });
   $('#wTitle', el).oninput = () => { dirty = true; collect(); };
-  $('#wCat', el).onchange = () => { dirty = true; collect(); drawMediaEd(); };
+  $('#wCat', el).onchange = () => { dirty = true; collect(); drawMediaEd(); drawPinsEd(); };
   const vi = $('#wVisIn', el), vs = $('#wVisSel', el);
   if (vi) vi.onchange = () => { dirty = true; collect(); };
   if (vs) vs.onchange = () => { dirty = true; collect(); };
   $$('[data-tab]', el).forEach((b) => (b.onclick = () => { collect(); tab = b.dataset.tab; renderEditor(el); }));
   $$('[data-fmt]', el).forEach((b) => (b.onclick = () => format(b.dataset.fmt)));
-  $('#wSave', el).onclick = () => { if (uploads) return; collect(); save(editing); };
+  $('#wSave', el).onclick = async () => {
+    if (uploads) return;
+    collect();
+    const d = editing, want = d.category !== 'map' ? d.pinAtt : null;
+    if ((await save(d)) && want) applyPinAtt(d.id, want);
+  };
   $('#wCancel', el).onclick = async () => {
     if (dirty && !(await confirmBox('Throw away your changes?'))) return;
     const wasNew = editing.isNew; editing = null; dirty = false; tab = 'write'; uploads = 0; upMsg = '';
@@ -815,6 +821,46 @@ function renderEditor(el) {
   wireBody(el, tab === 'preview' ? d : null);
   if (tab === 'preview' && d.category === 'map') mountMapPage($('.wp-preview', el), d);
   drawMediaEd();
+  drawPinsEd();
+}
+/** Pins (as "mapId|pinId") that have this page attached. */
+function pinKeysOf(id) {
+  const out = [];
+  for (const m of pinMaps()) for (const pin of media(m).pins) if ((pin.pages || []).includes(id)) out.push(m.id + '|' + pin.id);
+  return out;
+}
+/** GM, in the page editor: the pins this page is attached to (saved with the page). */
+function drawPinsEd() {
+  const box = $('#wPinsEd'); if (!box || !editing) return;
+  const d = editing, maps = pinMaps();
+  if (!maps.length || d.category === 'map' || offline) { box.innerHTML = ''; box.hidden = true; return; }
+  box.hidden = false;
+  if (!d.pinAtt) d.pinAtt = d.isNew ? [] : pinKeysOf(d.id);
+  const find = (key) => { const [mi, pi] = key.split('|'); const m = pages.get(mi); const pin = m && media(m).pins.find((x) => x.id === pi); return pin ? { m, pin } : null; };
+  d.pinAtt = d.pinAtt.filter(find);
+  box.innerHTML = `<div class="wm-h"><b>On the map</b><span class="muted tiny">Attach this page to pins: it shows on their cards and on the pages they open.</span></div>
+    <div class="wpf-att">${d.pinAtt.map((key) => { const { m, pin } = find(key);
+      return `<span class="wpf-chip">${esc(pinName(pin))} <span class="muted tiny">${esc(m.title)}</span><button type="button" data-unpin="${esc(key)}" aria-label="Take it off ${esc(pinName(pin))}">×</button></span>`; }).join('') || '<span class="muted small">Not on any pin</span>'}</div>
+    <select class="wp-pin-add" aria-label="Attach to a pin"><option value="">+ Attach to a pin…</option>
+      ${maps.map((m) => { const list = media(m).pins.filter((pin) => !d.pinAtt.includes(m.id + '|' + pin.id) && pin.page !== d.id).sort((a, b) => pinName(a).localeCompare(pinName(b)));
+        return list.length ? `<optgroup label="${esc(m.title)}">${list.map((pin) => `<option value="${esc(m.id)}|${esc(pin.id)}">${esc(pinName(pin))} · ${esc(pinType(pin).label)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`;
+  $$('[data-unpin]', box).forEach((b) => (b.onclick = () => { d.pinAtt = d.pinAtt.filter((k) => k !== b.dataset.unpin); dirty = true; drawPinsEd(); }));
+  const sel = $('.wp-pin-add', box);
+  sel.onchange = () => { if (sel.value) { d.pinAtt.push(sel.value); dirty = true; drawPinsEd(); } };
+}
+/** After a page is saved: put it on the pins chosen in the editor, and take it off the others. */
+function applyPinAtt(id, want) {
+  const set = new Set(want);
+  for (const m of pinMaps()) {
+    const differs = (pin) => (pin.pages || []).includes(id) !== set.has(m.id + '|' + pin.id);
+    if (!media(m).pins.some(differs)) continue;
+    savePins(m.id, (pins) => pins.map((pin) => {
+      if (!differs(pin)) return pin;
+      const list = set.has(m.id + '|' + pin.id) ? [...(pin.pages || []), id] : (pin.pages || []).filter((x) => x !== id);
+      const np = { ...pin }; if (list.length) np.pages = list; else delete np.pages;
+      return np;
+    }), 'Saved, and on the map', null, true);
+  }
 }
 function collect() {
   const d = editing; if (!d) return;
@@ -1094,6 +1140,7 @@ async function save(d, msg, { stay = false, here = false } = {}) {
     // here: saved from another page (a pin's attachments, from the attached page), which stays open.
     if (here) { const y = window.scrollY; render(); window.scrollTo(0, y); }
     else if (pageFromHash() !== r.page.id) location.hash = 'p=' + r.page.id; else if (stay) { const y = window.scrollY; render(); window.scrollTo(0, y); } else { render(); toTop(); }
+    return true;
   } catch (e) {
     if (btn) btn.disabled = false;
     if (e instanceof ConflictError || e.status === 409) {
@@ -1102,9 +1149,10 @@ async function save(d, msg, { stay = false, here = false } = {}) {
         return save({ ...d, version: theirs ? theirs.version : undefined, isNew: false });
       }
       if (theirs) pages.set(theirs.id, theirs);
-      editing = null; dirty = false; render(); return;
+      editing = null; dirty = false; render(); return false;
     }
     toast(e.message, 'error');
+    return false;
   }
 }
 

@@ -1938,6 +1938,8 @@ span.wat { cursor: default; }
 .wat-grid .wat img, .wat-grid .wat-noimg { width: 36px; height: 36px; }
 .wp-attach { background: none; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); border-style: dashed; }
 .wpf-att { display: flex; flex-wrap: wrap; gap: 6px; }
+#wPinsEd .wpf-att { margin: 10px 0 8px; }
+#wPinsEd .wp-pin-add { max-width: 100%; }
 .wpf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid var(--line2); border-radius: 999px; font-size: 13px; color: var(--ink); }
 .wpf-chip button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; }
 .wpf-chip button:hover { background: rgba(var(--ov), .1); color: var(--ink); }
