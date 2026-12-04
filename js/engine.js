@@ -344,6 +344,9 @@ export class Engine {
     };
     const o = ch.options;
     o.add('self:level:' + L);
+    // Foundry's effects check these: the Shield spell only works on a character or NPC, Raise a Shield needs one equipped.
+    o.add('self:type:character');
+    if ((build.inventory || []).some((it) => it.equipped && db.get(it.ref)?.type === 'shield')) o.add('self:shield:equipped');
     if (ch.class) o.add('class:' + ch.class.slug);
     if (ch.ancestry) { o.add('ancestry:' + ch.ancestry.slug); ch.ancestryTraits.add(ch.ancestry.slug); for (const t of ch.ancestry.traits) { ch.traits.add(t); o.add('self:trait:' + t); } }
     if (ch.ancestry?.vision === 'low-light-vision') o.add('self:low-light-vision:from-ancestry');
@@ -1046,6 +1049,17 @@ export class Engine {
         const v = this._subst(val, ch, inst);
         if (typeof v === 'string' && ATTRS.includes(v)) (R.otherDCs[m[1]] = R.otherDCs[m[1]] || { rank: 0, attr: null }).attr = v;
       }
+      // The Shield spell (and Fire Shield, Glass Shield…) puts up a raised magic shield: +1 circumstance to AC. Raise a Shield,
+      // Paragon's Guard and Buckler Dance keep the equipped shield raised; Shield Ally adds hardness.
+      else if (path === 'system.attributes.shield' && val && typeof val === 'object' && r.mode === 'override') {
+        ch.spellShield = { ac: Number(val.ac) || 1, raised: val.raised !== false, hardness: Number(val.hardness) || 0, hp: Number(val.hp?.max) || 0, name: inst.source || inst.rec.name };
+      }
+      else if (path === 'system.attributes.shield.hardness') {
+        if (ch.spellShield && r.mode === 'override') ch.spellShield.hardness = Number(num()) || 0;
+        else if (r.mode === 'add') ch.shieldHardnessBonus = (ch.shieldHardnessBonus || 0) + (Number(num()) || 0);
+      }
+      else if (path === 'system.attributes.shield.hp.max' && ch.spellShield && r.mode === 'override') ch.spellShield.hp = Number(num()) || 0;
+      else if (path === 'system.attributes.shield.raised' && val === true) ch.shieldRaisedBy = inst.source || inst.rec.name;
       else if (path === 'system.resources.focus.max') ch.focusMax = up(ch.focusMax);
       else if (path === 'system.attributes.familiarAbilities.value') ch.familiarAbilities = up(ch.familiarAbilities);
       else if ((m = path.match(/^system\.resources\.(\w+)\.max$/))) resMods.push({ key: m[1], up });
@@ -1220,7 +1234,9 @@ export class Engine {
       const { mods, notes } = statMods('ac', 'dex');
       if (item) mods.push({ label: armor.rec.name, value: item, type: 'item' });
       // Rage gives no AC penalty: that was the Core Rulebook barbarian; Player Core 2's Rage (Foundry's effect) has none.
-      if (shield && state.shieldRaised) mods.push({ label: shield.rec.name + ' (raised)', value: shield.rec.shieldAc || 2, type: 'circumstance' });
+      if (shield && (state.shieldRaised || ch.shieldRaisedBy)) mods.push({ label: shield.rec.name + ' (raised' + (ch.shieldRaisedBy && !state.shieldRaised ? ', ' + ch.shieldRaisedBy : '') + ')', value: shield.rec.shieldAc || 2, type: 'circumstance' });
+      // A magic shield is a circumstance bonus too, so it doesn't add to a raised shield: the higher one counts.
+      if (ch.spellShield && ch.spellShield.raised) mods.push({ label: ch.spellShield.name + ' (spell)', value: ch.spellShield.ac, type: 'circumstance' });
       const s = stackMods(mods);
       ch.ac = { total: 10 + dex + rankBonus(rank, L) + s.total, rank, dex, dexCap: armor ? dexCap : null, mods: s.used, notes, category: cat };
     }

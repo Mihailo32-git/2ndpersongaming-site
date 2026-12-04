@@ -382,7 +382,8 @@ function render() {
         <button type="button" class="btn small" id="restBtn" title="Daily preparations: restore HP, slots and focus">☾ Rest</button>
         ${isBarb ? `<button type="button" class="btn small ${state.raging ? 'primary' : ''}" id="rageBtn" aria-pressed="${state.raging}">${state.raging ? 'Raging' : 'Rage'}</button>` : ''}
         ${ch.ownedSlugs.has('unleash-psyche') ? `<button type="button" class="btn small ${state.unleashed ? 'primary' : ''}" id="unleashBtn" aria-pressed="${state.unleashed}" title="Unleash Psyche: 2 rounds; afterwards Stupefied 1 for 2 rounds">${state.unleashed ? 'Psyche unleashed' : 'Unleash Psyche'}</button>` : ''}
-        ${ch.shield ? `<button type="button" class="btn small ${state.shieldRaised ? 'primary' : ''}" id="shieldBtn" aria-pressed="${state.shieldRaised}">${state.shieldRaised ? 'Shield raised' : 'Raise shield'}</button>` : ''}
+        ${ch.shield ? `<button type="button" class="btn small ${state.shieldRaised || ch.shieldRaisedBy ? 'primary' : ''}" id="shieldBtn" aria-pressed="${state.shieldRaised}"${ch.shieldRaisedBy && !state.shieldRaised ? ` title="Kept raised by ${esc(ch.shieldRaisedBy)}"` : ''}>${state.shieldRaised || ch.shieldRaisedBy ? 'Shield raised' : 'Raise shield'}</button>` : ''}
+        ${ch.spellShield ? `<span class="hero-pill" title="A circumstance bonus: it doesn't add to a raised shield's. Use this hardness when you Shield Block with it.">${esc(ch.spellShield.name)}: +${ch.spellShield.ac} AC${ch.spellShield.hardness ? ' · Hardness ' + ch.spellShield.hardness : ''}</span>` : ''}
         ${ch.class ? `<button type="button" class="btn small ghost guide-btn" id="guideBtn" title="How the ${esc(ch.class.name)} plays">${esc(ch.class.name)} guide</button>` : ''}
       </div>`;
   main.innerHTML = `
