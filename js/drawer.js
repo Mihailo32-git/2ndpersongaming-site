@@ -21,6 +21,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
  *  pickLabel(item), canPick(item), onPick(item) — return false from onPick to keep the drawer open
  *  fav: { has(key), toggle(key) → on } — a ☆ on every row and in the detail pane (favorite feats); chips can
  *    have a count(items) for a live number in their label, and empty: text for when that chip shows nothing
+ *  query: text to start the search with
+ *  hidden: { items: [{ name }], what, onShow(query) } — options left out of the list (uncommon and rare ones): a line at the
+ *    end says how many (that match the search) with a button to show them
  *  custom(body, api) — render custom content instead of a list
  *  db (for rules text), onClose
  */
@@ -135,6 +138,13 @@ export function openDrawer(opts) {
         if (n) html += `<button type="button" class="dr-more" data-goto="${esc(c.id)}">${n} in ${esc(c.label.replace(/ · \d+$/, ''))} — show</button>`;
       }
     }
+    // Uncommon and rare options the builder leaves out: say so, so nobody thinks the list is all there is.
+    if (o.hidden && o.hidden.items.length) {
+      const q = st.q.trim().toLowerCase();
+      const n = o.hidden.items.filter((x) => !q || x.name.toLowerCase().includes(q)).length;
+      if (n) html += `<div class="dr-rare"><span>${q ? `${n} uncommon or rare ${n === 1 ? 'match' : 'matches'} hidden` : `${n} uncommon and rare ${esc(o.hidden.what || 'options')} hidden`}<br><span class="muted small">Ask your GM before taking one.</span></span>
+        <button type="button" class="btn small" data-showrare>Show them</button></div>`;
+    }
     const chipNow = o.chips.find((c) => c.id === st.chip);
     const emptyTxt = chipNow && chipNow.empty && !st.q.trim() ? (typeof chipNow.empty === 'function' ? chipNow.empty(o.items, st.unavail) : chipNow.empty) : '';
     listEl.innerHTML = html || (emptyTxt ? `<p class="empty-note">${esc(emptyTxt)}</p>`
@@ -143,6 +153,8 @@ export function openDrawer(opts) {
     const more = $('.dr-more:not([data-goto])', listEl);
     if (more) more.onclick = () => setLvl(st.minLvl, lf.max);
     $$('[data-goto]', listEl).forEach((b) => (b.onclick = () => setChip(b.dataset.goto)));
+    const sr = $('[data-showrare]', listEl);
+    if (sr) sr.onclick = () => { const q = st.q; close(); o.hidden.onShow(q); };
     $$('.dr-item', listEl).forEach((b) => (b.onclick = () => {
       const it = o.items.find((x) => String(x.key) === b.dataset.key);
       if (!it) return;
@@ -199,6 +211,8 @@ export function openDrawer(opts) {
     detailEl.scrollTop = 0;
   };
   if (search) search.oninput = () => { st.q = search.value; draw(); };
+  // Opened again with the search it had (after turning on uncommon and rare options).
+  if (search && typeof o.query === 'string' && o.query) { search.value = o.query; st.q = o.query; }
   function setChip(id) {
     st.chip = id;
     $$('[data-chip]', el).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.chip === id)));

@@ -38,7 +38,6 @@ if (params.get('id')) {
   catch (e) { main.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p><a class="btn" href="index.html">Back</a></div>`; throw e; }
 }
 const build = normalizeBuild(charRec.build);
-if (!charRec.id) build.options.showRare = false;
 // Another device saved this character while this one still held unsent changes: settle it first.
 if (charRec.id && store.conflictFor(charRec.id)) {
   const pick = await askConflict(store.conflictFor(charRec.id));
@@ -112,6 +111,11 @@ function setChoice(key, flag, v) {
   update();
 }
 const showRare = (rec, selected) => build.options.showRare || !rec.rarity || rec.rarity === 'common' || selected;
+/** For a picker: what showRare left out, and a button that turns on uncommon and rare options and opens the picker again. */
+const rareHidden = (list, what, reopen) => build.options.showRare ? null : {
+  items: list.filter((r) => !showRare(r, false)).map((r) => ({ name: r.name })), what,
+  onShow: (q) => { build.options.showRare = true; update(); toast('Uncommon and rare options are on for this character (Details › Table options).', 'ok'); setTimeout(() => reopen(q), 200); },
+};
 
 // ------------------------------------------------------------------ routing
 // '#level-N' shows the planner (all levels one under another) scrolled to level N.
@@ -297,10 +301,11 @@ function act(a) {
   else if (a.t === 'spelleditor') openSpellEditor(a);
   else if (a.t === 'spellpick') pickChooseOne(a.key);
 }
-function pickAncestry() {
+function pickAncestry(q) {
   const items = db.list('ancestries').filter((r) => showRare(r, r.slug === build.ancestry)).map((r) => ({ key: r.slug, name: r.name, rarity: r.rarity, rec: r, badge: rarityBadge(r), meta: esc(`${r.hp} HP · ${titleCase(r.size)} · ${r.speed} ft`) }));
   openDrawer({
     title: 'Ancestry', subtitle: `${items.length} ancestries`, db, items, selected: build.ancestry,
+    hidden: rareHidden(db.list('ancestries'), 'ancestries', pickAncestry), query: q,
     detail: (it) => { const r = it.rec; return recDetail(r, `<div class="facts">${fact('Hit points', r.hp)}${fact('Size', esc(titleCase(r.size)))}${fact('Speed', r.speed + ' ft')}${fact('Vision', esc(titleCase(r.vision)))}
       ${fact('Boosts', esc(r.boosts.filter((b) => b.length).map((b) => (b.length === 1 ? ATTR_NAMES[b[0]] : 'Free')).join(', ')))}${r.flaws.some((f) => f.length === 1) ? fact('Flaw', esc(r.flaws.filter((f) => f.length === 1).map((f) => ATTR_NAMES[f[0]]).join(', '))) : ''}
       ${fact('Languages', esc(r.languages.map(titleCase).join(', ')) + (r.addLanguageCount ? ` +${r.addLanguageCount}` : ''))}</div>`); },
@@ -315,30 +320,33 @@ function pickAncestry() {
     },
   });
 }
-function pickHeritage() {
+function pickHeritage(q) {
   if (!build.ancestry) { pickAncestry(); return; }
   const anc = db.get('@ancestries/' + build.ancestry);
   const items = db.list('heritages').filter((h) => (h.ancestry === build.ancestry || !h.ancestry) && showRare(h, h.slug === build.heritage))
     .sort((a, b) => (!!a.ancestry === !!b.ancestry ? a.name.localeCompare(b.name) : a.ancestry ? -1 : 1))
     .map((h) => ({ key: h.slug, name: h.name, rarity: h.rarity, rec: h, badge: rarityBadge(h), group: h.ancestry ? anc.name + ' heritages' : 'Versatile heritages' }));
   openDrawer({ title: 'Heritage', subtitle: esc(anc.name), db, items, selected: build.heritage, detail: (it) => recDetail(it.rec), textRef: (it) => refOf(it.rec),
+    hidden: rareHidden(db.list('heritages').filter((h) => h.ancestry === build.ancestry || !h.ancestry), 'heritages', pickHeritage), query: q,
     onPick: (it) => { build.heritage = it.key; update(); } });
 }
-function pickBackground() {
+function pickBackground(q) {
   const items = db.list('backgrounds').filter((r) => showRare(r, r.slug === build.background)).map((r) => ({ key: r.slug, name: r.name, rarity: r.rarity, rec: r, badge: rarityBadge(r),
     meta: esc([...r.skills.map(titleCase), ...r.lore].join(', ')) }));
   openDrawer({
     title: 'Background', subtitle: `${items.length} backgrounds`, db, items, selected: build.background,
+    hidden: rareHidden(db.list('backgrounds'), 'backgrounds', pickBackground), query: q,
     detail: (it) => { const r = it.rec; return recDetail(r, `<div class="facts">${fact('Boosts', esc(r.boosts.filter((b) => b.length).map((b) => (b.length >= 6 ? 'Free' : b.map((x) => ATTR_NAMES[x]).join(' or '))).join(' · ')))}
       ${fact('Trained in', esc([...r.skills.map(titleCase), ...r.lore].join(', ') || '—'))}${r.items.length ? fact('Feat', r.items.map((i) => `<a class="ref" data-ref="${esc(i.ref.slice(1))}">${esc(i.name)}</a>`).join(', ')) : ''}</div>`); },
     textRef: (it) => refOf(it.rec), onPick: (it) => { build.background = it.key; build.boosts.background = []; update(); },
   });
 }
-function pickClass() {
+function pickClass(q) {
   const items = db.list('classes').filter((r) => showRare(r, r.slug === build.class)).map((r) => ({ key: r.slug, name: r.name, rarity: r.rarity, rec: r, badge: rarityBadge(r),
     meta: esc(`${r.hp} HP · ${r.keyAbility.map((a) => a.toUpperCase()).join('/') || 'key from subclass'}${CASTERS[r.slug] ? ' · ' + (CASTERS[r.slug].type) + ' caster' : ''}`) }));
   openDrawer({
     title: 'Class', subtitle: `${items.length} classes`, db, items, selected: build.class,
+    hidden: rareHidden(db.list('classes'), 'classes', pickClass), query: q,
     detail: (it) => { const r = it.rec; return recDetail(r, `<div class="facts">${fact('Hit points', r.hp + ' + Con')}${fact('Key attribute', esc(r.keyAbility.map((a) => ATTR_NAMES[a]).join(' or ') || 'From subclass'))}
       ${fact('Perception', RANKS[r.perception])}${fact('Fortitude', RANKS[r.saves.fortitude])}${fact('Reflex', RANKS[r.saves.reflex])}${fact('Will', RANKS[r.saves.will])}
       ${fact('Skills', esc(r.trainedSkills.map(titleCase).join(', ') || '—') + ` + ${r.additionalSkills} + Int`)}${r.spellcasting ? fact('Spellcasting', RANKS[r.spellcasting] + (CASTERS[r.slug] ? ' · ' + CASTERS[r.slug].type : '')) : ''}</div>

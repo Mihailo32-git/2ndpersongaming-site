@@ -1463,6 +1463,10 @@ html[data-theme="light"] .gm-enc-top .gm-enc-name:hover, html[data-theme="light"
 .stat-foot { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .stat-foot .alt-attr-btn { margin: 0 0 0 auto; }
 .tl-btn { min-height: 32px; color: var(--muted); }
+/* Pickers: the uncommon and rare options left out, with a way to show them */
+.dr-rare { display: flex; align-items: center; gap: 12px; margin: 10px 12px 14px; padding: 12px 14px; border: 1px dashed var(--line2); border-radius: 12px; font-size: 14px; }
+.dr-rare > span { flex: 1; min-width: 0; }
+.dr-rare .btn { flex: 0 0 auto; }
 .hero-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tl-btn:hover, .tl-btn[aria-expanded="true"] { color: var(--accent); }
 .tl-panel { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
