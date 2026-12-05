@@ -194,30 +194,40 @@ export function wireRefs(db, root, m = null, currentRef = null) {
 }
 
 // Number pad for hit points (GM screen creatures, the sheet's pinned HP strip): big keys, quick +1/+5/+10/+20.
+// The number is a text field too: type it on a keyboard, or tap it for a phone's own keyboard. Damage adds up as you go:
+// "8+5+3" applies 16.
 export function hpPad(target, mode, onApply) {
   const titles = { dmg: 'Damage', heal: 'Heal', temp: 'Temp HP', init: 'Initiative' };
   const go = { dmg: 'Apply damage', heal: 'Heal', temp: 'Set temp HP', init: 'Set initiative' };
-  let val = '';
-  // A keyboard works too (tablets with one, desktops): digits, Backspace, Enter.
+  // On a touch screen the phone keyboard would cover the keys: the field waits for a tap there.
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  let inp, sum;
+  const clean = (v) => String(v).replace(/[^0-9+]/g, '').replace(/\+{2,}/g, '+').replace(/^\+/, '').replace(/(^|\+)0+(?=\d)/g, '$1').slice(0, 24);
+  const total = () => inp.value.split('+').reduce((a, x) => a + (Number(x) || 0), 0);
+  const show = () => { sum.textContent = /\d\+\d/.test(inp.value) ? '= ' + total() : ''; };
+  const set = (v) => { inp.value = clean(v); show(); if (!touch) inp.focus(); };
+  const apply = () => { const n = total(); m.close(); if (n || mode === 'init') onApply(n); };
+  // Keys typed while a pad button has the focus still go to the number.
   const key = (e) => {
-    if (/^[0-9]$/.test(e.key)) { val = (val + e.key).replace(/^0+/, '').slice(0, 4); draw(); }
-    else if (e.key === 'Backspace') { val = val.slice(0, -1); draw(); }
+    if (e.target === inp || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9+]$/.test(e.key)) { e.preventDefault(); set(inp.value + e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); set(inp.value.slice(0, -1)); }
     else if (e.key === 'Enter') { e.preventDefault(); apply(); }
   };
   const m = modal(`${titles[mode]}: ${target}`, { cls: 'hp-pad', onClose: () => document.removeEventListener('keydown', key) });
-  const all = (s) => [...m.body.querySelectorAll(s)];
-  const apply = () => { const n = Number(val) || 0; m.close(); if (n || mode === 'init') onApply(n); };
-  const draw = () => {
-    m.body.innerHTML = `<div class="pad-val ${mode}">${val || '0'}</div>
-      <div class="pad-keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'].map((k) => `<button type="button" class="pad-k" data-k="${k}">${k}</button>`).join('')}</div>
-      ${mode === 'init' ? '<div class="pad-quick"></div>' : `<div class="pad-quick">${[1, 5, 10, 20].map((n) => `<button type="button" class="chip-btn" data-q="${n}">+${n}</button>`).join('')}</div>`}
-      <button type="button" class="btn ${mode === 'dmg' ? 'danger' : 'primary'} pad-go">${go[mode]}</button>`;
-    all('.pad-k').forEach((b) => (b.onclick = () => { const k = b.dataset.k; val = k === 'C' ? '' : k === '⌫' ? val.slice(0, -1) : (val + k).replace(/^0+/, '').slice(0, 4); draw(); }));
-    all('[data-q]').forEach((b) => (b.onclick = () => { val = String((Number(val) || 0) + Number(b.dataset.q)); draw(); }));
-    m.body.querySelector('.pad-go').onclick = apply;
-  };
+  const all = (q) => [...m.body.querySelectorAll(q)];
+  m.body.innerHTML = `<div class="pad-top"><input class="pad-val ${mode}" type="text" inputmode="${mode === 'init' ? 'numeric' : 'tel'}" enterkeyhint="done" autocomplete="off" placeholder="0" maxlength="24" aria-label="${titles[mode]}"><span class="pad-sum" aria-live="polite"></span></div>
+    <div class="pad-keys">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 'C', 0, '⌫'].map((k) => `<button type="button" class="pad-k" data-k="${k}">${k}</button>`).join('')}</div>
+    ${mode === 'init' ? '<div class="pad-quick"></div>' : `<div class="pad-quick">${[1, 5, 10, 20].map((n) => `<button type="button" class="chip-btn" data-q="${n}">+${n}</button>`).join('')}</div>`}
+    <button type="button" class="btn ${mode === 'dmg' ? 'danger' : 'primary'} pad-go">${go[mode]}</button>`;
+  inp = m.body.querySelector('.pad-val'); sum = m.body.querySelector('.pad-sum');
+  inp.oninput = () => { const c = clean(inp.value); if (c !== inp.value) inp.value = c; show(); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } };
+  all('.pad-k').forEach((b) => (b.onclick = () => { const k = b.dataset.k; set(k === 'C' ? '' : k === '⌫' ? inp.value.slice(0, -1) : inp.value + k); }));
+  all('[data-q]').forEach((b) => (b.onclick = () => set(String(total() + Number(b.dataset.q)))));
+  m.body.querySelector('.pad-go').onclick = apply;
   document.addEventListener('keydown', key);
-  draw();
+  if (!touch) setTimeout(() => inp.focus(), 0);
   return m;
 }
 

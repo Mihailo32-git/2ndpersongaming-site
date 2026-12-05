@@ -1040,8 +1040,9 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
 /* ============================================================ GM screen */
 .gm-wrap { max-width: none; }
 .gm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-@media (min-width: 1000px) { .gm-grid { grid-template-columns: 240px minmax(0, 1fr) minmax(330px, 400px); align-items: start; } }
-@media (min-width: 1000px) and (max-width: 1250px) { .gm-grid { grid-template-columns: 220px minmax(0, 1fr) 360px; } }
+/* The statblock gets the room: the encounter list in the middle needs less than it used to have. */
+@media (min-width: 1000px) { .gm-grid { grid-template-columns: 240px minmax(0, 1fr) minmax(420px, .8fr); align-items: start; } }
+@media (min-width: 1000px) and (max-width: 1250px) { .gm-grid { grid-template-columns: 200px minmax(0, 1fr) minmax(380px, .85fr); } }
 .gm-col { margin: 0; min-width: 0; }
 @media (min-width: 1000px) { .gm-col { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow: auto; } }
 .gm-pc { display: block; width: 100%; text-align: left; font: inherit; color: inherit; padding: 10px; margin-top: 8px; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--glass-line); cursor: pointer; }
@@ -1150,8 +1151,13 @@ span.eff-pick { padding: 0 2px; }
 .best-n { font-family: var(--mono); color: var(--accent); font-weight: 700; }
 .cond-pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .hp-pad .modal-body, .modal.hp-pad .modal-body { max-width: 340px; margin: 0 auto; }
-.pad-val { font-family: var(--mono); font-size: 40px; font-weight: 700; text-align: center; padding: 6px; border-radius: 12px; background: var(--glass-2); margin-bottom: 10px; }
-.pad-val.dmg { color: var(--bad); } .pad-val.heal { color: var(--ok); } .pad-val.temp { color: var(--accent); }
+/* The number: a field you can type in (and tap for a phone's keyboard) */
+.pad-top { position: relative; margin-bottom: 10px; }
+.modal.hp-pad input.pad-val { display: block; width: 100%; min-height: 0; line-height: 1.2; font-family: var(--mono); font-size: 40px; font-weight: 700; text-align: center; padding: 6px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-2); color: var(--ink); caret-color: currentColor; }
+.modal.hp-pad input.pad-val:focus { outline: none; border-color: currentColor; box-shadow: none; }
+.modal.hp-pad input.pad-val::placeholder { color: inherit; opacity: .45; }
+.pad-sum { position: absolute; right: 12px; bottom: 6px; font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--muted); pointer-events: none; }
+.modal.hp-pad input.pad-val.dmg { color: var(--bad); } .modal.hp-pad input.pad-val.heal { color: var(--ok); } .modal.hp-pad input.pad-val.temp { color: var(--accent); }
 .pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pad-k { font: inherit; font-size: 22px; font-weight: 600; min-height: 56px; border-radius: 12px; border: 1px solid var(--glass-line2); background: var(--glass-2); color: var(--ink); cursor: pointer; }
 .pad-k:active { background: var(--glass-3); }
@@ -1718,7 +1724,7 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
   .modal.hp-pad { width: min(580px, calc(100vw - 24px)); }
   .modal.hp-pad header { padding: 8px 14px; }
   .hp-pad .modal-body, .modal.hp-pad .modal-body { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; column-gap: 14px; padding: 10px 14px; }
-  .hp-pad .pad-val { grid-column: 1; grid-row: 1; margin-bottom: 0; }
+  .hp-pad .pad-top { grid-column: 1; grid-row: 1; margin-bottom: 0; }
   .hp-pad .pad-quick { grid-column: 1; grid-row: 2; flex-wrap: wrap; }
   .hp-pad .pad-go { grid-column: 1; grid-row: 3; align-self: end; }
   .hp-pad .pad-keys { grid-column: 2; grid-row: 1 / 4; gap: 6px; }
