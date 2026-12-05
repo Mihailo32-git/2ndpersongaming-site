@@ -519,7 +519,7 @@ function setAdj(c, adj) {
 // The order is a list of keys: a creature's id, or "pc:" + the character's id.
 const d20 = () => { const a = new Uint32Array(1); (window.crypto || window.msCrypto).getRandomValues(a); return 1 + (a[0] % 20); };
 const pcKey = (p) => 'pc:' + p.rec.id;
-const crPer = (c) => (c.per ?? crIndex(c.slug)?.per ?? 0) + adjMod(c.adj);
+const crPer = (c) => (c.per ?? crIndex(c.slug)?.per ?? 0) + adjMod(c.adj) + crStat(crCondMods(c), D_PER).total;
 function who(key) {
   if (String(key).startsWith('pc:')) {
     const p = party.find((x) => pcKey(x) === key);
@@ -723,14 +723,14 @@ async function openEncounters() {
 
 function crRow(c) {
   const cb = enc.combat;
-  const ac = c.ac + adjMod(c.adj);
+  const acR = crStat(crCondMods(c), D_AC), ac = c.ac + adjMod(c.adj) + acR.total;
   const turn = cb && cb.turn === c.id;
   return `<div class="gm-cr ${enc.sel === c.id ? 'sel' : ''} ${c.hp <= 0 ? 'down' : ''} ${turn ? 'turn' : ''}" data-cr="${c.id}">
     ${cb ? `<button type="button" class="gm-init" data-init="${esc(c.id)}" title="Initiative (tap to change)">${cb.init[c.id] ?? '–'}</button>` : ''}
     <span class="gm-lvl" title="Level">${adjLevel(c.level, c.adj)}</span>
     <div class="gm-cr-main"><div class="gm-cr-name">${turn ? '<span class="gm-now">▶</span> ' : ''}<b>${esc(c.name)}</b> <span class="gm-tag">${esc(c.tag)}</span>${c.adj !== 'normal' ? `<span class="badge ${c.adj === 'elite' ? 'elite' : 'weak'}">${c.adj}</span>` : ''}</div>
-      ${bar(c.hp, c.max, c.temp)}
-      <div class="gm-cr-sub"><span class="mono"><b>${c.hp}</b>/${c.max}${c.temp ? ` <span class="gm-temp">+${c.temp}</span>` : ''}</span><span>AC <b>${ac}</b></span>${condChips(c.conditions)}${c.hp <= 0 ? '<span class="gm-cond bad">Defeated</span>' : ''}</div></div>
+      ${bar(c.hp, maxOf(c), c.temp)}
+      <div class="gm-cr-sub"><span class="mono"><b>${c.hp}</b>/${maxOf(c)}${c.temp ? ` <span class="gm-temp">+${c.temp}</span>` : ''}</span><span>AC <b class="${acR.total ? 'cn-low' : ''}" ${acR.total ? `title="${esc(`${ac - acR.total} without conditions · ${acR.used.map((m) => m.label + ': ' + signed(m.value)).join(' · ')}`)}"` : ''}>${ac}</b></span>${condChips(c.conditions)}${c.hp <= 0 ? '<span class="gm-cond bad">Defeated</span>' : ''}</div></div>
     <div class="gm-cr-acts"><button type="button" class="btn small danger" data-hp="dmg" aria-label="Damage">−</button><button type="button" class="btn small" data-hp="heal" aria-label="Heal">+</button></div>
   </div>`;
 }
@@ -787,6 +787,53 @@ function encounterHtml() {
     <div class="gm-list">${enc.list.map(crRow).join('') || `<div class="inv-empty"><span>No creatures yet. Tap <b>+ Add creatures</b> to search the bestiary.</span></div>`}</div>`}`;
 }
 
+// ------------------------------------------------------------------ conditions on creatures
+// Foundry's condition rules (FlatModifier with selectors) on a creature's numbers, with the conditions a condition brings
+// along (prone and grabbed: off-guard; unconscious: blinded, off-guard and prone).
+const CR_SKILL_ATTR = { acrobatics: 'dex', arcana: 'int', athletics: 'str', crafting: 'int', deception: 'cha', diplomacy: 'cha', intimidation: 'cha', medicine: 'wis',
+  nature: 'wis', occultism: 'int', performance: 'cha', religion: 'wis', society: 'int', stealth: 'dex', survival: 'wis', thievery: 'dex' };
+function crCondMods(c) {
+  const out = [], seen = new Set();
+  const add = (slug, value, via) => {
+    if (seen.has(slug)) return;
+    seen.add(slug);
+    const rec = db.get('@conditions/' + slug); if (!rec) return;
+    const name = rec.name + (value ? ' ' + value : '');
+    for (const r of rec.rules || []) {
+      if (r.key === 'FlatModifier' && !r.predicate && r.selector !== 'hp') {
+        const v = typeof r.value === 'number' ? r.value : /badge\.value/.test(String(r.value)) ? -(value || 1) : Number(r.value) || 0;
+        if (v) out.push({ sel: [].concat(r.selector), type: r.type || 'untyped', value: v, label: via ? `${rec.name} (from ${via})` : name });
+      } else if (r.key === 'GrantItem' && typeof r.uuid === 'string' && r.uuid.startsWith('@conditions/')) add(r.uuid.slice(12), 0, name);
+    }
+  };
+  for (const x of c.conditions || []) add(x.slug, x.value, '');
+  return out;
+}
+/** The penalties that reach a number with these domains: the worst status one, the worst circumstance one, all untyped. */
+function crStat(mods, domains) {
+  const worst = {}, used = [];
+  let total = 0;
+  for (const m of mods) {
+    if (!m.sel.some((x) => domains.includes(x))) continue;
+    if (m.type === 'untyped') { total += m.value; used.push(m); } else if (!worst[m.type] || m.value < worst[m.type].value) worst[m.type] = m;
+  }
+  for (const m of Object.values(worst)) { total += m.value; used.push(m); }
+  return { total, used };
+}
+const D_AC = ['all', 'ac', 'dex-based'], D_PER = ['all', 'perception', 'wis-based'];
+const D_SAVE = { fortitude: 'con', reflex: 'dex', will: 'wis' };
+const saveDomains = (s) => ['all', 'saving-throw', s, D_SAVE[s] + '-based'];
+/** Drained: max HP down by level (at least 1) times the value. */
+const drainLoss = (c) => { const d = (c.conditions || []).find((x) => x.slug === 'drained'); return d ? Math.max(1, adjLevel(c.level, c.adj)) * (d.value || 1) : 0; };
+const maxOf = (c) => Math.max(1, c.max - drainLoss(c));
+const crAc = (c) => c.ac + adjMod(c.adj) + crStat(crCondMods(c), D_AC).total;
+/** A number a condition changed: red, and tap or hover for why. */
+function condNum(v, base, r, fmt = signed) {
+  if (!r.total) return fmt(v);
+  const why = `${fmt(base)} without conditions · ${r.used.map((m) => `${m.label}: ${signed(m.value)}`).join(' · ')}`;
+  return `<span class="sb-cn" tabindex="0" role="button" data-why="${esc(why)}" title="${esc(why)}">${fmt(v)}</span>`;
+}
+
 // ------------------------------------------------------------------ statblock
 const glyph = (a) => (a.type === 'reaction' ? '⟲' : a.type === 'free' ? '◇' : a.type === 'action' ? '◆'.repeat(a.actions || 1) : '');
 // preview: from the bestiary, before the creature is in the encounter (no HP tracking or adjustments).
@@ -796,7 +843,15 @@ function statblockHtml(sb, c, preview = false) {
   const traits = sb.traits || [];
   const rk = (DC_BY_LEVEL[Math.max(0, Math.min(25, lvl + 1))] || 14) + (RARITY_DC[sb.rarity] || 0);
   const rkSkills = [...new Set(traits.map((t) => RK_SKILLS[t]).filter(Boolean).join(', ').split(', '))].filter(Boolean).join(', ') || 'Lore';
-  const dmg = (d) => (k ? d.replace(/^(\d+d\d+)([+-]\d+)?/, (m, dice, b) => { const v = Number(b || 0) + k; return dice + (v ? (v > 0 ? '+' : '') + v : ''); }) : d);
+  const dmg = (d, extra = 0) => (k + extra ? d.replace(/^(\d+d\d+)([+-]\d+)?/, (m, dice, b) => { const v = Number(b || 0) + k + extra; return dice + (v ? (v > 0 ? '+' : '') + v : ''); }) : d);
+  // Conditions (frightened, off-guard, clumsy…) on each number, with Weak/Elite's k.
+  const cm = preview ? [] : crCondMods(c);
+  const N = (base, domains, fmt = signed) => { const r = crStat(cm, domains); return condNum(base + k + r.total, base + k, r, fmt); };
+  const plain = (v) => String(v);
+  const strikeAttr = (s) => (s.ranged ? 'dex' : (s.traits || []).includes('finesse') && (sb.attrs?.dex || 0) > (sb.attrs?.str || 0) ? 'dex' : 'str');
+  const mental = ['int', 'wis', 'cha'].reduce((a, b) => ((sb.attrs?.[b] || 0) > (sb.attrs?.[a] || 0) ? b : a), 'cha');
+  const skillDomains = (name) => { const slug = name.toLowerCase().split(' ')[0]; const lore = /lore\b/i.test(name); return ['all', 'skill-check', lore ? 'lore' : slug, (lore ? 'int' : CR_SKILL_ATTR[slug] || 'int') + '-based']; };
+  const strikeDmg = (s) => { if (strikeAttr(s) !== 'str' || s.ranged) return esc(dmg(s.damage || '')); const r = crStat(cm, ['str-damage']); const t = esc(dmg(s.damage || '', r.total)); return r.total ? `<span class="sb-cn" tabindex="0" role="button" data-why="${esc(r.used.map((m) => `${m.label}: ${signed(m.value)} damage`).join(' · '))}">${t}</span>` : t; };
   const line = (label, v) => (v ? `<p><b>${label}</b> ${v}</p>` : '');
   const defs = (list) => list.map((x) => esc(titleCase(x.type)) + (x.value ? ' ' + x.value : '') + (x.except?.length ? ` (except ${esc(x.except.join(', '))})` : '')).join(', ');
   const abil = (a) => `<div class="sb-abil"><b>${esc(a.name)}</b> ${glyph(a) ? `<span class="glyph">${glyph(a)}</span>` : ''}${a.traits?.length ? ` <span class="muted small">(${esc(a.traits.join(', '))})</span>` : ''}<div class="sb-desc">${a.desc || ''}</div></div>`;
@@ -808,25 +863,25 @@ function statblockHtml(sb, c, preview = false) {
     <div class="sb-traits">${traitChips([SIZES[sb.size] ? sb.size : null, ...traits].filter(Boolean).map((t) => (SIZES[t] ? SIZES[t].toLowerCase() : t)), sb.rarity)}</div>
     <div class="sb-rk"><span>Recall Knowledge</span><b>DC ${rk}</b><span class="muted">${esc(rkSkills)}</span></div>
     ${preview ? '' : `<div class="sb-hp">
-      <div class="gm-big"><b>${c.hp}</b><span>/ ${c.max} HP</span>${c.temp ? `<span class="gm-temp">+${c.temp} temp</span>` : ''}</div>${bar(c.hp, c.max, c.temp)}
+      <div class="gm-big"><b>${c.hp}</b><span>/ ${maxOf(c)} HP</span>${c.temp ? `<span class="gm-temp">+${c.temp} temp</span>` : ''}</div>${bar(c.hp, maxOf(c), c.temp)}
       <div class="row sb-hp-btns"><button type="button" class="btn danger" data-hp="dmg">Damage</button><button type="button" class="btn" data-hp="heal">Heal</button><button type="button" class="btn" data-hp="temp">Temp</button><button type="button" class="btn ghost" data-addcond>+ Condition</button></div>
-      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x, i) => `<button type="button" class="gm-cond" data-rmcond="${i}">${esc(db.get('@conditions/' + x.slug)?.name || x.slug)}${x.value ? ' ' + x.value : ''} ✕</button>`).join('')}</div>` : ''}
+      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x) => condChip(x)).join('')}</div>` : ''}
     </div>`}
     <div class="sb-body">
-      ${line('Perception', `${signed(sb.perception + k)}${sb.senses?.length ? '; ' + esc(sb.senses.join(', ')) : ''}${sb.perceptionNote ? ' (' + esc(sb.perceptionNote) + ')' : ''}`)}
+      ${line('Perception', `${N(sb.perception, D_PER)}${sb.senses?.length ? '; ' + esc(sb.senses.join(', ')) : ''}${sb.perceptionNote ? ' (' + esc(sb.perceptionNote) + ')' : ''}`)}
       ${line('Languages', esc((sb.languages || []).join(', ')) + (sb.languageNote ? '; ' + esc(sb.languageNote) : ''))}
-      ${line('Skills', Object.entries(sb.skills || {}).map(([s, v]) => `${esc(s)} ${signed(v + k)}`).join(', '))}
+      ${line('Skills', Object.entries(sb.skills || {}).map(([s, v]) => `${esc(s)} ${N(v, skillDomains(s))}`).join(', '))}
       <p class="sb-attrs">${['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => `<span><b>${titleCase(a)}</b> ${signed(sb.attrs?.[a] || 0)}</span>`).join('')}</p>
       ${line('Items', esc((sb.gear || []).join(', ')))}
       ${by('interaction').map(abil).join('')}
       <hr>
-      <p><b>AC</b> ${sb.ac + k}${sb.acNote ? ' (' + esc(sb.acNote) + ')' : ''}; <b>Fort</b> ${signed(saves.fortitude + k)}, <b>Ref</b> ${signed(saves.reflex + k)}, <b>Will</b> ${signed(saves.will + k)}${sb.saveNote ? '; ' + esc(sb.saveNote) : ''}</p>
-      <p><b>HP</b> ${preview ? sb.hp : c.max}${sb.hpNote ? ', ' + esc(sb.hpNote) : ''}${sb.hardness ? `; <b>Hardness</b> ${sb.hardness}` : ''}${sb.immunities?.length ? `; <b>Immunities</b> ${defs(sb.immunities)}` : ''}${sb.weaknesses?.length ? `; <b>Weaknesses</b> ${defs(sb.weaknesses)}` : ''}${sb.resistances?.length ? `; <b>Resistances</b> ${defs(sb.resistances)}` : ''}</p>
+      <p><b>AC</b> ${N(sb.ac, D_AC, plain)}${sb.acNote ? ' (' + esc(sb.acNote) + ')' : ''}; <b>Fort</b> ${N(saves.fortitude, saveDomains('fortitude'))}, <b>Ref</b> ${N(saves.reflex, saveDomains('reflex'))}, <b>Will</b> ${N(saves.will, saveDomains('will'))}${sb.saveNote ? '; ' + esc(sb.saveNote) : ''}</p>
+      <p><b>HP</b> ${preview ? sb.hp : drainLoss(c) ? `<span class="sb-cn" tabindex="0" role="button" data-why="${esc(`${c.max} without conditions · Drained: −${drainLoss(c)} max HP`)}">${maxOf(c)}</span>` : c.max}${sb.hpNote ? ', ' + esc(sb.hpNote) : ''}${sb.hardness ? `; <b>Hardness</b> ${sb.hardness}` : ''}${sb.immunities?.length ? `; <b>Immunities</b> ${defs(sb.immunities)}` : ''}${sb.weaknesses?.length ? `; <b>Weaknesses</b> ${defs(sb.weaknesses)}` : ''}${sb.resistances?.length ? `; <b>Resistances</b> ${defs(sb.resistances)}` : ''}</p>
       ${by('defensive').map(abil).join('')}
       <hr>
       <p><b>Speed</b> ${sb.speed} feet${sb.speeds?.length ? ', ' + esc(sb.speeds.join(', ')) : ''}</p>
-      ${(sb.strikes || []).map((s) => `<p class="sb-strike"><b>${s.ranged ? 'Ranged' : 'Melee'}</b> <span class="glyph">◆</span> ${esc(s.name)} ${signed(s.bonus + k)}${s.traits?.length ? ` <span class="muted">(${s.traits.map((t) => traitLink(t, false, db.traits)).join(', ')}${s.range ? `, range ${s.range} ft` : ''})</span>` : ''}, <b>Damage</b> ${esc(dmg(s.damage || ''))}${s.effects?.length ? ' plus ' + esc(s.effects.join(', ')) : ''}</p>`).join('')}
-      ${(sb.spellcasting || []).map((e) => `<p class="sb-spells"><b>${esc(e.name)}</b> ${e.dc ? `DC ${e.dc + k}` : ''}${e.atk ? `, attack ${signed(e.atk + k)}` : ''}; ${Object.entries(e.ranks || {}).sort((a, b) => Number(b[0]) - Number(a[0])).map(([r, list]) => `<b>${r === '0' ? `Cantrips (${ordinal(e.cantripRank)})` : ordinal(r)}</b> ${list.map((x) => (x.r ? `<a class="ref" data-ref="${esc(x.r)}">${esc(x.n)}</a>` : esc(x.n))).join(', ')}`).join('; ')}</p>`).join('')}
+      ${(sb.strikes || []).map((s) => `<p class="sb-strike"><b>${s.ranged ? 'Ranged' : 'Melee'}</b> <span class="glyph">◆</span> ${esc(s.name)} ${N(s.bonus, ['all', 'attack-roll', 'attack', 'strike-attack-roll', strikeAttr(s) + '-based'])}${s.traits?.length ? ` <span class="muted">(${s.traits.map((t) => traitLink(t, false, db.traits)).join(', ')}${s.range ? `, range ${s.range} ft` : ''})</span>` : ''}, <b>Damage</b> ${strikeDmg(s)}${s.effects?.length ? ' plus ' + esc(s.effects.join(', ')) : ''}</p>`).join('')}
+      ${(sb.spellcasting || []).map((e) => `<p class="sb-spells"><b>${esc(e.name)}</b> ${e.dc ? `DC ${N(e.dc, ['all', 'spell-dc', mental + '-based'], plain)}` : ''}${e.atk ? `, attack ${N(e.atk, ['all', 'attack-roll', 'spell-attack-roll', mental + '-based'])}` : ''}; ${Object.entries(e.ranks || {}).sort((a, b) => Number(b[0]) - Number(a[0])).map(([r, list]) => `<b>${r === '0' ? `Cantrips (${ordinal(e.cantripRank)})` : ordinal(r)}</b> ${list.map((x) => (x.r ? `<a class="ref" data-ref="${esc(x.r)}">${esc(x.n)}</a>` : esc(x.n))).join(', ')}`).join('; ')}</p>`).join('')}
       ${by('offensive').map(abil).join('')}
       ${sb.blurb ? `<details class="sb-lore"><summary>About</summary><p>${esc(sb.blurb)}</p></details>` : ''}
       <p class="muted small">${esc(sb.src || '')}</p>
@@ -836,7 +891,7 @@ function statblockHtml(sb, c, preview = false) {
 // ------------------------------------------------------------------ number pad (big buttons for tablets)
 function applyHp(c, mode, n) {
   if (mode === 'dmg') { const t = Math.min(c.temp, n); c.temp -= t; c.hp = Math.max(0, c.hp - (n - t)); }
-  else if (mode === 'heal') c.hp = Math.min(c.max, c.hp + n);
+  else if (mode === 'heal') c.hp = Math.min(maxOf(c), c.hp + n);
   else c.temp = Math.max(c.temp, n);
   save(); render();
 }
@@ -1035,17 +1090,36 @@ function openBestiary() {
   drawChips(); drawList();
 }
 
+// Conditions with a value (frightened 2): picked with their value, and raised or lowered on the chip itself.
+const VALUED = ['frightened', 'sickened', 'clumsy', 'drained', 'enfeebled', 'stupefied', 'slowed', 'stunned', 'doomed', 'dying', 'wounded'];
+const condName = (slug) => db.get('@conditions/' + slug)?.name || titleCase(slug);
+/** Set a creature's condition: value 0 takes a valued one off. Drained takes the HP it removes from the maximum (level ×
+ *  value) off current HP as well. */
+function setCond(c, slug, value) {
+  const before = drainLoss(c);
+  const i = c.conditions.findIndex((x) => x.slug === slug);
+  const valued = VALUED.includes(slug);
+  if (valued && value <= 0) { if (i >= 0) c.conditions.splice(i, 1); }
+  else if (i >= 0) c.conditions[i].value = valued ? value : 0;
+  else c.conditions.push({ slug, value: valued ? value : 0 });
+  if (drainLoss(c) > before) c.hp = Math.max(0, Math.min(maxOf(c), c.hp - (drainLoss(c) - before)));
+  save(); render();
+}
+function condChip(x) {
+  const name = condName(x.slug);
+  if (!VALUED.includes(x.slug)) return `<span class="gm-cchip"><span class="gm-cchip-n">${esc(name)}</span><button type="button" data-crm="${esc(x.slug)}" aria-label="Remove ${esc(name)}">✕</button></span>`;
+  return `<span class="gm-cchip"><button type="button" data-cdec="${esc(x.slug)}" aria-label="Lower ${esc(name)}">−</button><span class="gm-cchip-n">${esc(name)} <b>${x.value || 1}</b></span><button type="button" data-cinc="${esc(x.slug)}" aria-label="Raise ${esc(name)}">+</button><button type="button" data-crm="${esc(x.slug)}" aria-label="Remove ${esc(name)}">✕</button></span>`;
+}
 function pickCondition(c) {
-  const m = modal('Add a condition', {});
-  const list = db.list('conditions');
-  m.body.innerHTML = `<div class="cond-pick">${list.map((x) => `<button type="button" class="chip-btn" data-c="${esc(x.slug)}">${esc(x.name)}</button>`).join('')}</div>`;
-  $$('[data-c]', m.body).forEach((b) => (b.onclick = () => {
-    const rec = db.get('@conditions/' + b.dataset.c);
-    const valued = /\b(\d|value)\b/i.test(rec?.name || '') || ['frightened', 'sickened', 'clumsy', 'drained', 'enfeebled', 'stupefied', 'slowed', 'stunned', 'doomed', 'dying', 'wounded'].includes(b.dataset.c);
-    const ex = c.conditions.find((x) => x.slug === b.dataset.c);
-    if (ex) { if (valued) ex.value = (ex.value || 1) + 1; } else c.conditions.push({ slug: b.dataset.c, value: valued ? 1 : 0 });
-    m.close(); save(); render();
-  }));
+  const m = modal('Add a condition', { cls: 'cond-modal' });
+  const list = db.list('conditions').slice().sort((a, b) => a.name.localeCompare(b.name));
+  const cur = (slug) => c.conditions.find((x) => x.slug === slug);
+  m.body.innerHTML = `<h4 class="cond-h">With a value</h4>
+    <div class="cond-vals">${list.filter((x) => VALUED.includes(x.slug)).map((x) => `<div class="cond-vrow"><span>${esc(x.name)}</span><span class="cond-ns">${[1, 2, 3, 4].map((n) => `<button type="button" class="chip-btn ${cur(x.slug)?.value === n ? 'on' : ''}" data-cv="${esc(x.slug)}" data-n="${n}" aria-label="${esc(x.name)} ${n}">${n}</button>`).join('')}</span></div>`).join('')}</div>
+    <h4 class="cond-h">Others</h4>
+    <div class="cond-pick">${list.filter((x) => !VALUED.includes(x.slug)).map((x) => `<button type="button" class="chip-btn ${cur(x.slug) ? 'on' : ''}" data-c="${esc(x.slug)}">${esc(x.name)}</button>`).join('')}</div>`;
+  $$('[data-cv]', m.body).forEach((b) => (b.onclick = () => { m.close(); setCond(c, b.dataset.cv, Number(b.dataset.n)); }));
+  $$('[data-c]', m.body).forEach((b) => (b.onclick = () => { m.close(); setCond(c, b.dataset.c, 1); }));
 }
 
 // ------------------------------------------------------------------ party management
@@ -1198,6 +1272,8 @@ function wireSb(c) {
   $$('[data-adj]', sbEl).forEach((b) => (b.onclick = () => setAdj(c, b.dataset.adj)));
   $$('[data-hp]', sbEl).forEach((b) => (b.onclick = () => hpPad(`${c.name} ${c.tag}`, b.dataset.hp, (n) => applyHp(c, b.dataset.hp, n))));
   const ac = $('[data-addcond]', sbEl); if (ac) ac.onclick = () => pickCondition(c);
+  // A number a condition changed: tap it for why (hover shows it too).
+  $$('.sb-cn', sbEl).forEach((x) => { x.onclick = () => toast(x.dataset.why); x.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toast(x.dataset.why); } }; });
   const rm = $('[data-remove]', sbEl); if (rm) rm.onclick = () => removeCreature(c);
   const ed = $('[data-editcr]', sbEl);
   if (ed) ed.onclick = async () => {
@@ -1207,7 +1283,10 @@ function wireSb(c) {
     const old = c.slug;
     editCreature({ sb, copy: true, label: 'Save and use it here', after: (id) => { for (const x of enc.list) if (x.slug === old) x.slug = HB + id; } });
   };
-  $$('[data-rmcond]', sbEl).forEach((b) => (b.onclick = () => { c.conditions.splice(Number(b.dataset.rmcond), 1); save(); render(); }));
+  const condOf = (slug) => c.conditions.find((x) => x.slug === slug);
+  $$('[data-crm]', sbEl).forEach((b) => (b.onclick = () => { c.conditions = c.conditions.filter((x) => x.slug !== b.dataset.crm); save(); render(); }));
+  $$('[data-cinc]', sbEl).forEach((b) => (b.onclick = () => setCond(c, b.dataset.cinc, (condOf(b.dataset.cinc)?.value || 1) + 1)));
+  $$('[data-cdec]', sbEl).forEach((b) => (b.onclick = () => setCond(c, b.dataset.cdec, (condOf(b.dataset.cdec)?.value || 1) - 1)));
   wireRefs(db, sbEl);
 }
 await initEncounters();

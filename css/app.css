@@ -1150,6 +1150,21 @@ span.eff-pick { padding: 0 2px; }
 .best-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); }
 .best-n { font-family: var(--mono); color: var(--accent); font-weight: 700; }
 .cond-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Condition picker: valued ones with their value; chips on the statblock with − + ✕ */
+.cond-h { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.cond-h:not(:first-child) { margin-top: 16px; }
+.cond-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+.cond-vrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cond-ns { display: flex; gap: 4px; }
+.cond-ns .chip-btn { min-width: 38px; min-height: 38px; padding: 0; justify-content: center; }
+.gm-cchip { display: inline-flex; align-items: center; min-height: 32px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); border: 1px solid #5a4720; font-size: 12px; font-weight: 600; overflow: hidden; }
+.gm-cchip-n { padding: 0 6px; white-space: nowrap; }
+.gm-cchip-n:first-child { padding-left: 10px; }
+.gm-cchip b { font-family: var(--mono); }
+.gm-cchip button { min-width: 32px; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.gm-cchip button:hover { background: rgba(240, 180, 76, .18); }
+.gm-cchip button[data-crm] { font-size: 12px; opacity: .8; }
+html[data-theme="light"] .gm-cchip { border-color: #ecd29b; }
 .hp-pad .modal-body, .modal.hp-pad .modal-body { max-width: 340px; margin: 0 auto; }
 /* The number: a field you can type in (and tap for a phone's keyboard) */
 .pad-top { position: relative; margin-bottom: 10px; }
@@ -1473,6 +1488,9 @@ html[data-theme="light"] .gm-enc-top .gm-enc-name:hover, html[data-theme="light"
 .dr-rare { display: flex; align-items: center; gap: 12px; margin: 10px 12px 14px; padding: 12px 14px; border: 1px dashed var(--line2); border-radius: 12px; font-size: 14px; }
 .dr-rare > span { flex: 1; min-width: 0; }
 .dr-rare .btn { flex: 0 0 auto; }
+/* GM screen: numbers a condition changed (frightened, off-guard, clumsy…) */
+.sb-cn { color: var(--bad); font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.gm-cr-sub .cn-low { color: var(--bad); }
 .hero-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tl-btn:hover, .tl-btn[aria-expanded="true"] { color: var(--accent); }
 .tl-panel { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
