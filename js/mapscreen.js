@@ -97,7 +97,7 @@ const ch = 'BroadcastChannel' in window && partyId ? new BroadcastChannel('pf2e-
 if (ch) {
   ch.onmessage = (e) => {
     const m = e.data || {};
-    if (m.type === 'who') ch.postMessage({ type: 'ready', map: mapId });
+    if (m.type === 'who') { ch.postMessage({ type: 'ready', map: mapId, full: isFullNow() }); hello(); }
     else if (m.type === 'show' && m.map) { lastPush = Date.now(); show(m); }
     else if (m.type === 'view' && page && m.map === page.id) { lastPush = Date.now(); view = m.view; if (ctl) ctl.setView(m.view); }
     else if (m.type === 'card' && page && m.map === page.id) {
@@ -105,23 +105,39 @@ if (ch) {
       if (ctl) { if (cardPin) ctl.openCard(cardPin); else ctl.closeCard(); }
     }
   };
-  ch.postMessage({ type: 'ready', map: mapId });
+  ch.postMessage({ type: 'ready', map: mapId, full: false });
   window.addEventListener('pagehide', () => ch.postMessage({ type: 'bye' }));
 }
 load();
 // Changes made on another device (or with the World page closed) still arrive, a little later.
 setInterval(() => { if (Date.now() - lastPush > 25000 && document.visibilityState === 'visible') load(); }, 30000);
 
-// ---- full screen: browsers only allow it after a click in this window
+// ---- full screen: browsers only allow it after a click, in this window or (Chrome, Edge) handed over by the World page
+// that opened it: a click there passes the right to go full screen to this window (capability delegation).
 const fs = $('.mscreen-fs');
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 // Browser full screen with F11 doesn't count as page full screen, so a window as tall as the screen counts too.
-const syncFs = () => { fs.hidden = isFull() || window.innerHeight >= screen.height - 2 || fs.dataset.tried === '1'; };
+function isFullNow() { return isFull() || window.innerHeight >= screen.height - 2; }
+let wasFull = null;
+const syncFs = () => {
+  fs.hidden = isFullNow() || fs.dataset.tried === '1';
+  // The World page shows its "Full screen on TV" button while this isn't.
+  if (ch && wasFull !== isFullNow()) { wasFull = isFullNow(); ch.postMessage({ type: 'fs', full: wasFull }); }
+};
 window.addEventListener('resize', syncFs);
 const goFull = () => {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (req && !isFull()) { try { const r = req.call(el); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not allowed */ } }
+  if (!req || isFull()) return Promise.resolve(isFull());
+  try { const r = req.call(el); return r && r.then ? r.then(() => true, () => false) : Promise.resolve(isFull()); } catch (e) { return Promise.resolve(false); }
 };
+// The World page that opened this window learns which window it is, so it can hand full screen over later too
+// (after a reload of the World page as well).
+function hello() { try { if (window.opener && !window.opener.closed) window.opener.postMessage({ type: 'mapscreen-hello', party: partyId }, location.origin); } catch (e) { /* another site, or gone */ } }
+hello();
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'mapscreen-full') return;
+  goFull().then((ok) => { if (ch) ch.postMessage({ type: 'fs', full: ok || isFullNow(), asked: true }); syncFs(); });
+});
 if (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) {
   fs.hidden = false; syncFs();
   // After one try the hint goes away either way (F or a click tries again).

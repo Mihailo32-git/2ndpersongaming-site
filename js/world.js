@@ -180,6 +180,8 @@ function inline(s) {
 function render() {
   if (!W) return;
   const narrowOpen = !!pageFromHash() || !!editing;
+  // Saving or a refresh from the server redraws everything: the list keeps its place.
+  const wl = $('.wl-list'); listTop = wl ? wl.scrollTop : listTop;
   main.innerHTML = `
     <div class="world-head">
       <div class="grow">
@@ -198,6 +200,7 @@ function render() {
   if (sel) sel.onchange = async () => { if (editing && dirty && !(await confirmBox('Leave this page without saving your changes?'))) { sel.value = partyId; return; } history.replaceState('', '', location.pathname); openParty(sel.value); };
   renderSide(); renderMain();
 }
+let listTop = 0;
 
 function visibleList() {
   const q = filter.q.trim().toLowerCase();
@@ -208,9 +211,11 @@ function visibleList() {
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
 const byNewest = (a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0);
 
-function renderSide() {
+/** keep: the list stays scrolled where it was (opening a page); a new search or type starts it from the top. */
+function renderSide(keep = true) {
   const el = $('#wSide'); if (!el) return;
   const list = visibleList(), open = pageFromHash();
+  const was = $('.wl-list', el), top = !keep ? 0 : was ? was.scrollTop : listTop;
   const row = (p) => `<a href="#p=${p.id}" class="wl-row ${p.id === open ? 'on' : ''}">
       <span class="wl-title">${esc(p.title)}</span>
       <span class="wl-meta">${p.author !== gmId() ? `<span class="wl-by">${esc(author(p))}</span>` : ''}
@@ -231,9 +236,18 @@ function renderSide() {
     <div class="wl-chips" role="group" aria-label="Types of pages">${[{ id: 'all', label: 'All' }, ...CATS].map((c) => { const n = count(c.id); return n || c.id === 'all' || c.id === filter.cat ? `<button type="button" class="chip-btn" data-cat="${c.id}" aria-pressed="${filter.cat === c.id}">${c.label} <span class="n">${n}</span></button>` : ''; }).join('')}</div>
     <nav class="wl-list" aria-label="Pages">${groups || `<p class="muted small wl-none">${pages.size ? 'No pages match.' : isGm() ? 'No pages yet. Start with a person, a location, or the recap of your last session. Pages you write stay hidden until you reveal them.' : 'Nothing here yet. Pages your GM reveals show up here, and you can write your own notes with “New page”.'}</p>`}</nav>
     ${usage}`;
+  // The list scrolls inside its column on a wide screen: put it back where it was, with the open page in view.
+  const nl = $('.wl-list', el), on = nl && $('.wl-row.on', nl);
+  if (nl) {
+    nl.scrollTop = top;
+    if (keep && on && nl.scrollHeight > nl.clientHeight) {
+      const r = on.getBoundingClientRect(), b = nl.getBoundingClientRect();
+      if (r.top < b.top) nl.scrollTop -= b.top - r.top + 8; else if (r.bottom > b.bottom) nl.scrollTop += r.bottom - b.bottom + 8;
+    }
+  }
   const q = $('#wQ', el);
-  q.oninput = () => { filter.q = q.value; const pos = q.selectionStart; renderSide(); const n = $('#wQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
-  $$('[data-cat]', el).forEach((b) => (b.onclick = () => { filter.cat = b.dataset.cat; renderSide(); }));
+  q.oninput = () => { filter.q = q.value; const pos = q.selectionStart; renderSide(false); const n = $('#wQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
+  $$('[data-cat]', el).forEach((b) => (b.onclick = () => { filter.cat = b.dataset.cat; renderSide(false); }));
   $('#wNew', el).onclick = () => newPage();
 }
 
@@ -510,6 +524,25 @@ function mountMapPage(el, p, { live = false } = {}) {
 // A window with only the map, as the players see it, for a TV or monitor on the GM's computer (HDMI). This page tells it
 // which map to show, where it's looked at and which pin's card is open (BroadcastChannel: same computer, instant).
 let screenCh = null, screenChFor = null, screenOn = false;
+// The 2nd-screen window itself (from window.open, or its hello after this page reloads): a click here can hand it the
+// right to go full screen (Chrome, Edge). screenFull: what it last said; askFullUntil: open it full screen when it's ready.
+let screenWin = null, screenFull = false, askFullUntil = 0;
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data && e.data.type === 'mapscreen-hello' && e.data.party === partyId) { screenWin = e.source; refreshScreenButtons(); }
+});
+/** Whether the 2nd-screen window sits on another screen than this one (so full screen there doesn't cover this). */
+function screenElsewhere() {
+  try {
+    const s = window.screen, l = s.availLeft || 0, t = s.availTop || 0;
+    const x = screenWin.screenX + screenWin.outerWidth / 2, y = screenWin.screenY + screenWin.outerHeight / 2;
+    return x < l || x > l + s.width || y < t || y > t + s.height;
+  } catch (e) { return false; }
+}
+/** Hands full screen to the 2nd-screen window. Needs a click on this page a moment before (or the one that opened it). */
+function screenGoFull() {
+  if (!screenWin || screenWin.closed) return false;
+  try { screenWin.postMessage({ type: 'mapscreen-full' }, { targetOrigin: location.origin, delegate: 'fullscreen' }); return true; } catch (e) { return false; }
+}
 let screenFollow = (() => { try { return sessionStorage.getItem('pf2e.screenFollow') !== '0'; } catch (e) { return true; } })();
 function screenChannel() {
   if (!('BroadcastChannel' in window) || !partyId) return null;
@@ -519,8 +552,14 @@ function screenChannel() {
     screenCh = new BroadcastChannel('pf2e-mapscreen-' + partyId); screenChFor = partyId;
     screenCh.onmessage = (e) => {
       const m = e.data || {};
-      if (m.type === 'ready') { const was = screenOn; screenOn = true; if (!was) refreshScreenButtons(); if (screenFollow) sendScreen(); }
-      else if (m.type === 'bye') { screenOn = false; refreshScreenButtons(); }
+      if (m.type === 'ready') {
+        const was = screenOn; screenOn = true; screenFull = !!m.full;
+        refreshScreenButtons(); if (screenFollow) sendScreen();
+        if (Date.now() < askFullUntil) { askFullUntil = 0; if (!screenGoFull()) toast('It’s on the other screen: press “Full screen there” to fill it.'); }
+      } else if (m.type === 'fs') {
+        screenFull = !!m.full; refreshScreenButtons();
+        if (m.asked && !m.full) toast('The TV window couldn’t go full screen by itself. Click it once (or press F11 there).');
+      } else if (m.type === 'bye') { screenOn = false; screenFull = false; refreshScreenButtons(); }
     };
     screenCh.postMessage({ type: 'who' });
   }
@@ -540,21 +579,28 @@ function sendScreen() {
 function screenButtons() {
   if (!('BroadcastChannel' in window)) return '';
   return `<button type="button" class="btn small" id="wScreen" title="Open this map in a window for a TV or second monitor: players' view, no hidden pins">${SCREEN_ICON}<span>${screenOn ? ' Show this map there' : ' Show on 2nd screen'}</span></button>
+    <button type="button" class="btn small" id="wScreenFs" title="Make the 2nd-screen window full screen" ${fsBtnShown() ? '' : 'hidden'}>${FS_ICON}<span> Full screen there</span></button>
     <label class="small wmap-follow" ${screenOn ? '' : 'hidden'}><input type="checkbox" id="wFollow" ${screenFollow ? 'checked' : ''}> Follow me</label>`;
 }
+const fsBtnShown = () => screenOn && !screenFull && !!screenWin && !screenWin.closed;
+const FS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const SCREEN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
 function refreshScreenButtons() {
   const b = $('#wScreen'), f = $('.wmap-follow');
   if (b) b.lastChild.textContent = screenOn ? ' Show this map there' : ' Show on 2nd screen';
   if (f) f.hidden = !screenOn;
+  const fb = $('#wScreenFs'); if (fb) fb.hidden = !fsBtnShown();
 }
 function wireScreenButtons(el) {
   screenChannel();
   const b = $('#wScreen', el), f = $('#wFollow', el);
   if (b) b.onclick = () => {
-    if (screenOn) { sendScreen(); toast('Showing it on the 2nd screen'); return; }
+    // Already open: show this map there, and full screen again if it isn't (the click counts for that too).
+    if (screenOn) { sendScreen(); if (!screenFull && screenElsewhere()) screenGoFull(); toast('Showing it on the 2nd screen'); return; }
     openScreen();
   };
+  const fb = $('#wScreenFs', el);
+  if (fb) fb.onclick = () => { if (!screenGoFull()) toast('Click the 2nd-screen window once (or press F11 there).'); };
   if (f) f.onchange = () => {
     screenFollow = f.checked;
     try { sessionStorage.setItem('pf2e.screenFollow', screenFollow ? '1' : '0'); } catch (e) { /* ignore */ }
@@ -562,24 +608,32 @@ function wireScreenButtons(el) {
   };
 }
 /** Opens the 2nd-screen window and, where the browser can (Chrome, Edge), moves it onto the other screen. */
-function openScreen() {
+async function openScreen() {
   if (!liveMap) return;
   const url = `mapscreen.html?party=${encodeURIComponent(partyId)}&map=${encodeURIComponent(liveMap.id)}`;
-  const w = window.open(url, 'pf2e-mapscreen', 'popup,width=1280,height=760');
+  // Chrome and Edge know the screens once allowed: then the window opens straight on the other one, and goes full screen
+  // there as soon as it has loaded (this click hands it the right to).
+  let other = null;
+  try {
+    const st = 'getScreenDetails' in window && navigator.permissions ? await navigator.permissions.query({ name: 'window-management' }) : null;
+    if (st && st.state === 'granted') { const sd = await window.getScreenDetails(); other = sd.screens.find((x) => x !== sd.currentScreen) || null; }
+  } catch (e) { /* older browser */ }
+  const w = window.open(url, 'pf2e-mapscreen', other
+    ? `popup,left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}` : 'popup,width=1280,height=760');
   if (!w) { toast('The browser blocked the new window. Allow pop-ups for this site, then try again.', 'error'); return; }
-  (async () => {
-    try {
-      if (!('getScreenDetails' in window)) throw new Error('no window management');
-      const sd = await window.getScreenDetails();
-      const other = sd.screens.find((x) => x !== sd.currentScreen);
-      if (!other) throw new Error('one screen');
-      w.moveTo(other.availLeft, other.availTop);
-      w.resizeTo(other.availWidth, other.availHeight);
-      toast('Opened on the other screen. Click it once to make it full screen.');
-    } catch (e) {
-      toast('Drag the new window onto the TV and click it once to make it full screen.');
-    }
-  })();
+  screenWin = w; screenFull = false;
+  if (other) { askFullUntil = Date.now() + 4500; toast('Opening the map full screen on the other screen…'); return; }
+  try {
+    if (!('getScreenDetails' in window)) throw new Error('no window management');
+    const sd = await window.getScreenDetails(); // asks for permission the first time
+    const o = sd.screens.find((x) => x !== sd.currentScreen);
+    if (!o) throw new Error('one screen');
+    w.moveTo(o.availLeft, o.availTop);
+    w.resizeTo(o.availWidth, o.availHeight);
+    toast('Opened on the other screen. Press “Full screen there” (from now on it opens full screen by itself).');
+  } catch (e) {
+    toast('Drag the new window onto the TV, then press “Full screen there” or click it once.');
+  }
 }
 /** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
 let pinQueue = Promise.resolve();
@@ -732,10 +786,15 @@ async function onHash() {
   }
   editing = null; dirty = false;
   const grid = $('.world-grid');
+  // On a phone the list and the page take turns on the screen: coming back to the list returns to where you were in it.
+  const phone = window.matchMedia('(max-width: 799px)').matches;
+  if (grid && phone && !grid.classList.contains('page-open')) listY = window.scrollY;
   if (grid) grid.classList.toggle('page-open', !!pageFromHash());
   renderSide(); renderMain();
   if (pageFromHash()) toTop();
+  else if (phone) window.scrollTo(0, listY);
 }
+let listY = 0;
 
 // ------------------------------------------------------------------ editing
 function newPage(title) {
