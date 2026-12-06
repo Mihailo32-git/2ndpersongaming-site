@@ -1656,7 +1656,13 @@ TAB_RENDER.crafting = (el) => {
         ${c.max != null && !readOnly ? `<button type="button" class="btn small" data-daily="${esc(c.slug)}" data-max="${c.max}">Use one</button>` : ''}</div>`; }).join('')}
       <p class="small muted">${ch.ranks.skills.crafting ? '' : 'You need to be trained in Crafting to Craft items.'}</p>
       <button type="button" class="btn primary" id="craftList" ${ch.ranks.skills.crafting ? '' : 'disabled'}>What can I craft?</button></div>
-    <div><h3 class="sub-head">Formula book</h3>${formulas.map((r) => `<div class="entry"><div class="grow"><span class="name" data-show="${esc(refOf(r))}">${esc(r.name)}</span><div class="sub">Level ${r.level} · ${esc(formatPrice(r.price))} · DC ${DC_BY_LEVEL[r.level] + (RARITY_DC[r.rarity] || 0)}</div></div></div>`).join('') || '<p class="muted small">No formulas. Add them in the builder (Equipment step).</p>'}</div></div>`;
+    <div><h3 class="sub-head">Formula book</h3>${formulas.map((r) => `<div class="entry"><div class="grow"><span class="name" data-show="${esc(refOf(r))}">${esc(r.name)}</span><div class="sub">Level ${r.level} · ${esc(formatPrice(r.price))} · DC ${DC_BY_LEVEL[r.level] + (RARITY_DC[r.rarity] || 0)}</div></div>${readOnly ? '' : `<button type="button" class="icon-btn" data-rmformula="${esc(refOf(r))}" aria-label="Remove ${esc(r.name)} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('') || '<p class="muted small">No formulas. Add them in the builder (Equipment step).</p>'}</div></div>`;
+  $$('[data-rmformula]', el).forEach((b) => (b.onclick = () => {
+    const r = db.get(b.dataset.rmformula), before = (build.formulas || []).slice();
+    build.formulas = before.filter((x) => x !== b.dataset.rmformula);
+    saveBuild(); render();
+    toast(`${r ? r.name : 'Formula'} removed from your formula book.`, 'ok', { action: 'Undo', onAction: () => { build.formulas = before; saveBuild(); render(); } });
+  }));
   $$('[data-daily]', el).forEach((b) => (b.onclick = () => {
     const s = b.dataset.daily;
     state.dailyUsed[s] = Math.min(Number(b.dataset.max), (state.dailyUsed[s] || 0) + 1);
@@ -1779,7 +1785,7 @@ TAB_RENDER.alchemy = (el) => {
         <div class="row between"><h3 class="sub-head">Formulas <span class="muted">${rows.length}</span></h3>${readOnly ? '' : '<button type="button" class="btn small" data-addformula>+ Add formula</button>'}</div>
         ${canQuick ? `<p class="small muted alch-note">Quick Alchemy: spend a vial to make one now; it lasts until the start of your next turn${ch.ownedSlugs.has('enduring-alchemy') ? ' (tools and elixirs: the end of your next turn, Enduring Alchemy)' : ''}.${lines.quickN > 1 ? ` You can make up to ${lines.quickN} at once (one vial each).` : ''}</p>` : ''}
         ${rows.length > 6 ? '<input type="search" class="alch-search" placeholder="Search formulas…" aria-label="Search formulas">' : ''}
-        <div class="alch-list">${rows.map((r) => `<div class="alch-row" data-n="${esc(r.name.toLowerCase())}"><button type="button" class="alch-name" data-show="${esc(refOf(r))}">${esc(r.name)}</button><span class="muted small">Lv ${r.level}</span>${canQuick ? `<button type="button" class="btn small" data-quick="${esc(refOf(r))}" ${v.left ? '' : 'disabled'}>Quick</button>` : ''}</div>`).join('')
+        <div class="alch-list">${rows.map((r) => `<div class="alch-row" data-n="${esc(r.name.toLowerCase())}"><button type="button" class="alch-name" data-show="${esc(refOf(r))}">${esc(r.name)}</button><span class="muted small">Lv ${r.level}</span>${canQuick ? `<button type="button" class="btn small" data-quick="${esc(refOf(r))}" ${v.left ? '' : 'disabled'}>Quick</button>` : ''}${readOnly ? '' : `<button type="button" class="icon-btn alch-rm" data-rmfam="${esc(formulaFamily(r.name))}" aria-label="Remove ${esc(formulaFamily(r.name))} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('')
           || `<p class="muted small">No alchemical formulas yet.${readOnly ? '' : ' Add the ones in your formula book; one formula covers every level of an item.'}</p>`}</div>
       </div>
     </section>
@@ -1808,7 +1814,24 @@ TAB_RENDER.alchemy = (el) => {
   $$('[data-pfill]', el).forEach((b) => (b.onclick = () => pickAlchemy(b.dataset.ps, Number(b.dataset.pfill), true)));
   $$('[data-pclear]', el).forEach((b) => (b.onclick = async () => { if (!(await confirmBox('Empty every slot?'))) return; al.prep[b.dataset.ps] = []; change(); }));
   const af = $('[data-addformula]', el); if (af) af.onclick = addFormula;
+  $$('[data-rmfam]', el).forEach((b) => (b.onclick = () => removeFormula(b.dataset.rmfam)));
 };
+/** Takes a formula out of the formula book: every level of it (one formula covers them all). Undo puts it back. */
+function removeFormula(fam) {
+  const before = (build.formulas || []).slice();
+  build.formulas = before.filter((x) => { const r = db.get(x); return !r || formulaFamily(r.name) !== fam; });
+  saveBuild(); render();
+  toast(`${fam} removed from your formula book.`, 'ok', { action: 'Undo', onAction: () => { build.formulas = before; saveBuild(); render(); } });
+}
+const fact = (k, v) => (v ? `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>` : '');
+/** Read before adding: what the item does, its levels (the formula covers each one up to yours), price and Craft DC. */
+function formulaDetail(it) {
+  const fam = formulaFamily(it.rec.name);
+  const levels = db.list('equipment').filter((r) => formulaFamily(r.name) === fam && r.type !== 'treasure').sort((a, b) => a.level - b.level);
+  const lv = levels.map((r) => `<span class="${r.level > ch.level ? 'muted' : ''}">${esc(r.name.replace(fam, '').replace(/^\s*\(|\)\s*$/g, '').trim() || 'base')} ${r.level}</span>`).join(' · ');
+  return `<h3>${esc(fam)}</h3><div class="facts">${fact('Kind', esc(it.meta || 'Alchemical'))}${fact('Price', esc(formatPrice(it.rec.price)))}${fact('Craft DC', String(DC_BY_LEVEL[it.rec.level] + (RARITY_DC[it.rec.rarity] || 0)))}${it.rec.rarity && it.rec.rarity !== 'common' ? fact('Rarity', esc(titleCase(it.rec.rarity))) : ''}</div>
+    ${levels.length > 1 ? `<p class="small" style="margin:8px 0 0"><b>Levels:</b> ${lv}</p><p class="small muted" style="margin:2px 0 0">The formula covers each level up to yours (greyed ones once you reach them). The text below is the lowest one.</p>` : ''}`;
+}
 
 /** Pick items for Advanced Alchemy slots. fill: keep going into the next empty slot until they are all full. */
 function pickAlchemy(slug, start, fill) {
@@ -1851,15 +1874,18 @@ function addFormula() {
     .sort((a, b) => (a.group === b.group ? a.name.localeCompare(b.name) : a.group === 'Common' ? -1 : 1));
   let added = 0;
   openDrawer({
-    title: 'Add formulas', subtitle: 'One formula covers every level of an item. Tap to add; the list stays open.', items, chips: alchChips(), instant: true, db, placeholder: 'Search formulas…',
+    title: 'Add formulas', subtitle: 'Tap one to read what it does, then add it. The list stays open for more.', items, chips: alchChips(), db, placeholder: 'Search formulas…',
+    detail: formulaDetail, textRef: (it) => it.key, pickLabel: () => 'Add to formula book', canPick: (it) => !it.disabled,
     onPick: (it) => {
       build.formulas = [...(build.formulas || []), it.key]; added++;
       saveBuild(); render();
       it.disabled = true; it.badge = ' <span class="badge ok-badge">added</span>';
       const d = [...document.querySelectorAll('.drawer')].pop();
-      const sl = d && d.querySelector('.dr-sub'); if (sl) sl.textContent = `${added} added. Tap more, or close the list when you're done.`;
+      const sl = d && d.querySelector('.dr-sub'); if (sl) sl.textContent = `${added} added. Pick more, or close the list when you're done.`;
       const row = d && [...d.querySelectorAll('.dr-item')].find((x) => x.dataset.key === it.key);
       if (row) { row.classList.add('disabled'); const t = row.querySelector('.t'); if (t) t.insertAdjacentHTML('afterend', it.badge); }
+      const take = d && d.querySelector('.dr-take .take');
+      if (take) { take.disabled = true; take.textContent = '✓ In your formula book'; }
       return false;
     },
   });
