@@ -11,8 +11,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
  *  title, subtitle, narrow
  *  items: [{ key, name, level, rarity, group, meta, metaClass, disabled, rec }]
  *  selected: key of the current value
- *  chips: [{ id, label, test(item) }] — single-select filters, the first is active (or the one named by chip: id);
- *    while searching, matches in the other chips get a button to switch to them
+ *  chips: [{ id, label, test(item), sub }] — single-select filters, the first is active (or the one named by chip: id);
+ *    while searching, matches in the other chips get a button to switch to them. A chip with sub: [{ id, label, test }]
+ *    gets a second row of finer filters while it is active (All + each, with how many items each one has right now)
  *  hideDisabled: hide disabled items behind a "Show unavailable" chip
  *  levelFilter: { from, to, max, label } — a row under the chips: "Item level from [A] to [B]"; items outside it are hidden.
  *  search (default true), placeholder
@@ -47,8 +48,9 @@ export function openDrawer(opts) {
       <button type="button" class="dr-close" aria-label="Close">×</button></header>
     ${o.custom ? '<div class="dr-custom"></div>' : `
     <div class="dr-filters">${o.search ? `<input type="search" placeholder="${esc(o.placeholder)}" aria-label="Search">` : ''}
-      ${o.chips.length || o.hideDisabled ? `<div class="dr-chips">${o.chips.map((c, i) => `<button type="button" class="chipbtn ${c.cls || ''}" data-chip="${esc(c.id)}" aria-pressed="${o.chip ? c.id === o.chip : i === 0}">${esc(c.label)}</button>`).join('')}
+      ${o.chips.length || o.hideDisabled ? `<div class="dr-chips${o.chips.length > 7 ? ' many' : ''}">${o.chips.map((c, i) => `<button type="button" class="chipbtn ${c.cls || ''}" data-chip="${esc(c.id)}" aria-pressed="${o.chip ? c.id === o.chip : i === 0}">${esc(c.label)}</button>`).join('')}
         ${o.hideDisabled ? '<button type="button" class="chipbtn" data-unavail aria-pressed="false">Show unavailable</button>' : ''}</div>` : ''}
+      ${o.chips.some((c) => c.sub && c.sub.length) ? '<div class="dr-chips dr-subchips many" role="group" aria-label="Narrow it down" hidden></div>' : ''}
       ${o.levelFilter ? (() => { const n = Array.from({ length: o.levelFilter.max + 1 }, (_, i) => i);
         return `<div class="dr-level" role="group" aria-label="${esc(o.levelFilter.label || 'Item level')}"><span class="lbl">${esc(o.levelFilter.label || 'Item level')}</span>
         <label>from <select data-lv="from" aria-label="Lowest level">${n.map((i) => `<option value="${i}">${i}</option>`).join('')}</select></label>
@@ -85,13 +87,16 @@ export function openDrawer(opts) {
 
   const listEl = $('.dr-list', el), detailEl = $('.dr-detail', el), search = $('input[type=search]', el);
   const lf = o.levelFilter;
-  const st = { q: '', chip: (o.chip && o.chips.some((c) => c.id === o.chip) ? o.chip : o.chips[0]?.id) || null, unavail: false, focus: o.selected ?? null, minLvl: lf ? (lf.from ?? 0) : 0, maxLvl: lf ? (lf.to ?? lf.max) : null };
+  const st = { q: '', chip: (o.chip && o.chips.some((c) => c.id === o.chip) ? o.chip : o.chips[0]?.id) || null, sub: null, unavail: false, focus: o.selected ?? null, minLvl: lf ? (lf.from ?? 0) : 0, maxLvl: lf ? (lf.to ?? lf.max) : null };
+  // Everything but the finer filter: search, chip, unavailable, level.
+  const passes = (it, q, chip) => (!q || it.name.toLowerCase().includes(q)) && (!chip || !chip.test || chip.test(it))
+    && (!o.hideDisabled || st.unavail || !it.disabled || it.key === o.selected)
+    && (!lf || it.level == null || (it.level >= st.minLvl && it.level <= st.maxLvl));
+  const subOf = (chip) => (chip && chip.sub && st.sub ? chip.sub.find((s) => s.id === st.sub) : null);
   const visible = () => {
     const q = st.q.trim().toLowerCase();
-    const chip = o.chips.find((c) => c.id === st.chip);
-    const out = o.items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && (!chip || !chip.test || chip.test(it))
-      && (!o.hideDisabled || st.unavail || !it.disabled || it.key === o.selected)
-      && (!lf || it.level == null || (it.level >= st.minLvl && it.level <= st.maxLvl)));
+    const chip = o.chips.find((c) => c.id === st.chip), sub = subOf(chip);
+    const out = o.items.filter((it) => passes(it, q, chip) && (!sub || sub.test(it)));
     if (!q) return out;
     // Best matches first within each group: "rage" puts Rage before Armored Courage.
     const groupAt = new Map();
@@ -110,10 +115,39 @@ export function openDrawer(opts) {
     const b = $(`[data-chip="${c.id}"]`, el);
     if (b) b.textContent = `${c.label} · ${c.count(o.items)}`;
   });
+  // The finer filters of the active chip: built when the chip changes, their counts kept up to date on every redraw.
+  const subRow = $('.dr-subchips', el);
+  const buildSubs = () => {
+    if (!subRow) return;
+    const chip = o.chips.find((c) => c.id === st.chip);
+    if (!chip || !chip.sub || !chip.sub.length) { subRow.hidden = true; subRow.innerHTML = ''; return; }
+    subRow.hidden = false;
+    subRow.innerHTML = [{ id: '', label: 'All ' + chip.label.toLowerCase() }, ...chip.sub].map((s) => `<button type="button" class="chipbtn sub" data-sub="${esc(s.id)}" aria-pressed="${(st.sub || '') === s.id}"><span class="sl">${esc(s.label)}</span> <span class="sn"></span></button>`).join('');
+    subRow.scrollLeft = 0;
+    $$('[data-sub]', subRow).forEach((b) => (b.onclick = () => {
+      st.sub = b.dataset.sub || null;
+      $$('[data-sub]', subRow).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      listEl.scrollTop = 0;
+      draw();
+    }));
+  };
+  const subCounts = () => {
+    if (!subRow || subRow.hidden) return;
+    const chip = o.chips.find((c) => c.id === st.chip);
+    const q = st.q.trim().toLowerCase();
+    const base = o.items.filter((it) => passes(it, q, chip));
+    $$('[data-sub]', subRow).forEach((b) => {
+      const s = chip.sub.find((x) => x.id === b.dataset.sub);
+      const n = s ? base.filter(s.test).length : base.length;
+      $('.sn', b).textContent = String(n);
+      b.classList.toggle('zero', !n);
+    });
+  };
   const draw = () => {
     const items = visible();
     let html = '', last = null;
     chipLabels();
+    subCounts();
     for (const it of items.slice(0, o.limit)) {
       if (it.group && it.group !== last) { html += `<div class="dr-group">${esc(it.group)}</div>`; last = it.group; }
       const sel = it.key === o.selected;
@@ -134,7 +168,8 @@ export function openDrawer(opts) {
       const seen = new Set(visible().map((x) => x.key));
       for (const c of o.chips) {
         if (c.id === here || !c.test) continue;
-        st.chip = c.id; const n = visible().filter((x) => !seen.has(x.key)).length; st.chip = here;
+        const sub = st.sub;
+        st.chip = c.id; st.sub = null; const n = visible().filter((x) => !seen.has(x.key)).length; st.chip = here; st.sub = sub;
         if (n) html += `<button type="button" class="dr-more" data-goto="${esc(c.id)}">${n} in ${esc(c.label.replace(/ · \d+$/, ''))} — show</button>`;
       }
     }
@@ -215,9 +250,13 @@ export function openDrawer(opts) {
   if (search && typeof o.query === 'string' && o.query) { search.value = o.query; st.q = o.query; }
   function setChip(id) {
     st.chip = id;
+    st.sub = null;
     $$('[data-chip]', el).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.chip === id)));
+    buildSubs();
+    listEl.scrollTop = 0;
     draw();
   }
+  buildSubs();
   $$('[data-chip]', el).forEach((b) => (b.onclick = () => setChip(b.dataset.chip)));
   // The level filter: from A to B. Moving one past the other moves both, so the range is never empty.
   const lvFrom = $('[data-lv="from"]', el), lvTo = $('[data-lv="to"]', el);

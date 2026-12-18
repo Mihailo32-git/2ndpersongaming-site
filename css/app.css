@@ -2167,3 +2167,19 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .fav-empty { padding: 8px 2px; }
 .fav-items { max-width: 760px; }
 @media print { .feat-fav, .item-fav { display: none !important; } }
+
+/* Shop categories: a second row of finer filters under the main chips, each with how many items it has right now.
+   With a mouse the rows wrap; on touch screens long rows scroll sideways so the list keeps its room. */
+.drawer .dr-subchips { gap: 5px; }
+.chipbtn.sub { background: transparent; border-color: var(--line2); display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.chipbtn.sub .sn { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chipbtn.sub[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.chipbtn.sub[aria-pressed=true] .sn { color: var(--accent); }
+.chipbtn.sub.zero:not([aria-pressed=true]) { opacity: .45; }
+@media (pointer: coarse), (hover: none) {
+  .drawer .dr-chips.many { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -18px; padding: 0 18px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); }
+  .drawer .dr-chips.many::-webkit-scrollbar { display: none; }
+  .drawer .dr-chips.many > button { flex: 0 0 auto; white-space: nowrap; }
+  .drawer .dr-subchips .chipbtn.sub { min-height: 36px; padding: 6px 12px; }
+}

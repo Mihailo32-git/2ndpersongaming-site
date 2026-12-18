@@ -12,6 +12,7 @@ import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, openSpellPicker, rarityBadge, recDetail, wireShow } from './pickers.js';
 import { openDrawer } from './drawer.js';
+import { SHOP_CATS, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
@@ -842,7 +843,6 @@ RENDER.spells = (root) => {
 };
 
 // ------------------------------------------------------------------ equipment
-const GEAR_TYPES = ['weapon', 'armor', 'shield', 'consumable', 'equipment', 'backpack', 'treasure'];
 RENDER.gear = (root) => {
   const box = document.createElement('div');
   box.innerHTML = '<p class="muted">Loading equipment…</p>';
@@ -853,15 +853,28 @@ RENDER.gear = (root) => {
     box.innerHTML = `<div class="lvl-head"><div><h1>Equipment</h1><div class="lvl-sub">Gear, money and formulas</div></div></div><div class="grid2"><div id="invCol"></div>
       <div class="card"><h3>Shop</h3>
         <div class="filters"><input type="search" id="shopQ" placeholder="Search items…" aria-label="Search items">
-          <select id="shopType" aria-label="Item type"><option value="">All types</option>${GEAR_TYPES.map((t) => `<option value="${t}">${titleCase(t)}</option>`).join('')}</select>
+          <select id="shopType" aria-label="Category"><option value="">All categories</option>${SHOP_CATS.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>
+          <select id="shopSub" aria-label="Kind" hidden></select>
           <label class="check small"><input type="checkbox" id="shopLvl" checked> Up to level ${ch.level}</label>
           <label class="check small"><input type="checkbox" id="shopFree"> Add without paying</label></div>
         <div class="list" id="shopList"></div></div></div>`;
     const invCol = $('#invCol', box), shopList = $('#shopList', box);
+    // Category, then the finer kind inside it (with how many items each has for the search and level right now).
+    const subSel = $('#shopSub', box);
+    const setSubs = () => {
+      const cat = SHOP_CATS.find((c) => c.id === $('#shopType', box).value);
+      subSel.hidden = !(cat && cat.sub && cat.sub.length);
+      subSel.innerHTML = cat && cat.sub ? `<option value="">All ${esc(cat.label.toLowerCase())}</option>${cat.sub.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}` : '';
+    };
     const drawShop = () => {
-      const q = $('#shopQ', box).value.trim().toLowerCase(), t = $('#shopType', box).value, lvl = $('#shopLvl', box).checked;
-      const items = db.list('equipment').filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!t || r.type === t) && (!lvl || r.level <= ch.level) && showRare(r, false)).slice(0, 250);
-      shopList.innerHTML = items.map((r) => `<div class="item" style="cursor:default"><span class="lvl">${r.level}</span><span class="name" data-show="@equipment/${esc(r.slug)}" role="button" style="cursor:pointer"><span style="text-decoration:underline dotted">${esc(r.name)}</span>${rarityBadge(r)}<br><span class="tiny muted">${esc(titleCase(r.type))} · ${esc(formatPrice(r.price))}${r.per > 1 ? ' for ' + r.per : ''} · ${esc(formatBulk(r.bulk))}</span></span><button type="button" class="btn small" data-buy="${esc(r.slug)}">Add</button></div>`).join('')
+      const q = $('#shopQ', box).value.trim().toLowerCase(), lvl = $('#shopLvl', box).checked;
+      const cat = SHOP_CATS.find((c) => c.id === $('#shopType', box).value);
+      const sub = cat && cat.sub && cat.sub.find((x) => x[0] === subSel.value);
+      const base = db.list('equipment').filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!cat || cat.test(r)) && (!lvl || r.level <= ch.level) && showRare(r, false));
+      if (cat && cat.sub) [...subSel.options].forEach((op) => { const s = cat.sub.find((x) => x[0] === op.value); op.textContent = `${s ? s[1] : 'All ' + cat.label.toLowerCase()} (${s ? base.filter(s[2]).length : base.length})`; });
+      const all = sub ? base.filter(sub[2]) : base, items = all.slice(0, 250);
+      shopList.innerHTML = items.map((r) => `<div class="item" style="cursor:default"><span class="lvl">${r.level}</span><span class="name" data-show="@equipment/${esc(r.slug)}" role="button" style="cursor:pointer"><span style="text-decoration:underline dotted">${esc(r.name)}</span>${rarityBadge(r)}<br><span class="tiny muted">${esc(itemKind(r) || titleCase(r.type))} · ${esc(formatPrice(r.price))}${r.per > 1 ? ' for ' + r.per : ''} · ${esc(formatBulk(r.bulk))}</span></span><button type="button" class="btn small" data-buy="${esc(r.slug)}">Add</button></div>`).join('')
+        + (all.length > items.length ? `<p class="muted small" style="padding:10px 14px">Showing ${items.length} of ${all.length}. Search or pick a category to narrow it down.</p>` : '')
         || '<p class="muted" style="padding:12px 14px">No items match.</p>';
       $$('[data-show]', shopList).forEach((el) => (el.onclick = () => showRef(db, el.dataset.show)));
       $$('[data-buy]', shopList).forEach((b) => (b.onclick = () => {
@@ -876,7 +889,8 @@ RENDER.gear = (root) => {
         update(false); drawInv(); toast('Added ' + r.name, 'ok');
       }));
     };
-    ['#shopQ', '#shopType', '#shopLvl'].forEach((sel) => ($(sel, box).oninput = drawShop));
+    ['#shopQ', '#shopLvl', '#shopSub'].forEach((sel) => ($(sel, box).oninput = drawShop));
+    $('#shopType', box).oninput = () => { setSubs(); drawShop(); };
     drawShop();
     function drawInv() {
       const money = build.money ?? 1500;

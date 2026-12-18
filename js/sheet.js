@@ -13,6 +13,7 @@ import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
 import { openSpellPicker, rarityBadge } from './pickers.js';
 import { openDrawer } from './drawer.js';
+import { shopChips, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { renderCompanions } from './companion-ui.js';
 import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, limitedList, RESET_TIERS, hasAlchemy, alchemyInfo, isAlchemyCraft, formulaFamily, innateUsedCount } from './uses.js';
@@ -1323,11 +1324,9 @@ function openMoney() {
   };
   draw();
 }
-// The shop, in a panel over the sheet: search, filter by kind and by item level (up to the character's level to start with,
-// higher on request; anything shown can be bought or added), read an item, then buy it (or add it without paying).
-const SHOP_KINDS = [['weapon', 'Weapons', (r) => r.type === 'weapon' && !(r.traits || []).includes('consumable')], ['armor', 'Armor & shields', (r) => r.type === 'armor' || r.type === 'shield'],
-  ['consumable', 'Consumables', (r) => r.type === 'consumable' || (r.traits || []).includes('consumable') || r.type === 'ammo'], ['worn', 'Worn & held items', (r) => r.type === 'equipment' && /worn|held/.test(r.usage || '')],
-  ['gear', 'Other gear', (r) => ['equipment', 'backpack', 'kit', 'book'].includes(r.type) && !/worn|held/.test(r.usage || '')]];
+// The shop, in a panel over the sheet: search, filter by category and finer kind (itemcats.js) and by item level (up to the
+// character's level to start with, higher on request; anything shown can be bought or added), read an item, then buy it
+// (or add it without paying).
 function openShop() {
   let free = false;
   const items = db.list('equipment').filter((r) => r.type !== 'treasure' && r.price != null && (build.options.showRare !== false || r.rarity === 'common'))
@@ -1339,8 +1338,8 @@ function openShop() {
   openDrawer({
     title: 'Shop', subtitle: sub(), items, db, placeholder: 'Search items…',
     levelFilter: { from: 0, to: ch.level, max: Math.max(ch.level, ...items.map((x) => x.level || 0)), label: 'Item level' },
-    chips: [{ id: 'all', label: 'All' }, ...SHOP_KINDS.map(([id, label, t]) => ({ id, label, test: (x) => t(x.rec) }))],
-    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
+    chips: shopChips(),
+    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
     textRef: (x) => x.key, canPick: () => true,
     pickLabel: (x) => (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price) + ' · ') + x.name,
     onPick: (x) => {
