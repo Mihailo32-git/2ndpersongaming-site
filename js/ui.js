@@ -109,7 +109,7 @@ export function traitChips(traits, rarity) {
 
 function metaLines(rec) {
   const p = rec._pack === 'creature-spells' ? 'spells' : rec._pack, rows = [];
-  const row = (k, v) => { if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)) rows.push(`<div><b>${esc(k)}</b> ${v}</div>`); };
+  const row = (k, v) => { if (v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)) rows.push(`<div data-k="${esc(k)}"><b>${esc(k)}</b> ${v}</div>`); };
   if (p === 'feats' || p === 'classfeatures' || p === 'ancestryfeatures') {
     if (rec.prereq?.length) row('Prerequisites', esc(rec.prereq.join('; ')));
     if (rec.freq) row('Frequency', esc(rec.freq.replace('/', ' per ').replace(/PT(\d+)M/, '$1 min').replace('day', 'day')));
@@ -171,6 +171,11 @@ export async function showRef(db, ref, { stack = null, extraHtml = '', afterHtml
     <div class="source">${esc(rec.src || '')}${rec.lic ? ' · ' + esc(rec.lic) : ''}</div></div>`;
   const html = await db.text(ref);
   m.body.querySelector('.rules-text').innerHTML = html || '<p class="muted">No description.</p>';
+  // Most feats repeat their Frequency (and some their Prerequisites) at the top of the rules text: keep the book's line only.
+  if (html) m.body.querySelectorAll('.meta [data-k="Frequency"], .meta [data-k="Prerequisites"]').forEach((r) => {
+    const k = r.dataset.k.replace(/s$/, '');
+    if (new RegExp('<strong>\\s*' + k + 's?\\s*</strong>', 'i').test(html)) r.remove();
+  });
   wireRefs(db, m.body, m, ref);
   const back = m.el.querySelector('.back');
   back.hidden = !m.history.length;
