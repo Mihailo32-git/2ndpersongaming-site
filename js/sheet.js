@@ -1173,7 +1173,8 @@ function pickHeldSpell(id) {
 const RELIC_REF = '@equipment/personal-relic';
 const RELIC_SLOTS = [[1, 'minor'], [5, 'minor'], [9, 'major'], [13, 'major'], [17, 'grand']];
 const TIER_RANK = { minor: 1, major: 2, grand: 3 };
-function isRelic(it) { return !!it && (!!it.relic || it.ref === RELIC_REF); }
+// A function (hoisted): the sheet asks it while loading, before the constants above exist.
+function isRelic(it) { return !!it && (!!it.relic || it.ref === '@equipment/personal-relic'); }
 const relicOf = (it) => ({ name: it.relic?.name || 'Personal relic', aspects: [...(it.relic?.aspects || [])], gifts: [...(it.relic?.gifts || [])] });
 const aspectLabel = (a) => titleCase(a);
 function giftFits(g, aspects) { return g.aspects.includes('any') || g.aspects.some((a) => aspects.includes(a)); }
