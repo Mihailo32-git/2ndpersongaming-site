@@ -2198,3 +2198,10 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .rl-gift h4 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rl-gift.locked { opacity: .55; }
 .relic-modal .ps-pick .glyph, .rl-gift .glyph { font-family: inherit; color: var(--accent); }
+
+/* Conditions another condition brings with it (paralyzed → off-guard): shown under the player's own, not removable. */
+.cond-row.implied { background: transparent; border-style: dashed; margin-left: 14px; }
+.cond-row.implied .cond-name { font-weight: 400; }
+.cond-row .cond-via { color: var(--muted); padding-right: 10px; white-space: nowrap; }
+.gm-cchip.implied { border-style: dashed; background: transparent; opacity: .85; }
+.gm-cchip.implied .gm-cchip-via { color: var(--muted); font-size: 11px; margin-left: 4px; }

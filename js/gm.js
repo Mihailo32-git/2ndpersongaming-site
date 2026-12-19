@@ -809,6 +809,22 @@ function crCondMods(c) {
   for (const x of c.conditions || []) add(x.slug, x.value, '');
   return out;
 }
+/** Conditions a creature's own ones bring with them (paralyzed → off-guard; unconscious → blinded, off-guard, prone), with
+ * the one that brought each. They're already in crCondMods' numbers; this is for showing them. */
+function crImplied(c) {
+  const have = new Set((c.conditions || []).map((x) => x.slug)), out = [];
+  const walk = (slug, via, depth) => {
+    if (depth > 4) return;
+    for (const r of db.get('@conditions/' + slug)?.rules || []) {
+      if (r.key !== 'GrantItem' || typeof r.uuid !== 'string' || !r.uuid.startsWith('@conditions/')) continue;
+      const s = r.uuid.slice(12);
+      if (have.has(s)) continue;
+      have.add(s); out.push({ slug: s, via }); walk(s, via, depth + 1);
+    }
+  };
+  for (const x of c.conditions || []) walk(x.slug, x.slug, 0);
+  return out;
+}
 /** The penalties that reach a number with these domains: the worst status one, the worst circumstance one, all untyped. */
 function crStat(mods, domains) {
   const worst = {}, used = [];
@@ -865,7 +881,7 @@ function statblockHtml(sb, c, preview = false) {
     ${preview ? '' : `<div class="sb-hp">
       <div class="gm-big"><b>${c.hp}</b><span>/ ${maxOf(c)} HP</span>${c.temp ? `<span class="gm-temp">+${c.temp} temp</span>` : ''}</div>${bar(c.hp, maxOf(c), c.temp)}
       <div class="row sb-hp-btns"><button type="button" class="btn danger" data-hp="dmg">Damage</button><button type="button" class="btn" data-hp="heal">Heal</button><button type="button" class="btn" data-hp="temp">Temp</button><button type="button" class="btn ghost" data-addcond>+ Condition</button></div>
-      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x) => condChip(x)).join('')}</div>` : ''}
+      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x) => condChip(x)).join('')}${crImplied(c).map((x) => `<span class="gm-cchip implied" title="Comes with ${esc(condName(x.via))}"><span class="gm-cchip-n">${esc(condName(x.slug))}</span><span class="gm-cchip-via">· ${esc(condName(x.via).toLowerCase())}</span></span>`).join('')}</div>` : ''}
     </div>`}
     <div class="sb-body">
       ${line('Perception', `${N(sb.perception, D_PER)}${sb.senses?.length ? '; ' + esc(sb.senses.join(', ')) : ''}${sb.perceptionNote ? ' (' + esc(sb.perceptionNote) + ')' : ''}`)}

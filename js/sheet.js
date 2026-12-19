@@ -419,7 +419,11 @@ function render() {
       ${defStrip(ch)}
       <div class="hero-conds">
         <div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Conditions</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addCond">+ Add</button>'}</div>
-        <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('') || '<span class="muted small none">None</span>'}</div>
+        <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('')}${(ch.impliedConditions || []).map((c) => {
+          // Brought by another condition (paralyzed → off-guard): shown, counted in the numbers, gone with the one that brought it.
+          const nm = esc(db.get('@conditions/' + c.slug)?.name || titleCase(c.slug)), via = esc(db.get('@conditions/' + c.via)?.name || titleCase(c.via));
+          return `<div class="cond-row implied" title="${nm} comes with ${via}: it goes when ${via} does"><button type="button" class="cond-name" data-condref="${esc(c.slug)}">${nm}</button><span class="cond-via small">from ${via}</span></div>`;
+        }).join('') || (state.conditions.length ? '' : '<span class="muted small none">None</span>')}</div>
         </div><div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Effects</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addEff">+ Add</button>'}</div>
         <div class="cond-list">${state.effects.map((e, i) => { const rec = db.get(e.ref); const fav = state.favEffects.includes(e.ref);
           // From an item you used: named after it ("Bravo's Brew (Moderate)"), and its strength needs no picker.
@@ -2241,6 +2245,7 @@ function wire() {
     row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   });
   $$('[data-cond]', main).forEach((b) => (b.onclick = () => openCondition(Number(b.dataset.cond))));
+  $$('[data-condref]', main).forEach((b) => (b.onclick = () => showRef(db, '@conditions/' + b.dataset.condref)));
   $$('.act-row[data-row-show]', main).forEach((r) => (r.onclick = (e) => { if (!e.target.closest('[data-show]')) showRef(db, r.dataset.rowShow, { extras: actionExtras }); }));
   const invPanel = $('#tabPanel'); if (invPanel && (tab === 'equipment' || tab === 'inventory')) wireInv(invPanel);
   const top = $('#hsTop'); if (top) top.onclick = () => window.scrollTo(0, 0);

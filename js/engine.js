@@ -93,6 +93,9 @@ class UnionSet {
 const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness'];
 // Conditions whose numbers the engine works out itself (_conditionMods).
 const SHEET_CONDITIONS = ['frightened', 'sickened', 'clumsy', 'enfeebled', 'drained', 'stupefied', 'off-guard', 'fatigued', 'prone', 'encumbered'];
+// Conditions that bring others with them (their GrantItem rules; used if the conditions data isn't loaded).
+const IMPLIED_CONDITIONS = { paralyzed: ['off-guard'], grabbed: ['off-guard', 'immobilized'], restrained: ['off-guard', 'immobilized'], prone: ['off-guard'],
+  confused: ['off-guard'], unconscious: ['blinded', 'off-guard', 'prone'], dying: ['unconscious'], encumbered: ['clumsy'] };
 
 /** Reads "cleric.firstDoctrine" from flags stored either flat ("cleric.firstDoctrine") or nested ({cleric:{…}}). */
 function flagValue(flags, path) {
@@ -1167,9 +1170,14 @@ export class Engine {
     const extra = ch.effectConditions.filter((c) => !(state.conditions || []).some((x) => x.slug === c.slug));
     if (extra.length) state = { ...state, conditions: [...(state.conditions || []), ...extra.map(({ slug, value }) => ({ slug, value }))] };
     ch.state = state;
+    // Conditions the ones on the sheet bring with them (paralyzed → off-guard; dying → unconscious → blinded, off-guard,
+    // prone…), shown on the sheet under the player's own and counted in the numbers.
+    const condAll = this._expandConditions([...(state.conditions || []), ...(state.dying ? [{ slug: 'dying', value: state.dying }] : [])]);
+    ch.impliedConditions = condAll.filter((c) => c.via);
+    ch.condAll = condAll;
     // Options from live state (conditions, toggles) so situational modifiers can apply on the sheet.
     ch.stateOptions = [];
-    for (const c of state.conditions || []) ch.stateOptions.push('self:condition:' + c.slug);
+    for (const c of condAll) ch.stateOptions.push('self:condition:' + c.slug);
     if (state.raging) ch.stateOptions.push('self:effect:rage');
     if (state.unleashed) ch.stateOptions.push('self:effect:unleash-psyche');
     // Strike switches the player flips (Expanded Splash, Sticky Bomb, Bomber field vials: cold/electricity/fire).
@@ -1199,13 +1207,13 @@ export class Engine {
         if (on) ch.stateOptions.push(OG);
       }
     }
-    const cond = this._conditionMods(state.conditions || []);
+    const cond = this._conditionMods(condAll);
     // Situational modifiers the player ticked on the sheet (state.situational[stat] = [note ids]) count as applied.
     const ticked = state.situational || {};
     const statMods = (stat, attr, extraSel = []) => {
       const sel = [stat, ...extraSel, 'all', attr ? attr + '-based' : null].filter(Boolean);
       const { mods, notes } = this._mods(ch, sel, state);
-      const out = [...mods, ...cond(stat, attr)];
+      const out = [...mods, ...cond(stat, attr, extraSel)];
       const on = ticked[stat] || [];
       for (const n of notes) {
         n.id = noteId(n);
@@ -1486,23 +1494,53 @@ export class Engine {
     }
   }
 
+  /** The conditions with the ones they bring along added (from the conditions' GrantItem rules), each added one marked
+   * via: the condition it came from. One the character already has keeps its own value. */
+  _expandConditions(conditions) {
+    const out = conditions.map((c) => ({ ...c }));
+    const grants = (slug) => {
+      const rec = this.db.has('conditions') ? this.db.get('@conditions/' + slug) : null;
+      if (!rec) return IMPLIED_CONDITIONS[slug] || [];
+      return (rec.rules || []).filter((r) => r.key === 'GrantItem' && typeof r.uuid === 'string' && r.uuid.startsWith('@conditions/')).map((r) => r.uuid.slice(12));
+    };
+    const walk = (slug, via, depth) => {
+      if (depth > 4) return;
+      for (const g of grants(slug)) {
+        if (out.some((c) => c.slug === g)) continue;
+        out.push({ slug: g, value: 1, via });
+        walk(g, via, depth + 1);
+      }
+    };
+    for (const c of conditions) walk(c.slug, c.slug, 0);
+    return out;
+  }
+
   _conditionMods(conditions) {
+    conditions = conditions.some((c) => c.via) ? conditions : this._expandConditions(conditions);
     const v = (slug) => conditions.find((c) => c.slug === slug)?.value || (conditions.some((c) => c.slug === slug) ? 1 : 0);
+    // "Off-guard (from Paralyzed)": where a condition came from, when another one brought it.
+    const named = (slug, name) => { const c = conditions.find((x) => x.slug === slug); return c && c.via ? `${name} (from ${titleCase(c.via)})` : name; };
     const frightened = v('frightened'), sickened = v('sickened'), clumsy = v('clumsy'), enfeebled = v('enfeebled'),
-      drained = v('drained'), stupefied = v('stupefied'), offGuard = v('off-guard'), fatigued = v('fatigued'), prone = v('prone'), encumbered = v('encumbered');
-    return (stat, attr) => {
+      drained = v('drained'), stupefied = v('stupefied'), offGuard = v('off-guard'), fatigued = v('fatigued'), prone = v('prone'), encumbered = v('encumbered'),
+      unconscious = v('unconscious'), blinded = v('blinded'), fascinated = v('fascinated');
+    return (stat, attr, sel = []) => {
       // Speed: only encumbered changes it (−10 feet); the other conditions don't touch Speed.
       if (stat === 'land-speed') return encumbered ? [{ label: 'Encumbered', value: -10, type: 'untyped' }] : [];
       const m = [];
       const status = Math.max(frightened, sickened);
       if (status) m.push({ label: frightened >= sickened ? 'Frightened' : 'Sickened', value: -status, type: 'status' });
-      if ((clumsy || encumbered) && attr === 'dex') m.push({ label: clumsy >= encumbered ? 'Clumsy' : 'Encumbered (clumsy 1)', value: -Math.max(clumsy, encumbered ? 1 : 0), type: 'status' });
+      if (clumsy && attr === 'dex') m.push({ label: named('clumsy', 'Clumsy'), value: -clumsy, type: 'status' });
       if (enfeebled && attr === 'str') m.push({ label: 'Enfeebled', value: -enfeebled, type: 'status' });
       if (drained && attr === 'con') m.push({ label: 'Drained', value: -drained, type: 'status' });
       if (stupefied && ['int', 'wis', 'cha'].includes(attr)) m.push({ label: 'Stupefied', value: -stupefied, type: 'status' });
-      if ((offGuard || prone) && stat === 'ac') m.push({ label: 'Off-guard', value: -2, type: 'circumstance' });
+      if (offGuard && stat === 'ac') m.push({ label: named('off-guard', 'Off-guard'), value: -2, type: 'circumstance' });
       if (fatigued && (stat === 'ac' || stat in SAVES)) m.push({ label: 'Fatigued', value: -1, type: 'status' });
-      if (prone && stat === 'attack') m.push({ label: 'Prone', value: -2, type: 'circumstance' });
+      if (prone && stat === 'attack') m.push({ label: named('prone', 'Prone'), value: -2, type: 'circumstance' });
+      // Unconscious: −4 status to AC, Perception and Reflex. Blinded: −4 status to Perception. Fascinated: −2 status to
+      // Perception and skill checks.
+      if (unconscious && (stat === 'ac' || stat === 'perception' || stat === 'reflex')) m.push({ label: named('unconscious', 'Unconscious'), value: -4, type: 'status' });
+      if (blinded && stat === 'perception') m.push({ label: named('blinded', 'Blinded'), value: -4, type: 'status' });
+      if (fascinated && (stat === 'perception' || sel.includes('skill-check'))) m.push({ label: 'Fascinated', value: -2, type: 'status' });
       return m;
     };
   }
@@ -1627,7 +1665,7 @@ export class Engine {
       // the weapon's damage dice, striking runes included (Serene Mutagen: a damage penalty equal to them)
       this._weaponCtx = { level: rec.level || 0, dice: (rec.damage?.dice || 1) * (1 + striking), potency, splash: rec.splash || 0 };
       const am = this._mods(ch, [...atkSel, `${attr}-attack`, `${attr}-based`], state, wOpts);
-      const mods = [...am.mods, ...this._conditionMods(state.conditions || [])('attack', attr)];
+      const mods = [...am.mods, ...this._conditionMods(ch.condAll || state.conditions || [])('attack', attr)];
       // A bonus that depends only on the weapon itself (Burn It!: alchemical items that deal fire) either applies or doesn't;
       // only ones that depend on the situation (the target, a stance…) are shown as situational.
       const onlyItem = (n) => { const t = (JSON.stringify(n.pred || []).match(/"([^"]+)"/g) || []).map((x) => x.slice(1, -1)).filter((x) => !['or', 'and', 'not', 'nor', 'gte', 'lte', 'gt', 'lt', 'eq'].includes(x)); return t.length > 0 && t.every((x) => /^item:/.test(x)); };
