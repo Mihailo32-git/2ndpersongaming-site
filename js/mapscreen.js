@@ -99,6 +99,8 @@ if (ch) {
     const m = e.data || {};
     if (m.type === 'who') { ch.postMessage({ type: 'ready', map: mapId, full: isFullNow() }); hello(); }
     else if (m.type === 'show' && m.map) { lastPush = Date.now(); show(m); }
+    // "Close 2nd screen" on the World page. A window the browser won't let a page close (opened by hand) says so.
+    else if (m.type === 'close') { try { window.close(); } catch (e) { /* ignore */ } setTimeout(() => ch.postMessage({ type: 'cantclose' }), 400); }
     else if (m.type === 'view' && page && m.map === page.id) { lastPush = Date.now(); view = m.view; if (ctl) ctl.setView(m.view); }
     else if (m.type === 'card' && page && m.map === page.id) {
       cardPin = m.pin || null;

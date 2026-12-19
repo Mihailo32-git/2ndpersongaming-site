@@ -584,6 +584,7 @@ function screenChannel() {
         screenFull = !!m.full; refreshScreenButtons();
         if (m.asked && !m.full) toast('The TV window couldn’t go full screen by itself. Click it once (or press F11 there).');
       } else if (m.type === 'bye') { screenOn = false; screenFull = false; refreshScreenButtons(); }
+      else if (m.type === 'cantclose') { screenOn = true; refreshScreenButtons(); toast('The browser won’t let the page close that window: click it on the TV and press Alt + F4.'); }
     };
     screenCh.postMessage({ type: 'who' });
   }
@@ -604,16 +605,19 @@ function screenButtons() {
   if (!('BroadcastChannel' in window)) return '';
   return `<button type="button" class="btn small" id="wScreen" title="Open this map in a window for a TV or second monitor: players' view, no hidden pins">${SCREEN_ICON}<span>${screenOn ? ' Show this map there' : ' Show on 2nd screen'}</span></button>
     <button type="button" class="btn small" id="wScreenFs" title="Make the 2nd-screen window full screen" ${fsBtnShown() ? '' : 'hidden'}>${FS_ICON}<span> Full screen there</span></button>
+    <button type="button" class="btn small" id="wScreenClose" title="Close the map window on the TV" ${screenOn ? '' : 'hidden'}>${CLOSE_ICON}<span> Close 2nd screen</span></button>
     <label class="small wmap-follow" ${screenOn ? '' : 'hidden'}><input type="checkbox" id="wFollow" ${screenFollow ? 'checked' : ''}> Follow me</label>`;
 }
 const fsBtnShown = () => screenOn && !screenFull && !!screenWin && !screenWin.closed;
 const FS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const SCREEN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
 function refreshScreenButtons() {
   const b = $('#wScreen'), f = $('.wmap-follow');
   if (b) b.lastChild.textContent = screenOn ? ' Show this map there' : ' Show on 2nd screen';
   if (f) f.hidden = !screenOn;
   const fb = $('#wScreenFs'); if (fb) fb.hidden = !fsBtnShown();
+  const cb = $('#wScreenClose'); if (cb) cb.hidden = !screenOn;
 }
 function wireScreenButtons(el) {
   screenChannel();
@@ -625,6 +629,14 @@ function wireScreenButtons(el) {
   };
   const fb = $('#wScreenFs', el);
   if (fb) fb.onclick = () => { if (!screenGoFull()) toast('Click the 2nd-screen window once (or press F11 there).'); };
+  // Closes the TV window from here: directly when this page opened it, else it's asked to close itself (and says if it can't).
+  const cb = $('#wScreenClose', el);
+  if (cb) cb.onclick = () => {
+    try { if (screenWin && !screenWin.closed) screenWin.close(); } catch (e) { /* not ours to close */ }
+    screenPost({ type: 'close' });
+    screenOn = false; screenFull = false; screenWin = null;
+    refreshScreenButtons();
+  };
   if (f) f.onchange = () => {
     screenFollow = f.checked;
     try { sessionStorage.setItem('pf2e.screenFollow', screenFollow ? '1' : '0'); } catch (e) { /* ignore */ }
