@@ -528,8 +528,31 @@ let screenCh = null, screenChFor = null, screenOn = false;
 // right to go full screen (Chrome, Edge). screenFull: what it last said; askFullUntil: open it full screen when it's ready.
 let screenWin = null, screenFull = false, askFullUntil = 0;
 window.addEventListener('message', (e) => {
-  if (e.origin === location.origin && e.data && e.data.type === 'mapscreen-hello' && e.data.party === partyId) { screenWin = e.source; refreshScreenButtons(); }
+  if (e.origin === location.origin && e.data && e.data.type === 'mapscreen-hello' && e.data.party === partyId) { screenWin = e.source; refreshScreenButtons(); findTv(); }
 });
+// ---- the other screen (the TV). Chrome and Edge can open a window on it and go full screen there (the Window Management
+// API), once the GM allows "Manage windows on all your displays". tvAt: where the TV is, once known.
+let tvAt = null;
+const canPlace = () => 'getScreenDetails' in window;
+/** 'granted', 'denied', 'prompt' (not asked yet) or 'unsupported' (Firefox, Safari). */
+async function placePerm() {
+  if (!canPlace()) return 'unsupported';
+  if (!navigator.permissions) return 'prompt';
+  for (const name of ['window-management', 'window-placement']) { // its older name, Chrome 100–110
+    try { return (await navigator.permissions.query({ name })).state; } catch (e) { /* not this name */ }
+  }
+  return 'prompt';
+}
+const sameScreen = (a, b) => !!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+/** The screen this page isn't on (an external one before the laptop's own), and how many screens there are. Only once allowed. */
+async function otherScreen() {
+  const sd = await window.getScreenDetails();
+  const others = sd.screens.filter((x) => !sameScreen(x, sd.currentScreen));
+  return { other: others.find((x) => x.isInternal === false) || others[0] || null, count: sd.screens.length };
+}
+async function findTv() {
+  try { if (await placePerm() === 'granted') { const o = (await otherScreen()).other; tvAt = o ? { left: o.left, top: o.top } : null; } } catch (e) { /* ignore */ }
+}
 /** Whether the 2nd-screen window sits on another screen than this one (so full screen there doesn't cover this). */
 function screenElsewhere() {
   try {
@@ -541,7 +564,8 @@ function screenElsewhere() {
 /** Hands full screen to the 2nd-screen window. Needs a click on this page a moment before (or the one that opened it). */
 function screenGoFull() {
   if (!screenWin || screenWin.closed) return false;
-  try { screenWin.postMessage({ type: 'mapscreen-full' }, { targetOrigin: location.origin, delegate: 'fullscreen' }); return true; } catch (e) { return false; }
+  // With tvAt the window goes full screen on the TV even if it opened (or was dragged) onto this screen.
+  try { screenWin.postMessage({ type: 'mapscreen-full', at: tvAt }, { targetOrigin: location.origin, delegate: 'fullscreen' }); return true; } catch (e) { return false; }
 }
 let screenFollow = (() => { try { return sessionStorage.getItem('pf2e.screenFollow') !== '0'; } catch (e) { return true; } })();
 function screenChannel() {
@@ -596,7 +620,7 @@ function wireScreenButtons(el) {
   const b = $('#wScreen', el), f = $('#wFollow', el);
   if (b) b.onclick = () => {
     // Already open: show this map there, and full screen again if it isn't (the click counts for that too).
-    if (screenOn) { sendScreen(); if (!screenFull && screenElsewhere()) screenGoFull(); toast('Showing it on the 2nd screen'); return; }
+    if (screenOn) { sendScreen(); if (!screenFull && (screenElsewhere() || tvAt)) screenGoFull(); toast('Showing it on the 2nd screen'); return; }
     openScreen();
   };
   const fb = $('#wScreenFs', el);
@@ -607,33 +631,57 @@ function wireScreenButtons(el) {
     if (screenFollow) sendScreen();
   };
 }
-/** Opens the 2nd-screen window and, where the browser can (Chrome, Edge), moves it onto the other screen. */
-async function openScreen() {
+/** Opens the 2nd-screen window on the TV, full screen, where the browser can (Chrome, Edge, once allowed). The first time,
+ * a short window asks for that permission before anything opens, so the browser's question isn't hidden behind the
+ * new window. ready: the permission question is settled (answered, or skipped with "Just open a window"). */
+async function openScreen(ready = false) {
   if (!liveMap) return;
+  const state = await placePerm();
+  if (state === 'prompt' && !ready) { screenSetup(); return; }
+  let o = null, count = 0;
+  if (state === 'granted') { try { ({ other: o, count } = await otherScreen()); } catch (e) { /* ignore */ } }
+  tvAt = o ? { left: o.left, top: o.top } : null;
   const url = `mapscreen.html?party=${encodeURIComponent(partyId)}&map=${encodeURIComponent(liveMap.id)}`;
-  // Chrome and Edge know the screens once allowed: then the window opens straight on the other one, and goes full screen
-  // there as soon as it has loaded (this click hands it the right to).
-  let other = null;
-  try {
-    const st = 'getScreenDetails' in window && navigator.permissions ? await navigator.permissions.query({ name: 'window-management' }) : null;
-    if (st && st.state === 'granted') { const sd = await window.getScreenDetails(); other = sd.screens.find((x) => x !== sd.currentScreen) || null; }
-  } catch (e) { /* older browser */ }
-  const w = window.open(url, 'pf2e-mapscreen', other
-    ? `popup,left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}` : 'popup,width=1280,height=760');
+  const w = window.open(url, 'pf2e-mapscreen', o
+    ? `popup,left=${o.availLeft},top=${o.availTop},width=${o.availWidth},height=${o.availHeight}` : 'popup,width=1280,height=760');
   if (!w) { toast('The browser blocked the new window. Allow pop-ups for this site, then try again.', 'error'); return; }
+  // A window already open from before keeps its place when reused: move it too.
+  if (o) { try { w.moveTo(o.availLeft, o.availTop); w.resizeTo(o.availWidth, o.availHeight); } catch (e) { /* ignore */ } }
   screenWin = w; screenFull = false;
-  if (other) { askFullUntil = Date.now() + 4500; toast('Opening the map full screen on the other screen…'); return; }
-  try {
-    if (!('getScreenDetails' in window)) throw new Error('no window management');
-    const sd = await window.getScreenDetails(); // asks for permission the first time
-    const o = sd.screens.find((x) => x !== sd.currentScreen);
-    if (!o) throw new Error('one screen');
-    w.moveTo(o.availLeft, o.availTop);
-    w.resizeTo(o.availWidth, o.availHeight);
-    toast('Opened on the other screen. Press “Full screen there” (from now on it opens full screen by itself).');
-  } catch (e) {
-    toast('Drag the new window onto the TV, then press “Full screen there” or click it once.');
-  }
+  if (o) { askFullUntil = Date.now() + 4500; toast('Opening the map full screen on the TV…'); return; }
+  if (state === 'granted') toast(count < 2 ? 'The browser sees only one screen. If the TV shows the same picture as this screen, press Windows + P and pick “Extend”, then try again.'
+    : 'Drag the new window onto the TV, then press “Full screen there”.', count < 2 ? 'error' : undefined);
+  else if (state === 'denied') toast('This browser is set to block “Window management” for this site, so the window opened here. Allow it in the site settings (the icon left of the address), or drag the window onto the TV.', 'error');
+  else if (state === 'unsupported') toast('This browser can’t put windows on another screen (Chrome and Edge can). Drag the window onto the TV, then press “Full screen there”.');
+  else toast('Drag the new window onto the TV, then press “Full screen there”.');
+}
+/** The first time: ask the browser for "Manage windows on all your displays", then open the map on the TV. */
+function screenSetup() {
+  const m = modal('Show the map on the TV', { cls: 'screen-setup' });
+  const ask = () => {
+    m.body.innerHTML = `<p>To open the map straight on the TV and fill it, the browser needs your OK to put windows on your other screen.
+      It asks once: choose <b>Allow</b> on “Manage windows on all your displays”.</p>
+      <div class="row"><button type="button" class="btn ghost" data-here>Just open a window</button><span class="grow"></span><button type="button" class="btn primary" data-allow>Allow and open</button></div>`;
+    $('[data-here]', m.body).onclick = () => { m.close(); openScreen(true); };
+    $('[data-allow]', m.body).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try { await window.getScreenDetails(); } catch (err) { /* blocked or dismissed: told below */ }
+      const st = await placePerm();
+      if (st === 'granted') {
+        // Still within the click: open now. Otherwise (the answer took a while) one more click, so the browser lets it open.
+        if (!navigator.userActivation || navigator.userActivation.isActive) { m.close(); openScreen(true); return; }
+        m.body.innerHTML = `<p>Allowed. From now on the map opens on the TV, full screen, straight away.</p>
+          <div class="row"><span class="grow"></span><button type="button" class="btn primary" data-open>Open it on the TV</button></div>`;
+        $('[data-open]', m.body).onclick = () => { m.close(); openScreen(true); };
+      } else if (st === 'denied') {
+        m.body.innerHTML = `<p>The browser is blocking it for this site. To allow it: click the icon left of the address bar, then
+          <b>Site settings</b> → <b>Window management</b> → <b>Allow</b>, and press “Show on 2nd screen” again.</p>
+          <div class="row"><span class="grow"></span><button type="button" class="btn" data-here>Just open a window</button></div>`;
+        $('[data-here]', m.body).onclick = () => { m.close(); openScreen(true); };
+      } else ask(); // the question was closed without an answer: ask again
+    };
+  };
+  ask();
 }
 /** Saves a map's pins, one change after another, always on top of the map as it was last saved. */
 let pinQueue = Promise.resolve();

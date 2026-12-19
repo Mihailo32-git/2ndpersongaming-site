@@ -125,10 +125,24 @@ const syncFs = () => {
   if (ch && wasFull !== isFullNow()) { wasFull = isFullNow(); ch.postMessage({ type: 'fs', full: wasFull }); }
 };
 window.addEventListener('resize', syncFs);
-const goFull = () => {
+// at: where the TV is (from the World page, Chrome and Edge once allowed): full screen goes onto that screen, wherever this
+// window sits.
+const goFull = async (at) => {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req || isFull()) return Promise.resolve(isFull());
-  try { const r = req.call(el); return r && r.then ? r.then(() => true, () => false) : Promise.resolve(isFull()); } catch (e) { return Promise.resolve(false); }
+  if (!req) return false;
+  let opts;
+  if (at && 'getScreenDetails' in window) {
+    try {
+      const sd = await window.getScreenDetails();
+      const s = sd.screens.find((x) => x.left === at.left && x.top === at.top);
+      if (s && !(isFull() && s.left === sd.currentScreen.left && s.top === sd.currentScreen.top)) opts = { screen: s };
+    } catch (e) { /* not allowed: this screen */ }
+  }
+  if (isFull() && !opts) return true;
+  const go = async (o) => { const r = o ? req.call(el, o) : req.call(el); if (r && r.then) await r; return isFull() || !!r; };
+  try { return await go(opts); } catch (e) { /* that screen refused: this one, then */ }
+  if (!opts) return false;
+  try { return await go(); } catch (e) { return false; }
 };
 // The World page that opened this window learns which window it is, so it can hand full screen over later too
 // (after a reload of the World page as well).
@@ -136,7 +150,7 @@ function hello() { try { if (window.opener && !window.opener.closed) window.open
 hello();
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data || e.data.type !== 'mapscreen-full') return;
-  goFull().then((ok) => { if (ch) ch.postMessage({ type: 'fs', full: ok || isFullNow(), asked: true }); syncFs(); });
+  goFull(e.data.at).then((ok) => { if (ch) ch.postMessage({ type: 'fs', full: ok || isFullNow(), asked: true }); syncFs(); });
 });
 if (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) {
   fs.hidden = false; syncFs();
