@@ -134,6 +134,10 @@ function metaLines(rec) {
     if (rec.type === 'armor') row('Armor', `AC +${rec.ac || 0}, Dex cap ${rec.dexCap ?? '—'}, Str ${rec.str ? '+' + rec.str : '—'}, check ${rec.checkPen || 0}, speed ${rec.speedPen || 0} ft.`);
     if (rec.type === 'shield') row('Shield', `AC +${rec.shieldAc}, Hardness ${rec.hardness}, HP ${rec.hp}`);
   }
+  if (p === 'relicgifts') {
+    row('Gift', esc(titleCase(rec.tier)) + ' · ' + esc(rec.aspects.map((a) => titleCase(a) + (rec.aspectNotes && rec.aspectNotes[a] ? ` (${rec.aspectNotes[a]})` : '')).join(', ')));
+    if (rec.prereq) row('Prerequisites', esc(rec.prereq));
+  }
   if (p === 'item-actions') {
     row('Item', `<a class="ref" data-ref="equipment/${esc(rec.item)}">${esc(rec.itemName || rec.item)}</a>`);
     if (rec.cost) row('Activate', esc(rec.cost));
@@ -146,7 +150,7 @@ function metaLines(rec) {
 export function headerLine(rec) {
   const lvl = rec.level ?? rec.rank;
   const kind = { feats: 'Feat', classfeatures: 'Feature', ancestryfeatures: 'Feature', spells: (rec.traits || []).includes('cantrip') ? 'Cantrip' : (rec.traits || []).includes('focus') ? 'Focus' : 'Spell',
-    equipment: 'Item', 'item-actions': 'Item activation', actions: 'Action', conditions: 'Condition', heritages: 'Heritage', backgrounds: 'Background', ancestries: 'Ancestry', classes: 'Class' }[rec._pack === 'creature-spells' ? 'spells' : rec._pack] || 'Effect';
+    equipment: 'Item', 'item-actions': 'Item activation', relicgifts: 'Relic gift', actions: 'Action', conditions: 'Condition', heritages: 'Heritage', backgrounds: 'Background', ancestries: 'Ancestry', classes: 'Class' }[rec._pack === 'creature-spells' ? 'spells' : rec._pack] || 'Effect';
   return `${kind}${lvl != null && lvl !== '' && rec._pack !== 'conditions' ? ' ' + lvl : ''}`;
 }
 

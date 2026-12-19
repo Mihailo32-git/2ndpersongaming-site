@@ -42,6 +42,7 @@ export class DB {
       if (this.lists[k]) return null;
       if (!this.loading[k]) {
         this.loading[k] = this.fetchJson(k + '.json').then((list) => {
+          if (SYNTH[k]) list = [...list, ...SYNTH[k].map((r) => ({ ...r }))];
           const map = new Map();
           for (const r of list) { r._pack = k; map.set(r.slug, r); }
           this.lists[k] = list;
@@ -92,6 +93,9 @@ export class DB {
   async text(ref) {
     const [pack, slug] = refParts(ref);
     if (!pack) return '';
+    // Records that carry their own text (relic gifts, the site's own items).
+    const own = this.maps[pack]?.get(slug);
+    if (own && own.html) return fillFormulas(own.html, this.formulaVars);
     const n = this.meta?.textBuckets?.[pack] || 4;
     const b = bucketOf(slug, n);
     const key = pack + '/' + b;
@@ -103,6 +107,15 @@ export class DB {
     return fillFormulas(m[slug] || '', this.formulaVars);
   }
 }
+
+// The site's own items, added to the Foundry ones: the personal relic (a relic of the character's own: its name, aspects and
+// gifts are kept on the item in the inventory, it.relic). No price: it's made in the shop, not bought (_synth keeps it out
+// of plain item lists).
+const SYNTH = {
+  equipment: [{ slug: 'personal-relic', name: 'Personal Relic', type: 'equipment', level: 1, price: null, bulk: 'L', rarity: 'unique', traits: ['magical', 'relic'],
+    usage: 'held-in-one-hand', _synth: true, src: '2nd Person Gaming', lic: '',
+    html: '<p>A relic of your own: an heirloom, a holy symbol, a blade from a fallen friend. It grows with you, gaining gifts from up to two aspects as you level: a minor gift at 1st and 5th level, a major gift at 9th and 13th, and a grand gift at 17th.</p><p>Name it and choose its gifts with <b>Edit relic</b> in your Equipment. Gifts you activate appear among your Items actions.</p>' }],
+};
 
 export function refOf(rec) {
   return rec ? '@' + rec._pack + '/' + rec.slug : null;

@@ -72,6 +72,7 @@ if (!Array.isArray(state.favActions)) state.favActions = [];
 if (!Array.isArray(state.favItems)) state.favItems = [];
 if (state.effects.length || state.favEffects.length) await db.load(['spell-effects', 'feat-effects', 'equipment-effects']);
 await loadRunes(db);
+if ((build.inventory || []).some(isRelic)) await db.load(['relicgifts']);
 let ch = null;
 db.formulaVars = (p) => characterValues(ch)(p);
 let tab = sessionStorage.getItem('pf2e.sheetTab') || 'actions';
@@ -1122,7 +1123,7 @@ const MAGIC_CATS = ['scroll', 'talisman', 'wand', 'fulu', 'catalyst'];
 const BOMB_CATS = ['snare', 'gadget', 'toolkit'];
 // Wands and scrolls hold one spell, picked when you get them (it.spell, a spell slug): see spellHolder in casting.js.
 const heldSpell = (it) => (it?.spell ? db.findSlug(it.spell, ['spells']) : null);
-const itemName = (it) => it.staff?.name || holderName(it.rec, heldSpell(it));
+const itemName = (it) => it.relic?.name || it.staff?.name || holderName(it.rec, heldSpell(it));
 // What a row opens when tapped: the spell inside a wand or scroll, else the item.
 const rowRef = (it) => (heldSpell(it) ? refOf(heldSpell(it)) : it.ref);
 // Pick a spell for a slot of one rank: spells of that rank, then lower ones (cast heightened to it); rank 0 is cantrips.
@@ -1163,6 +1164,121 @@ function pickHeldSpell(id) {
       return true;
     },
   });
+}
+
+// ---- Personal relic (relics, Gamemastery Guide): an item of the character's own that grows with them. It.relic: { name,
+// aspects: up to two, gifts: one slug per slot }. Slots open with the character's level: minor gifts at 1st and 5th, major
+// at 9th and 13th, grand at 17th; a slot also takes a gift of a lower tier. Gifts come from its aspects (and the few that
+// fit any relic); the ones you activate show among the Items actions.
+const RELIC_REF = '@equipment/personal-relic';
+const RELIC_SLOTS = [[1, 'minor'], [5, 'minor'], [9, 'major'], [13, 'major'], [17, 'grand']];
+const TIER_RANK = { minor: 1, major: 2, grand: 3 };
+function isRelic(it) { return !!it && (!!it.relic || it.ref === RELIC_REF); }
+const relicOf = (it) => ({ name: it.relic?.name || 'Personal relic', aspects: [...(it.relic?.aspects || [])], gifts: [...(it.relic?.gifts || [])] });
+const aspectLabel = (a) => titleCase(a);
+function giftFits(g, aspects) { return g.aspects.includes('any') || g.aspects.some((a) => aspects.includes(a)); }
+/** What keeps a gift out of a slot right now ('' if nothing): taken elsewhere, the level it needs, a gift it needs. */
+function giftBlock(g, gifts, i) {
+  const others = new Set(gifts.filter((x, j) => x && j !== i));
+  if (others.has(g.slug)) return 'Already on the relic';
+  if (g.minLevel && ch.level < g.minLevel) return `Needs level ${g.minLevel}`;
+  const need = (g.needGift || []).filter((n) => !others.has(n));
+  if (need.length) return 'Needs ' + need.map((n) => db.get('@relicgifts/' + n)?.name || n).join(', ');
+  return '';
+}
+async function openRelicEditor(id = null) {
+  await db.load(['relicgifts']);
+  const it = id && build.inventory.find((x) => x.id === id);
+  const d = it ? relicOf(it) : { name: '', aspects: [], gifts: [] };
+  if (!it) d.name = '';
+  const all = db.list('relicgifts');
+  const ASPECTS = [...new Set(all.flatMap((g) => g.aspects))].filter((a) => a !== 'any').sort();
+  const m = modal(it ? 'Edit relic' : 'New personal relic', { wide: true, cls: 'relic-modal' });
+  const draw = () => {
+    m.body.innerHTML = `<div class="ps-form rl-form">
+      <label class="field"><span>Name</span><input type="text" id="rlName" maxlength="60" placeholder="Grandmother’s Lantern" value="${esc(d.name || '')}"></label>
+      <div class="field"><span>Aspects <span class="muted small">· up to two: its gifts come from these</span></span>
+        <div class="rl-aspects">${ASPECTS.map((a) => {
+          const on = d.aspects.includes(a), n = all.filter((g) => g.aspects.includes(a)).length;
+          return `<button type="button" class="chipbtn sub" data-asp="${esc(a)}" aria-pressed="${on}" ${!on && d.aspects.length >= 2 ? 'disabled' : ''}><span class="sl">${esc(aspectLabel(a))}</span> <span class="sn">${n}</span></button>`;
+        }).join('')}</div></div>
+      <div class="ps-ranks rl-slots">${RELIC_SLOTS.map(([lvl, tier], i) => {
+        const g = d.gifts[i] && db.get('@relicgifts/' + d.gifts[i]);
+        const open = ch.level >= lvl;
+        const warn = g && open ? giftBlock(g, d.gifts, i) || (!giftFits(g, d.aspects) ? 'Not from its aspects' : '') : '';
+        return `<div class="ps-rank ${open ? '' : 'locked'}"><span class="rk">Level ${lvl}<br><span class="rl-tier t-${tier}">${tier}</span></span>
+          ${open ? `<div class="ps-slots"><span class="ps-slot ${g ? 'on' : ''}"><button type="button" class="ps-pick" data-rls="${i}" ${d.aspects.length ? '' : 'disabled'}>${g
+            ? `${g.action ? `<span class="glyph">${actionGlyph(g)}</span> ` : ''}${esc(g.name)}${TIER_RANK[g.tier] < TIER_RANK[tier] ? ` <span class="muted small">(${g.tier})</span>` : ''}${warn ? ` <span class="warn-text small">· ${esc(warn)}</span>` : ''}`
+            : d.aspects.length ? `+ Choose a ${tier} gift` : 'Choose its aspects first'}</button>${g ? `<button type="button" class="ps-x" data-rlx="${i}" aria-label="Clear">×</button>` : ''}</span></div>`
+            : `<span class="muted small">${g ? `${esc(g.name)} · ` : ''}Opens at level ${lvl}</span>`}</div>`;
+      }).join('')}</div>
+      <p class="muted small">A slot can also take a gift of a lower tier. Gifts that need a certain kind of relic (a weapon, armor) say so: your GM decides if yours counts.</p>
+      <div class="row end" style="margin-top:12px"><button type="button" class="btn" id="rlCancel">Cancel</button><button type="button" class="btn primary" id="rlSave">${it ? 'Save relic' : 'Make relic'}</button></div>
+    </div>`;
+    $('#rlName', m.body).oninput = (e) => { d.name = e.target.value; };
+    $('#rlCancel', m.body).onclick = m.close;
+    $$('[data-asp]', m.body).forEach((b) => (b.onclick = () => {
+      const a = b.dataset.asp;
+      if (d.aspects.includes(a)) {
+        d.aspects = d.aspects.filter((x) => x !== a);
+        // Gifts only that aspect gave go with it.
+        let gone = 0;
+        d.gifts = d.gifts.map((x) => { const g = x && db.get('@relicgifts/' + x); if (g && !giftFits(g, d.aspects)) { gone++; return null; } return x; });
+        if (gone) toast(`Took off ${gone} gift${gone > 1 ? 's' : ''} from the ${aspectLabel(a)} aspect`);
+      } else if (d.aspects.length < 2) d.aspects.push(a);
+      draw();
+    }));
+    $$('[data-rlx]', m.body).forEach((b) => (b.onclick = () => { d.gifts[Number(b.dataset.rlx)] = null; draw(); }));
+    $$('[data-rls]', m.body).forEach((b) => (b.onclick = () => pickGift(Number(b.dataset.rls))));
+    $('#rlSave', m.body).onclick = () => {
+      const name = (d.name || '').trim() || 'Personal relic';
+      const relic = { name, aspects: d.aspects.slice(0, 2), gifts: RELIC_SLOTS.map((_, i) => d.gifts[i] || null) };
+      if (it) it.relic = relic;
+      else build.inventory.push({ id: Math.random().toString(36).slice(2, 10), ref: RELIC_REF, qty: 1, equipped: false, invested: false, relic });
+      saveBuild(); change(); m.close();
+      toast(it ? `${name} saved` : `${name} is in your gear. Its gifts you activate are on the Actions tab.`, 'ok');
+    };
+  };
+  const pickGift = (i) => {
+    const cap = TIER_RANK[RELIC_SLOTS[i][1]];
+    const items = all.filter((g) => TIER_RANK[g.tier] <= cap && giftFits(g, d.aspects))
+      .sort((a, b) => TIER_RANK[b.tier] - TIER_RANK[a.tier] || a.name.localeCompare(b.name))
+      .map((g) => {
+        const why = giftBlock(g, d.gifts, i);
+        const kinds = (g.itemTypes || []).map((t) => t.toLowerCase().replace('armor', 'armor').replace('worn item', 'worn item'));
+        return { key: refOf(g), name: g.name, rec: g, group: titleCase(g.tier) + ' gifts', disabled: !!why,
+          meta: why || [g.aspects.filter((a) => a === 'any' || d.aspects.includes(a)).map((a) => a === 'any' ? 'Any relic' : aspectLabel(a)).join(', '), kinds.length ? `only on a ${kinds.join(' or ')}` : ''].filter(Boolean).join(' · ') };
+      });
+    openDrawer({
+      title: `Level ${RELIC_SLOTS[i][0]} gift`, subtitle: `${esc(d.name || 'Your relic')} · ${RELIC_SLOTS[i][1]} gift or lower`, items, db, placeholder: 'Search gifts…',
+      selected: d.gifts[i] ? '@relicgifts/' + d.gifts[i] : null,
+      chips: d.aspects.length > 1 ? [{ id: 'all', label: 'All' }, ...d.aspects.map((a) => ({ id: a, label: aspectLabel(a), test: (x) => x.rec.aspects.includes(a) || x.rec.aspects.includes('any') }))] : [],
+      detail: (x) => `<h3>${x.rec.action ? `<span class="glyph">${actionGlyph(x.rec)}</span> ` : ''}${esc(x.name)}</h3>
+        <p class="muted small">${esc(titleCase(x.rec.tier))} gift · ${esc(x.rec.aspects.map((a) => a === 'any' ? 'any relic' : aspectLabel(a) + (x.rec.aspectNotes?.[a] ? ` (${x.rec.aspectNotes[a]})` : '')).join(', '))} · ${esc(x.rec.src)}</p>
+        ${traitChips(x.rec.traits)}${x.rec.prereq ? `<p class="small"><b>Prerequisites</b> ${esc(x.rec.prereq)}</p>` : ''}`,
+      textRef: (x) => x.key, canPick: (x) => !x.disabled, pickLabel: (x) => 'Choose ' + x.name,
+      onPick: (x) => { d.gifts[i] = x.rec.slug; draw(); return true; },
+    });
+  };
+  draw();
+}
+/** The relic, read: its aspects and the gifts it has now, each with its rules; the slots still to come. */
+async function openRelicView(id) {
+  await db.load(['relicgifts']);
+  const it = build.inventory.find((x) => x.id === id); if (!it) return;
+  const r = relicOf(it);
+  const m = modal(r.name, { cls: 'relic-modal' });
+  m.body.innerHTML = `<p class="muted small">Personal relic · level ${ch.level}${r.aspects.length ? ' · ' + esc(r.aspects.map(aspectLabel).join(' and ')) + ' aspect' + (r.aspects.length > 1 ? 's' : '') : ''}</p>
+    ${RELIC_SLOTS.map(([lvl, tier], i) => {
+      const g = r.gifts[i] && db.get('@relicgifts/' + r.gifts[i]);
+      if (ch.level < lvl) return `<div class="rl-gift locked"><span class="rl-tier t-${tier}">${tier}</span> <span class="muted small">A ${tier} gift at level ${lvl}</span></div>`;
+      if (!g) return `<div class="rl-gift"><span class="rl-tier t-${tier}">${tier}</span> <span class="muted small">Level ${lvl}: no gift chosen yet</span></div>`;
+      return `<div class="rl-gift"><h4>${g.action ? `<span class="glyph">${actionGlyph(g)}</span> ` : ''}<a class="ref" data-ref="relicgifts/${esc(g.slug)}">${esc(g.name)}</a> <span class="rl-tier t-${g.tier}">${g.tier}</span></h4>
+        ${traitChips(g.traits)}<div class="rules-text small">${g.html}</div></div>`;
+    }).join('')}
+    ${readOnly ? '' : '<div class="row end" style="margin-top:12px"><button type="button" class="btn primary" data-edit>Edit relic</button></div>'}`;
+  wireRefs(db, m.body, m);
+  const e = $('[data-edit]', m.body); if (e) e.onclick = () => { m.close(); openRelicEditor(id); };
 }
 
 // Personal staff (Secrets of Magic), without the theme-trait rule: name it, pick its level (which sets the price and how
@@ -1283,6 +1399,7 @@ function wireRunesShop(el) {
   if (!readOnly) $$('[data-money]', el).forEach((b) => (b.onclick = openMoney));
   if (!readOnly) $$('[data-pstaffnew]', el).forEach((b) => (b.onclick = () => openStaffEditor()));
   if (!readOnly) $$('[data-pstaff]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openStaffEditor(b.dataset.pstaff); }));
+  if (!readOnly) $$('[data-prelic]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openRelicEditor(b.dataset.prelic); }));
 }
 // Money, without going to the builder: add or spend an amount in gp, sp or cp, quick +gp buttons, or set the exact total.
 // Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
@@ -1333,16 +1450,26 @@ function openShop() {
     .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r,
       meta: [formatPrice(r.price) + (r.per > 1 ? ' for ' + r.per : ''), r.bulk ? formatBulk(r.bulk) + ' bulk' : '', r.level > ch.level ? 'above your level' : ''].filter(Boolean).join(' · ') }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  // Made, not bought: a personal relic (no price; its gifts come with your level) and a personal staff (its price is set
+  // by its level, in the staff's own window).
+  const MAKE = 'Make your own';
+  items.unshift({ key: 'make:relic', name: 'Personal relic', level: 1, rec: db.get('@equipment/personal-relic'), group: MAKE, special: 'relic', meta: 'Name it and choose its gifts' },
+    { key: 'make:staff', name: 'Personal staff', level: 5, group: MAKE, special: 'staff', meta: 'Choose its spells · from 160 gp',
+      rec: { slug: 'personal-staff', name: 'Personal staff', type: 'equipment', level: 5, traits: ['magical', 'staff'], usage: 'held-in-one-hand', price: 16000 } });
+  for (const x of items) if (!x.group) x.group = 'Items';
   const sub = () => `Money <b>${build.money ? esc(formatPrice(build.money)) : "0 gp"}</b> · <label class="check small" style="display:inline-flex"><input type="checkbox" data-free ${free ? 'checked' : ''}> Add without paying</label>`;
   const refreshSub = () => { const d = [...document.querySelectorAll('.drawer')].pop(); const s = d && d.querySelector('.dr-sub'); if (s) { s.innerHTML = sub(); const f = s.querySelector('[data-free]'); if (f) f.onchange = () => { free = f.checked; }; } };
   openDrawer({
     title: 'Shop', subtitle: sub(), items, db, placeholder: 'Search items…',
     levelFilter: { from: 0, to: ch.level, max: Math.max(ch.level, ...items.map((x) => x.level || 0)), label: 'Item level' },
     chips: shopChips(),
-    detail: (x) => `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
-    textRef: (x) => x.key, canPick: () => true,
-    pickLabel: (x) => (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price) + ' · ') + x.name,
+    detail: (x) => x.special ? `<h3>${esc(x.name)}</h3><p class="muted small">${x.special === 'relic' ? 'Relic · grows with you · no price' : 'Staff · level 5 to 19 · 160 gp and up'}</p>${x.special === 'staff' ? '<p class="small">One cantrip and two spells of each rank it can hold, chosen by you. Prepare it at daily preparations and cast from it on the Spells tab.</p>' : ''}`
+      : `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
+    textRef: (x) => (x.special === 'relic' ? '@equipment/personal-relic' : x.special ? null : x.key), canPick: () => true,
+    pickLabel: (x) => (x.special ? `Make a ${x.name.toLowerCase()}…` : (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price) + ' · ') + x.name),
     onPick: (x) => {
+      if (x.special === 'relic') { openRelicEditor(); return false; }
+      if (x.special === 'staff') { openStaffEditor(); return false; }
       const r = x.rec;
       if (!free && (build.money ?? 0) < r.price) { toast('Not enough money. Tick “Add without paying” to add it anyway.', 'error'); return false; }
       if (!free) build.money = (build.money ?? 0) - r.price;
@@ -1374,9 +1501,10 @@ function wireItemFavs(el) {
     change();
   }));
 }
-const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
+const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '')
+  + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
 const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
-const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}">${invIcon(k.icon)}
+const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}" data-prelicrow="${isRelic(it) ? esc(it.id) : ''}">${invIcon(k.icon)}
   <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
   <div class="inv-acts no-print">${actions}</div>${itemFavBtn(it)}</div>`;
 const eqBulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
@@ -1573,8 +1701,8 @@ TAB_RENDER.inventory = (el) => {
     const by = { name: (a, b) => itemName(a.it).localeCompare(itemName(b.it)), bulk: (a, b) => b.bulk - a.bulk, value: (a, b) => b.value - a.value, where: (a, b) => a.where.localeCompare(b.where) || itemName(a.it).localeCompare(itemName(b.it)) }[invL.sort];
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
-    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
+    $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}" data-prelicrow="${isRelic(r.it) ? esc(r.it.id) : ''}">
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}${isRelic(r.it) ? ` <button type="button" class="linkish small no-print" data-prelic="${esc(r.it.id)}">Edit relic</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
@@ -1623,6 +1751,7 @@ function wireInv(el) {
   $$('.inv-item[data-row-show], .il-row[data-row-show]', el).forEach((r) => (r.onclick = (e) => {
     if (e.target.closest('button, a')) return;
     if (r.dataset.pstaffrow) { openStaffEditor(r.dataset.pstaffrow); return; }
+    if (r.dataset.prelicrow) { openRelicView(r.dataset.prelicrow); return; }
     const it = r.dataset.holder && build.inventory.find((x) => x.id === r.dataset.holder);
     const h = it && spellHolder(db.get(it.ref));
     if (!h) { showRef(db, r.dataset.rowShow); return; }

@@ -870,7 +870,7 @@ RENDER.gear = (root) => {
       const q = $('#shopQ', box).value.trim().toLowerCase(), lvl = $('#shopLvl', box).checked;
       const cat = SHOP_CATS.find((c) => c.id === $('#shopType', box).value);
       const sub = cat && cat.sub && cat.sub.find((x) => x[0] === subSel.value);
-      const base = db.list('equipment').filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!cat || cat.test(r)) && (!lvl || r.level <= ch.level) && showRare(r, false));
+      const base = db.list('equipment').filter((r) => !r._synth && (!q || r.name.toLowerCase().includes(q)) && (!cat || cat.test(r)) && (!lvl || r.level <= ch.level) && showRare(r, false));
       if (cat && cat.sub) [...subSel.options].forEach((op) => { const s = cat.sub.find((x) => x[0] === op.value); op.textContent = `${s ? s[1] : 'All ' + cat.label.toLowerCase()} (${s ? base.filter(s[2]).length : base.length})`; });
       const all = sub ? base.filter(sub[2]) : base, items = all.slice(0, 250);
       shopList.innerHTML = items.map((r) => `<div class="item" style="cursor:default"><span class="lvl">${r.level}</span><span class="name" data-show="@equipment/${esc(r.slug)}" role="button" style="cursor:pointer"><span style="text-decoration:underline dotted">${esc(r.name)}</span>${rarityBadge(r)}<br><span class="tiny muted">${esc(itemKind(r) || titleCase(r.type))} · ${esc(formatPrice(r.price))}${r.per > 1 ? ' for ' + r.per : ''} · ${esc(formatBulk(r.bulk))}</span></span><button type="button" class="btn small" data-buy="${esc(r.slug)}">Add</button></div>`).join('')

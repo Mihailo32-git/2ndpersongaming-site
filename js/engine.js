@@ -442,6 +442,16 @@ export class Engine {
       }
     };
     for (const it of ch.inventory || []) {
+      // A personal relic's gifts that are activated, whenever the relic is on you (sheet: Edit relic). Its gifts data is
+      // loaded by the sheet when the character has one.
+      if (it.relic && db.has('relicgifts')) {
+        // Slots open at levels 1, 5, 9, 13 and 17; a gift in a slot the character hasn't reached yet waits.
+        for (const [i, s] of (it.relic.gifts || []).entries()) {
+          if ((ch.level || 1) < [1, 5, 9, 13, 17][i]) continue;
+          const g = s && db.get('@relicgifts/' + s);
+          if (g && g.activates && !seen.has(g.slug)) { seen.add(g.slug); out.push({ rec: g, source: it.relic.name || 'Personal relic' }); }
+        }
+      }
       if (!it.equipped || !it.rec) continue;
       if ((it.rec.traits || []).includes('invested') && !it.invested) continue;
       add(it.rec, it.rec.name);

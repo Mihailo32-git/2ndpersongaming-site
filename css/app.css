@@ -2183,3 +2183,18 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
   .drawer .dr-chips.many > button { flex: 0 0 auto; white-space: nowrap; }
   .drawer .dr-subchips .chipbtn.sub { min-height: 36px; padding: 6px 12px; }
 }
+
+/* Personal relic: aspects to pick (two at most), gift slots by level, tier badges, the relic window's gifts. */
+.rl-aspects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rl-aspects .chipbtn:disabled { opacity: .4; cursor: default; }
+.rl-slots .ps-rank .rk { line-height: 1.35; }
+.ps-rank.locked { opacity: .55; }
+.rl-tier { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; vertical-align: middle;
+  background: rgba(var(--acc-rgb), .12); color: var(--accent); }
+.rl-tier.t-major { background: rgba(168, 120, 255, .16); color: #b48cff; }
+.rl-tier.t-grand { background: rgba(240, 180, 60, .16); color: #e9b44c; }
+.rl-gift { padding: 10px 0; border-top: 1px solid var(--glass-line); }
+.rl-gift:first-of-type { border-top: 0; }
+.rl-gift h4 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rl-gift.locked { opacity: .55; }
+.relic-modal .ps-pick .glyph, .rl-gift .glyph { font-family: inherit; color: var(--accent); }
