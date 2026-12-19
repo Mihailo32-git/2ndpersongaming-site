@@ -908,6 +908,77 @@ function staffHtml(it) {
   if (spont) h += `<p class="small muted">${esc(spont.label)}: you can also cast a staff spell by spending 1 charge and one of your spell slots of the spell’s rank (<b>1 + slot</b>).</p>`;
   return h + `</section>`;
 }
+// Wands: every wand you carry, with its spell (the one you chose for a Magic Wand; for a specialty wand, the spell its text
+// names, when it names just one). Each casts once a day (state.wandUsed, shared with the Equipment tab). After that you can
+// overcharge it once: cast again, then a DC 10 flat check: on a success the wand is broken, on a failure it's destroyed
+// (state.wandOver: overcharged today; it.broken: broken until repaired).
+const isWandRec = (rec) => !!rec && (rec.cat === 'wand' || (rec.traits || []).includes('wand'));
+const carriedWands = () => ch.inventory.filter((it) => isWandRec(it.rec));
+function wandRank(it) {
+  const h = spellHolder(it.rec);
+  if (h) return h.rank;
+  const m = String(it.rec.name).match(/(\d+)(?:st|nd|rd|th)-rank|rank (\d+)/i);
+  return m ? Number(m[1] || m[2]) : null;
+}
+const wandSpells = new Map(); // specialty wand slug → its spell record (null: none, or more than one)
+function wandSpell(it) {
+  if (spellHolder(it.rec)) return heldSpell(it);
+  const slug = it.rec.slug;
+  if (wandSpells.has(slug)) return wandSpells.get(slug);
+  wandSpells.set(slug, null);
+  db.text(refOf(it.rec)).then((t) => {
+    const refs = [...new Set([...String(t || '').matchAll(/data-ref="spells\/([a-z0-9-]+)"/g)].map((m) => m[1]))];
+    const rec = refs.length === 1 ? db.get('@spells/' + refs[0]) : null;
+    if (rec) { wandSpells.set(slug, rec); if (tab === 'spells') render(); }
+  }).catch(() => { /* its row still shows the wand */ });
+  return null;
+}
+function wandsHtml() {
+  const sc = ch.spellcasting;
+  const trads = new Set(sc.entries.map((e) => e.trad).filter(Boolean));
+  const onList = (rec) => !trads.size || (rec.trad || []).some((t) => trads.has(t));
+  let h = `<section class="card" style="background:transparent;--sp-act:${readOnly ? 0 : 190}px"><div class="sc-head"><h3>Wands</h3><div class="sc-stats"><span class="sc-stat">Each once a day</span></div></div>
+    <p class="small muted">Cast a wand’s spell once a day, holding it. After that you can overcharge it: cast it again, then roll a DC 10 flat check. On a success the wand is broken, on a failure it’s destroyed.</p>`;
+  h += spellHead();
+  for (const it of carriedWands()) {
+    const holder = spellHolder(it.rec), sp = wandSpell(it), rk = wandRank(it);
+    const used = !!state.wandUsed?.[it.id], over = !!state.wandOver?.[it.id], broken = !!it.broken;
+    const status = broken ? ' <span class="badge warn">broken</span>' : over ? ' <span class="warn-text small">overcharged today</span>' : used ? ' <span class="small muted">used today</span>' : '';
+    const id = esc(it.id);
+    const acts = readOnly ? '' : broken
+      ? `<button type="button" class="btn small" data-wrepair="${id}" title="Repaired (Crafting, Repair): it can be cast again">Repaired</button>`
+      : holder && !sp ? `<button type="button" class="btn small primary" data-wspell="${id}">Choose spell</button>`
+      : used ? `${over ? '' : `<button type="button" class="btn small" data-wover="${id}" title="Cast it again today: DC 10 flat check">Overcharge</button> `}<button type="button" class="btn small" data-wcast="${id}" aria-pressed="true" title="Used today: tap to undo">Undo</button>`
+      : `<button type="button" class="btn small primary" data-wcast="${id}">Cast</button>`;
+    const rankBadge = rk ? ` <span class="badge">${ordinal(rk)} rank</span>` : '';
+    if (sp) {
+      const named = holder && /^Magic Wand$/i.test(holder.base) ? '' : ` <span class="small muted name" data-show="${esc(refOf(it.rec))}">${esc(it.rec.name.replace(/\s*\(.*\)\s*$/, ''))}</span>`;
+      h += spellRow({ ref: refOf(sp), rec: sp }, { rank: rk || sp.rank, cast: used || broken, actions: acts,
+        extra: rankBadge + named + (onList(sp) ? '' : ' <span class="badge" title="You can cast from a wand only a spell on your spell list">not on your list</span>') + status });
+    } else {
+      h += spellRow({ ref: refOf(it.rec), rec: { name: itemName(it) } }, { rank: rk || 1, cast: used || broken, actions: acts,
+        extra: rankBadge + (holder ? ' <span class="warn-text small">no spell chosen yet</span>' : ' <span class="small muted">tap to read what it casts</span>') + status });
+    }
+  }
+  return h + `</section>`;
+}
+/** Overcharge: cast it again today, then the flat check decides: broken, or destroyed (taken out of the gear, with Undo). */
+function overchargeWand(id) {
+  const it = build.inventory.find((x) => x.id === id); if (!it) return;
+  const name = itemName({ ...it, rec: db.get(it.ref) });
+  const m = modal('Overcharge ' + name);
+  m.body.innerHTML = `<p>Cast the spell again, then roll a <b>DC 10 flat check</b>.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn primary" data-r="ok">Success: it’s broken</button><button type="button" class="btn danger" data-r="bad">Failure: it’s destroyed</button><span class="grow"></span><button type="button" class="btn" data-r="no">Cancel</button></div>`;
+  $$('[data-r]', m.body).forEach((b) => (b.onclick = () => {
+    const r = b.dataset.r; m.close();
+    if (r === 'no') return;
+    state.wandOver = state.wandOver || {};
+    if (r === 'ok') { state.wandOver[it.id] = true; it.broken = true; saveBuild(); change(); toast(`${name} is broken until it’s repaired`); return; }
+    const idx = build.inventory.indexOf(it);
+    build.inventory.splice(idx, 1); saveBuild(); change();
+    toast(`${name} was destroyed`, 'ok', { action: 'Undo', onAction: () => { build.inventory.splice(Math.min(idx, build.inventory.length), 0, it); saveBuild(); change(); } });
+  }));
+}
 let spellTab = (() => { try { return sessionStorage.getItem('pf2e.spellTab') || ''; } catch (e) { return ''; } })();
 TAB_RENDER.spells = (el) => {
   const sc = ch.spellcasting;
@@ -1027,6 +1098,8 @@ TAB_RENDER.spells = (el) => {
   const staves = wieldedStaves();
   staves.forEach((it, i) => tabs.push({ id: 'staff:' + it.id, label: 'Staff' + (staves.length > 1 ? ' ' + (i + 1) : ''), title: itemName(it),
     n: staffSpellsOf(it).reduce((a, [, refs]) => a + refs.length, 0), html: () => staffHtml(it) }));
+  const wands = carriedWands();
+  if (wands.length) tabs.push({ id: 'wands', label: 'Wands', n: wands.length, html: wandsHtml });
   if (!tabs.length) { el.innerHTML = '<p class="muted">No spells yet. Pick them in the builder.</p>'; return; }
   const cur = tabs.find((t) => t.id === spellTab) || tabs[0];
   el.innerHTML = (tabs.length > 1 ? `<div class="act-seg spell-seg" role="tablist" aria-label="Sources of spells">${tabs.map((t) => `<button type="button" role="tab" data-spelltab="${esc(t.id)}" aria-selected="${t === cur}"${t.title ? ` title="${esc(t.title)}"` : ''}>${esc(t.label)} <span class="n">${t.n}</span></button>`).join('')}</div>` : '') + cur.html();
@@ -1065,6 +1138,14 @@ TAB_RENDER.spells = (el) => {
     if (st.left < 1 || (u[r] || 0) >= (e.slots[r] || 0)) return;
     st.left -= 1; u[r] = (u[r] || 0) + 1; change();
   }));
+  $$('[data-wspell]', el).forEach((b) => (b.onclick = () => pickHeldSpell(b.dataset.wspell)));
+  $$('[data-wcast]', el).forEach((b) => (b.onclick = () => {
+    const id = b.dataset.wcast; state.wandUsed = state.wandUsed || {};
+    if (state.wandUsed[id]) { delete state.wandUsed[id]; if (state.wandOver) delete state.wandOver[id]; } else state.wandUsed[id] = true;
+    change();
+  }));
+  $$('[data-wover]', el).forEach((b) => (b.onclick = () => overchargeWand(b.dataset.wover)));
+  $$('[data-wrepair]', el).forEach((b) => (b.onclick = () => { const it = build.inventory.find((x) => x.id === b.dataset.wrepair); if (it) { delete it.broken; saveBuild(); change(); } }));
   $$('[data-innatepip]', el).forEach((b) => (b.onclick = () => {
     const o = JSON.parse(b.dataset.innatepip);
     const cur = innateUsedCount(state, o.r);
@@ -1513,7 +1594,7 @@ const eqBtn = (attr, id, label, cls = '') => `<button type="button" class="btn s
 const eqInvestBtn = (it) => ((it.rec.traits || []).includes('invested') ? `<button type="button" class="inv-toggle ${it.invested ? 'on' : ''}" data-invest="${esc(it.id)}" aria-pressed="${!!it.invested}">${it.invested ? 'Invested' : 'Invest'}</button>` : '');
 const eqConsSub = ({ it, k }) => {
   const h = spellHolder(it.rec);
-  const hs = h ? (heldSpell(it) ? (h.kind === 'wand' && state.wandUsed?.[it.id] ? '<span class="warn-text">used today</span>' : '') : '<span class="warn-text">no spell chosen yet</span>') : '';
+  const hs = it.broken ? '<span class="warn-text">broken</span>' : h ? (heldSpell(it) ? (h.kind === 'wand' && state.wandUsed?.[it.id] ? '<span class="warn-text">used today</span>' : '') : '<span class="warn-text">no spell chosen yet</span>') : '';
   return [hs, it.rec.level ? 'Level ' + it.rec.level : '', it.rec.cat && it.rec.cat !== 'other' ? titleCase(it.rec.cat) : '', eqBulk(it.rec)].filter(Boolean).join(' · ');
 };
 // A wand or scroll: choose its spell first; then a wand is cast once a day and a scroll is used up.
@@ -1521,6 +1602,7 @@ const eqConsActs = (x) => {
   const h = spellHolder(x.it.rec);
   if (!h) return eqBtn('data-use', x.it.id, x.k.cons === 'ammo' ? 'Shoot' : 'Use', 'primary');
   if (!x.it.spell) return eqBtn('data-wspell', x.it.id, 'Choose spell', 'primary');
+  if (h.kind === 'wand' && x.it.broken) return eqBtn('data-wrepair', x.it.id, 'Repaired');
   const used = h.kind === 'wand' && state.wandUsed?.[x.it.id];
   return eqBtn('data-wspell', x.it.id, 'Change')
     + (h.kind === 'wand'
@@ -1639,11 +1721,12 @@ function wireItems(el) {
     it.invested = !it.invested; commit();
   }));
   $$('[data-wspell]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pickHeldSpell(b.dataset.wspell); }));
+  $$('[data-wrepair]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = find(b.dataset.wrepair); if (it) { delete it.broken; commit(); } }));
   $$('[data-wcast]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const it = find(b.dataset.wcast); if (!it) return;
     state.wandUsed = state.wandUsed || {};
-    if (state.wandUsed[it.id]) delete state.wandUsed[it.id];
+    if (state.wandUsed[it.id]) { delete state.wandUsed[it.id]; if (state.wandOver) delete state.wandOver[it.id]; }
     else { state.wandUsed[it.id] = true; toast(`${itemName({ ...it, rec: db.get(it.ref) })}: used for today`); }
     change();
   }));
@@ -2195,7 +2278,7 @@ function wire() {
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   const gb = $('#guideBtn'); if (gb) gb.onclick = () => openClassGuide(db, ch.class.slug, ch.ownedSlugs);
   $('#restBtn').onclick = () => {
-    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.raging = false;
+    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false;
   const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
     prepareStaff(wieldedStaves()[0] || carriedStaves()[0]);
