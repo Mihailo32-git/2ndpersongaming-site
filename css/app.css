@@ -120,6 +120,8 @@ select.needs, .needs { border-color: var(--warn); }
 .pick-layout { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 900px) { .pick-layout { grid-template-columns: minmax(280px, 380px) 1fr; } .pick-layout .detail { position: sticky; top: 112px; max-height: calc(100vh - 130px); overflow: auto; } }
 .list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); max-height: 62vh; overflow-y: auto; }
+/* Rows keep their full height and the list scrolls (a min-height on phones would otherwise let them shrink and overlap). */
+.list > * { flex-shrink: 0; }
 .list .item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line3); cursor: pointer; text-align: left; background: transparent; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; width: 100%; }
 .list .item:last-child { border-bottom: 0; }
 .list .item:hover { background: var(--panel2); }
