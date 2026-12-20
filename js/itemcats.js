@@ -3,6 +3,8 @@
 // Every test takes an equipment record. An item can sit in more than one place where players would look for it in
 // either (ammunition is under Weapons and Consumables, magic containers under Worn items and Gear).
 
+import { PAGE } from './util.js';
+
 const tr = (r) => r.traits || [];
 const has = (r, t) => tr(r).includes(t);
 const use = (r) => r.usage || '';
@@ -19,6 +21,9 @@ const worn = (r) => /^worn/.test(use(r)) || /^(tattooed|implanted)/.test(use(r))
 const held = (r) => /^held/.test(use(r));
 const slot = (...s) => (r) => s.includes(use(r));
 const fundamental = (r) => /^(weapon-potency|armor-potency|striking|resilient|reinforcing)/.test(r.slug || '');
+// Starfinder: augmentations (implanted cybernetics, biotech, necrografts) and upgrades (installed in a weapon or armor).
+const aug = (r) => r.sys === 'sf' && use(r) === 'implanted';
+const upgrade = (r) => r.sys === 'sf' && /^installed/.test(use(r));
 
 // Sub-filters with an "Other" at the end: whatever the named ones leave out.
 const withOther = (subs) => [...subs, ['other', 'Other', (r) => !subs.some((s) => s[2](r))]];
@@ -57,19 +62,25 @@ export const SHOP_CATS = [
       ['fulu', 'Fulus', (r) => r.cat === 'fulu' || has(r, 'fulu')], ['catalyst', 'Catalysts', (r) => r.cat === 'catalyst'], ['poison', 'Poisons', (r) => r.cat === 'poison']]) },
   { id: 'wand', label: 'Wands & staves', test: (r) => wand(r) || (staff(r) && (magic(r) || r.type === 'equipment')),
     sub: [['wand', 'Wands', wand], ['staff', 'Staves', staff]] },
-  { id: 'worn', label: 'Worn items', test: (r) => worn(r) && !rune(r) && (r.type !== 'backpack' || magic(r)), sub: withOther(WORN_SUBS) },
-  { id: 'held', label: 'Held items', test: (r) => ['equipment', 'backpack'].includes(r.type) && magic(r) && !worn(r) && !rune(r) && !spellheart(r) && !wand(r) && !staff(r),
+  { id: 'aug', label: 'Augmentations', sf: true, test: aug,
+    sub: withOther([['cyber', 'Cybernetics', (r) => has(r, 'tech') && !has(r, 'magitech')], ['bio', 'Biotech', (r) => has(r, 'biotech')], ['necro', 'Necrografts', (r) => has(r, 'necrograft')], ['magitech', 'Magitech', (r) => has(r, 'magitech')]]) },
+  { id: 'upgrade', label: 'Upgrades', sf: true, test: upgrade,
+    sub: withOther([['weapon', 'Weapon upgrades', (r) => /weapon|launcher/.test(use(r))], ['armor', 'Armor upgrades', (r) => /armor/.test(use(r))]]) },
+  { id: 'worn', label: 'Worn items', test: (r) => worn(r) && !rune(r) && !aug(r) && (r.type !== 'backpack' || magic(r)), sub: withOther(WORN_SUBS) },
+  { id: 'held', label: 'Held items', test: (r) => ['equipment', 'backpack'].includes(r.type) && magic(r) && !worn(r) && !rune(r) && !spellheart(r) && !wand(r) && !staff(r) && !upgrade(r),
     sub: [['one', 'One hand', slot('held-in-one-hand', 'affixed-or-held-in-one-hand')], ['two', 'Two hands', slot('held-in-two-hands', 'held-in-one-plus-hands')],
       ['affixed', 'Affixed & applied', (r) => /^(affixed|applied|attached|sewn)/.test(use(r))], ['other', 'Other', (r) => !held(r) && !/^(affixed|applied|attached|sewn)/.test(use(r))]] },
-  { id: 'gear', label: 'Gear', test: (r) => r.type === 'kit' || r.type === 'backpack' || (r.type === 'equipment' && !magic(r) && !alch(r) && !rune(r) && !worn(r) && !has(r, 'tattoo')),
-    sub: withOther([['kit', 'Kits', (r) => r.type === 'kit'], ['container', 'Containers', (r) => r.type === 'backpack'],
+  { id: 'gear', label: 'Gear', test: (r) => r.type === 'kit' || r.type === 'backpack' || (r.type === 'equipment' && !magic(r) && !alch(r) && !rune(r) && !worn(r) && !has(r, 'tattoo') && !upgrade(r)),
+    sub: withOther([['tech', 'Tech gear', (r) => r.sys === 'sf' && has(r, 'tech')], ['kit', 'Kits', (r) => r.type === 'kit'], ['container', 'Containers', (r) => r.type === 'backpack'],
       ['tool', 'Tools', (r) => r.type === 'equipment' && /\b(tools?|toolkit|kit)\b/i.test(r.name)],
       ['material', 'Materials', (r) => has(r, 'precious') || /\b(ingot|chunk)\b/i.test(r.name)]]) },
 ];
 
 // Drawer chips: "All", then one per category, each with its sub-filters (tests on drawer items, which carry .rec).
+/** The categories a game's shop shows (Augmentations and Upgrades only with Starfinder). */
+export const shopCats = () => SHOP_CATS.filter((c) => !c.sf || PAGE.game !== 'pf');
 export const shopChips = () => [{ id: 'all', label: 'All' },
-  ...SHOP_CATS.map((c) => ({ id: c.id, label: c.label, test: (x) => c.test(x.rec), sub: (c.sub || []).map(([id, label, t]) => ({ id, label, test: (x) => t(x.rec) })) }))];
+  ...shopCats().map((c) => ({ id: c.id, label: c.label, test: (x) => c.test(x.rec), sub: (c.sub || []).map(([id, label, t]) => ({ id, label, test: (x) => t(x.rec) })) }))];
 
 // Where an item sits, for its detail line: "Worn items › Cloaks", "Weapons › Martial · Melee".
 export const itemKind = (r) => {

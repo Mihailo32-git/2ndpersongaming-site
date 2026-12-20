@@ -1,11 +1,20 @@
 // Loads the generated JSON data (public/data) and gives lookups by reference.
 // A reference looks like "@feats/toughness" or "feats/toughness".
 
-import { refParts } from './util.js';
+import { refParts, useSfSkills, GAMES, gameOf, hasSf, PAGE, setBuildGame, partyGameOf } from './util.js';
 import { fillFormulas } from './formula.js';
 
 export const CORE_KEYS = ['ancestries', 'heritages', 'backgrounds', 'classes', 'classfeatures', 'ancestryfeatures', 'feats', 'spells', 'actions', 'conditions', 'deities', 'domains'];
 export const EXTRA_KEYS = ['equipment', 'feat-effects', 'spell-effects', 'equipment-effects'];
+
+export { GAMES, gameOf, hasSf, setBuildGame, partyGameOf };
+/** Whether a record is part of a game: Pathfinder's own; Starfinder's own and the Pathfinder ones its books reprint; or all. */
+export function inGame(rec, game) {
+  if (!rec) return false;
+  if (game === 'both') return true;
+  if (game === 'sf') return rec.sys === 'sf' || !!rec.sfShared;
+  return rec.sys !== 'sf';
+}
 
 export function bucketOf(slug, n) {
   // Must match bucketOf() in tools/build-data.php (hash over UTF-8 bytes).
@@ -29,6 +38,53 @@ export class DB {
     this.loading = {};
     this.meta = null;
     this.traits = {};
+    // Starfinder (data/sf/): loaded on top of Pathfinder when a character plays it (useStarfinder). game: what list()
+    // offers ('pf' until setGame); get() always finds any loaded record, so a character keeps whatever it already has.
+    this.sf = null;
+    this.sfMerged = {};
+    this.game = 'pf';
+    this.gameLists = {};
+  }
+
+  /** The game the page's lists offer; Starfinder's data is loaded first when the game includes it. */
+  async setGame(game) {
+    if (hasSf(game)) await this.useStarfinder();
+    this.game = game;
+    this.gameLists = {};
+    PAGE.game = game;
+    useSfSkills(hasSf(game));
+    return this;
+  }
+
+  /** Starfinder's records, added to every pack loaded so far and to every pack loaded from now on. */
+  async useStarfinder() {
+    if (!this._sfLoading) {
+      this._sfLoading = (async () => {
+        this.sf = await this.fetchJson('sf/meta.json');
+        await Promise.all(Object.keys(this.lists).map((k) => this._mergeSf(k)));
+      })();
+    }
+    await this._sfLoading;
+    return this;
+  }
+
+  async _mergeSf(k) {
+    if (!this.sf || this.sfMerged[k]) return;
+    this.sfMerged[k] = true;
+    const extra = k in (this.sf.counts || {}) ? await this.fetchJson('sf/' + k + '.json').catch(() => []) : [];
+    for (const r of extra) { r._pack = k; r.sys = 'sf'; this.maps[k].set(r.slug, r); }
+    if (extra.length) this.lists[k] = [...this.lists[k], ...extra];
+    for (const slug of this.sf.shared?.[k] || []) { const r = this.maps[k].get(slug); if (r) r.sfShared = true; }
+    if (this.nameIndex) delete this.nameIndex[k];
+    this.gameLists = {};
+  }
+
+  /** A character's data: Starfinder too when its game has it, or when it once had it (build.sfUsed: it may still hold
+   * Starfinder picks after switching back to Pathfinder). */
+  async forBuild(build) {
+    const game = gameOf(build);
+    if (build && build.sfUsed) await this.useStarfinder();
+    return this.setGame(game);
   }
 
   async init() {
@@ -47,6 +103,8 @@ export class DB {
           for (const r of list) { r._pack = k; map.set(r.slug, r); }
           this.lists[k] = list;
           this.maps[k] = map;
+          this.gameLists = {};
+          return this.sf ? this._mergeSf(k) : null;
         });
       }
       return this.loading[k];
@@ -59,7 +117,15 @@ export class DB {
   }
 
   has(key) { return !!this.lists[key]; }
-  list(key) { return this.lists[key] || []; }
+  /** The records of a pack the page's game offers (all of them for a Pathfinder game with no Starfinder loaded). */
+  list(key) {
+    const all = this.lists[key] || [];
+    // Packs Starfinder has nothing of its own for (creatures, domains, relic gifts…) are the same in every game.
+    if (!this.sf || this.game === 'both' || !(key in (this.sf.counts || {}))) return all;
+    return this.gameLists[key] || (this.gameLists[key] = all.filter((r) => inGame(r, this.game)));
+  }
+  /** Every record of a pack, whatever the game. */
+  listAll(key) { return this.lists[key] || []; }
 
   get(ref) {
     if (!ref) return null;
@@ -96,11 +162,13 @@ export class DB {
     // Records that carry their own text (relic gifts, the site's own items).
     const own = this.maps[pack]?.get(slug);
     if (own && own.html) return fillFormulas(own.html, this.formulaVars);
-    const n = this.meta?.textBuckets?.[pack] || 4;
+    // A Starfinder record's text is in data/sf/text/.
+    const sf = own && own.sys === 'sf' ? 'sf/' : '';
+    const n = (sf ? this.sf : this.meta)?.textBuckets?.[pack] || 4;
     const b = bucketOf(slug, n);
-    const key = pack + '/' + b;
+    const key = sf + pack + '/' + b;
     if (!this.textCache[key]) {
-      this.textCache[key] = this.fetchJson('text/' + key + '.json').catch(() => ({}));
+      this.textCache[key] = this.fetchJson(sf + 'text/' + pack + '/' + b + '.json').catch(() => ({}));
     }
     const m = await this.textCache[key];
     // On a character's pages, formulas that need the character ("half level d6") come back worked out.

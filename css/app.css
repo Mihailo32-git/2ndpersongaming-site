@@ -158,6 +158,11 @@ select.needs, .needs { border-color: var(--warn); }
 .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel3); color: var(--ink2); border: 0; vertical-align: 1px; }
 .badge.accent { background: var(--accent-soft); color: var(--accent); }
 .badge.uncommon { background: #98513d; color: #fff; } .badge.rare { background: #002664; color: #fff; } .badge.unique { background: #54166e; color: #fff; }
+.badge.sf { background: #1d6b6b; color: #fff; }
+.game-pick { display: grid; gap: 8px; }
+.game-opt { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(var(--ov), .03); color: inherit; cursor: pointer; font: inherit; }
+.game-opt:hover { border-color: var(--accent); }
+.game-opt.on { border-color: var(--accent); background: rgba(79, 184, 232, .1); }
 .rank { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: 0 0 18px; border-radius: 4px; font-size: 10px; font-weight: 700; color: #fff; background: var(--r0); }
 .rank.r1 { background: var(--r1); } .rank.r2 { background: var(--r2); } .rank.r3 { background: var(--r3); } .rank.r4 { background: var(--r4); }
 
@@ -975,6 +980,7 @@ input[type=text], input[type=number], input[type=email], input[type=password], i
 .coin-n { font-family: var(--mono); font-size: 18px; font-weight: 700; }
 .coin-l { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
 .coin-pp .coin-l { color: #c9d4e6; } .coin-gp .coin-l { color: var(--hero); } .coin-sp .coin-l { color: #b8bfcc; } .coin-cp .coin-l { color: #d08a5c; }
+.coin-credits .coin-l { color: #5fd0c4; }
 @media (pointer: coarse), (hover: none) {
   .inv-item { min-height: 58px; }
   .inv-acts .btn.small, .inv-toggle { min-height: 40px; padding-left: 14px; padding-right: 14px; }
@@ -1391,7 +1397,7 @@ html[data-theme="light"] .gain-chip { color: var(--ok); }
 html[data-theme="light"] .gain-chip.feature, html[data-theme="light"] .badge.mode, html[data-theme="light"] .where-tag.w-worn { color: var(--accent); }
 html[data-theme="light"] .lvl-badge { color: var(--accent); }
 html[data-theme="light"] .lvl-bar.done .lvl-badge { color: var(--ok); }
-html[data-theme="light"] .coin-pp .coin-l { color: #5b6a85; } html[data-theme="light"] .coin-sp .coin-l { color: #6c7584; } html[data-theme="light"] .coin-cp .coin-l { color: #a85d2c; }
+html[data-theme="light"] .coin-pp .coin-l { color: #5b6a85; } html[data-theme="light"] .coin-sp .coin-l { color: #6c7584; } html[data-theme="light"] .coin-cp .coin-l { color: #a85d2c; } html[data-theme="light"] .coin-credits .coin-l { color: #1d7d74; }
 html[data-theme="light"] .tile .tile-value, html[data-theme="light"] .pill-value { text-shadow: none; }
 html[data-theme="light"] .gm-combat { box-shadow: 0 6px 16px rgba(20, 30, 50, .12); }
 html[data-theme="light"] .gm-bar, html[data-theme="light"] .gm-threat-bar { background: rgba(0, 0, 0, .08); }
@@ -1516,6 +1522,14 @@ html[data-theme="light"] .gm-enc-top .gm-enc-name:hover, html[data-theme="light"
 /* ============================================================ runes: badges, strike lines, the Runes window */
 .badge.rune-badge { background: rgba(167, 139, 250, .14); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, .35); }
 .badge.mat-badge { background: rgba(148, 163, 184, .14); color: var(--ink2, #cbd5e1); border: 1px solid rgba(148, 163, 184, .35); }
+.badge.grade-badge { background: rgba(29, 107, 107, .25); color: #7fe0d6; border: 1px solid rgba(95, 208, 196, .4); text-transform: capitalize; }
+html[data-theme="light"] .badge.grade-badge { color: #155e57; }
+.grade-list { display: grid; gap: 6px; }
+.grade-opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(var(--ov), .03); color: inherit; font: inherit; cursor: pointer; }
+.grade-opt .g-name { font-weight: 700; } .grade-opt .g-lvl { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.grade-opt.on { border-color: var(--accent); background: rgba(79, 184, 232, .1); }
+.grade-opt.high .g-lvl { color: var(--warn); }
+.grade-opt:disabled { cursor: default; }
 html[data-theme="light"] .badge.rune-badge { color: #6d28d9; background: rgba(124, 58, 237, .08); }
 .badge.rune-badge[role="button"] { cursor: pointer; }
 .s-runes { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
@@ -2205,3 +2219,4 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .cond-row .cond-via { color: var(--muted); padding-right: 10px; white-space: nowrap; }
 .gm-cchip.implied { border-style: dashed; background: transparent; opacity: .85; }
 .gm-cchip.implied .gm-cchip-via { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.game-opt:disabled { opacity: .45; cursor: default; } .game-opt:disabled:hover { border-color: var(--glass-line); }

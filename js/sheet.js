@@ -1,14 +1,14 @@
 // Character sheet (Obsidian layout): header card with HP and points, defence tiles, three columns —
 // attributes/conditions on the left, tabbed actions/spells/feats/inventory in the middle, skills on the right.
 import { characterValues } from './formula.js';
-import { DB, refOf } from './data.js';
+import { DB, refOf, GAMES, setBuildGame, partyGameOf } from './data.js';
 import { Engine, normalizeBuild, asObj } from './engine.js';
 import { Store, api } from './store.js';
 import { attachPrefs, isFavFeat, toggleFavFeat, onPrefsChange } from './prefs.js';
-import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER } from './actions.js';
+import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER, skillActionRec, skillActionKey } from './actions.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, hpPad, esc } from './ui.js';
-import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk } from './util.js';
+import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk, walletCoins, PAGE } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
 import { openSpellPicker, rarityBadge } from './pickers.js';
@@ -20,6 +20,7 @@ import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, lim
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
+import { gradeOf } from './grades.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
 (async () => {
@@ -59,6 +60,9 @@ if (!readOnly && charRec.id && store.conflictFor(charRec.id)) {
   if (pick === 'mine') await store.save(charRec, { force: true }).catch((e) => toast(e.message, 'error'));
 }
 const build = normalizeBuild(charRec.build);
+// A party whose GM set the game: the character follows it (saved below, once the page is up).
+const followedParty = !readOnly && setBuildGame(build, partyGameOf(charRec));
+await db.forBuild(build); // Starfinder's data too when the character plays it
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
   used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
@@ -538,11 +542,10 @@ const saveActF = () => { try { sessionStorage.setItem('pf2e.actFilters', JSON.st
 /** Everything the Actions tab lists, sorted into basic / skill / special. */
 function actionGroups() {
   const all = db.list('actions');
-  const bySlug = (slug) => all.find((a) => a.slug === slug);
   const speeds = new Set((ch.speed.other || []).map((x) => x.type));
   const roll = (k) => (k === 'perception' ? { label: 'Perception', total: ch.perception.total, rank: ch.perception.rank } : { label: titleCase(k), total: ch.skills[k].total, rank: ch.skills[k].rank });
   // Basic
-  const basic = all.filter((a) => ['basic', 'exploration', 'downtime'].includes(a.grp) && !(NEEDS_SPEED[a.slug] && !speeds.has(NEEDS_SPEED[a.slug])) && !SKILL_ACTIONS[a.slug])
+  const basic = all.filter((a) => ['basic', 'exploration', 'downtime'].includes(a.grp) && !(NEEDS_SPEED[a.slug] && !speeds.has(NEEDS_SPEED[a.slug])) && !skillActionKey(a))
     .map((rec) => ({ rec, head: rec.grp === 'exploration' ? 'Exploration activities' : rec.grp === 'downtime' ? 'Downtime activities' : CORE_BASIC.includes(rec.slug) ? 'Basic actions' : 'Specialty basic actions',
       rolls: (BASIC_ROLLS[rec.slug] || []).map(roll) }));
   // Skill: one group per skill (lores included), each listing what it can do
@@ -552,7 +555,7 @@ function actionGroups() {
   for (const g of groups) {
     for (const [slug, info] of Object.entries(SKILL_ACTIONS)) {
       if (!info.skills.includes(g.key)) continue;
-      const rec = bySlug(slug);
+      const rec = skillActionRec(all, slug);
       if (!rec) continue;
       const cant = !!info.trained && !g.rank;
       skill.push({ rec, head: g.label, headRank: g.rank, headTotal: g.total, trainedOnly: !!info.trained, cant, total: g.total, attack: (rec.traits || []).includes('attack') });
@@ -566,7 +569,7 @@ function actionGroups() {
     ...ch.feats.filter((f) => (f.rec.action && f.rec.action !== 'passive') || limited(f.rec)).map((f) => ({ rec: f.rec, slot: f.slot, src: f.slot ? `${f.slot.label.replace(/ feat$/, '')} ${f.slot.level}` : f.source || 'Feat' })),
     ...ch.features.filter((f) => (f.rec.action && f.rec.action !== 'passive') || limited(f.rec)).map((f) => ({ rec: f.rec, src: f.source && f.source !== f.rec.name ? f.source : 'Class feature' })),
     ...(ch.itemActions || []).map((a) => ({ rec: a.rec, src: a.source && a.source !== a.rec.name ? a.source : 'Activate' }))]
-    .filter((x) => !SKILL_ACTIONS[x.rec.slug] && !['basic', 'exploration', 'downtime'].includes(x.rec.grp) && !seen.has(x.rec.slug) && seen.add(x.rec.slug))
+    .filter((x) => !skillActionKey(x.rec) && !['basic', 'exploration', 'downtime'].includes(x.rec.grp) && !seen.has(x.rec.slug) && seen.add(x.rec.slug))
     .map((x) => ({ ...x, head: originOf(x) }));
   return { basic, skill, special };
 }
@@ -1470,6 +1473,8 @@ const saveInvF = () => { try { sessionStorage.setItem('pf2e.invTab', JSON.string
 // Fundamental runes, property runes (only the ones that fit the potency) and special material, as small badges.
 function runeBadges(it) {
   const b = (t, cls = '') => `<span class="badge ${cls}">${esc(t)}</span>`;
+  const rec = it.rec || db.get(it.ref);
+  if (runeKind(rec) === 'grade') { const g = gradeOf(it, rec); return g && g !== 'commercial' ? b(g, 'grade-badge') : ''; }
   return [it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
     it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '',
     ...itemRunes(db, it).filter((r) => r.fits).map((r) => b(r.name, 'rune-badge')),
@@ -1489,13 +1494,16 @@ function wireRunesShop(el) {
 }
 // Money, without going to the builder: add or spend an amount in gp, sp or cp, quick +gp buttons, or set the exact total.
 // Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
-const COIN = { gp: 100, sp: 10, cp: 1 };
+// A Starfinder game counts credits (1 credit = 1 sp).
+const coinUnits = () => (PAGE.game === 'sf' ? { credits: 10 } : { gp: 100, sp: 10, cp: 1 });
 function openMoney() {
   const m = modal('Money', { cls: 'money-modal' });
-  let unit = 'gp';
+  const COIN = coinUnits();
+  const cr = 'credits' in COIN;
+  let unit = cr ? 'credits' : 'gp';
   const draw = () => {
     const cp = build.money || 0;
-    const coins = [['gp', Math.floor(cp / 100)], ['sp', Math.floor((cp % 100) / 10)], ['cp', cp % 10]];
+    const coins = walletCoins(cp);
     m.body.innerHTML = `
       <div class="inv-coins">${coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('')}</div>
       <p class="muted small money-total">Total ${esc(formatPrice(cp))}</p>
@@ -1504,7 +1512,7 @@ function openMoney() {
         <div class="money-unit" role="group" aria-label="Coin">${Object.keys(COIN).map((u) => `<button type="button" class="chipbtn" data-unit="${u}" aria-pressed="${u === unit}">${u}</button>`).join('')}</div>
       </div>
       <div class="money-actions"><button type="button" class="btn primary" data-madd>+ Add</button><button type="button" class="btn" data-mspend>− Spend</button></div>
-      <div class="money-quick"><span class="lbl">Quick add</span>${[1, 5, 10, 50, 100].map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} gp</button>`).join('')}</div>
+      <div class="money-quick"><span class="lbl">Quick add</span>${(cr ? [10, 50, 100, 500, 1000] : [1, 5, 10, 50, 100]).map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} ${cr ? 'cr' : 'gp'}</button>`).join('')}</div>${PAGE.game === 'both' ? '<p class="muted small" style="margin:0">Starfinder prices are in credits: 1 credit = 1 sp.</p>' : ''}
       <details class="money-set"><summary>Set the exact amount</summary>
         <div class="money-set-row">${coins.map(([c, n]) => `<label class="field"><span>${c}</span><input type="number" class="num" min="0" step="1" inputmode="numeric" data-set="${c}" value="${n}"></label>`).join('')}
           <button type="button" class="btn" data-mset>Save</button></div></details>`;
@@ -1514,7 +1522,7 @@ function openMoney() {
     $('[data-madd]', m.body).onclick = () => { const v = amount(); if (v) apply(v, `Added ${formatPrice(v)}`); else amt.focus(); };
     $('[data-mspend]', m.body).onclick = () => { const v = amount(); if (v) apply(-v, `Spent ${formatPrice(v)}`); else amt.focus(); };
     amt.onkeydown = (e) => { if (e.key === 'Enter') $('[data-madd]', m.body).click(); };
-    $$('[data-mq]', m.body).forEach((b) => (b.onclick = () => { const v = Number(b.dataset.mq) * 100; apply(v, `Added ${formatPrice(v)}`); }));
+    $$('[data-mq]', m.body).forEach((b) => (b.onclick = () => { const v = Number(b.dataset.mq) * (cr ? 10 : 100); apply(v, `Added ${formatPrice(v)}`); }));
     $('[data-mset]', m.body).onclick = () => {
       const v = Object.entries(COIN).reduce((t, [c, k]) => t + Math.max(0, Math.floor(Number($(`[data-set="${c}"]`, m.body).value) || 0)) * k, 0);
       build.money = v; saveBuild(); change(); toast(`Money set to ${formatPrice(v)}`); draw();
@@ -1534,7 +1542,7 @@ function openShop() {
   let free = false;
   const items = db.list('equipment').filter((r) => r.type !== 'treasure' && r.price != null && (build.options.showRare !== false || r.rarity === 'common'))
     .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r,
-      meta: [formatPrice(r.price) + (r.per > 1 ? ' for ' + r.per : ''), r.bulk ? formatBulk(r.bulk) + ' bulk' : '', r.level > ch.level ? 'above your level' : ''].filter(Boolean).join(' · ') }))
+      meta: [formatPrice(r.price, r) + (r.per > 1 ? ' for ' + r.per : ''), r.bulk ? formatBulk(r.bulk) + ' bulk' : '', r.level > ch.level ? 'above your level' : ''].filter(Boolean).join(' · ') }))
     .sort((a, b) => a.name.localeCompare(b.name));
   // Made, not bought: a personal relic (no price; its gifts come with your level) and a personal staff (its price is set
   // by its level, in the staff's own window).
@@ -1550,9 +1558,9 @@ function openShop() {
     levelFilter: { from: 0, to: ch.level, max: Math.max(ch.level, ...items.map((x) => x.level || 0)), label: 'Item level' },
     chips: shopChips(),
     detail: (x) => x.special ? `<h3>${esc(x.name)}</h3><p class="muted small">${x.special === 'relic' ? 'Relic · grows with you · no price' : 'Staff · level 5 to 19 · 160 gp and up'}</p>${x.special === 'staff' ? '<p class="small">One cantrip and two spells of each rank it can hold, chosen by you. Prepare it at daily preparations and cast from it on the Spells tab.</p>' : ''}`
-      : `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
+      : `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price, x.rec))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
     textRef: (x) => (x.special === 'relic' ? '@equipment/personal-relic' : x.special ? null : x.key), canPick: () => true,
-    pickLabel: (x) => (x.special ? `Make a ${x.name.toLowerCase()}…` : (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price) + ' · ') + x.name),
+    pickLabel: (x) => (x.special ? `Make a ${x.name.toLowerCase()}…` : (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price, x.rec) + ' · ') + x.name),
     onPick: (x) => {
       if (x.special === 'relic') { openRelicEditor(); return false; }
       if (x.special === 'staff') { openStaffEditor(); return false; }
@@ -1588,7 +1596,7 @@ function wireItemFavs(el) {
   }));
 }
 const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '')
-  + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">Runes</button>` : '');
+  + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">${runeKind(it.rec) === 'grade' ? 'Grade' : 'Runes'}</button>` : '');
 const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
 const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}" data-prelicrow="${isRelic(it) ? esc(it.id) : ''}">${invIcon(k.icon)}
   <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
@@ -1620,7 +1628,7 @@ function itemRow(x) {
   if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
   if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
   if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
-  if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1))].join(' · '), '');
+  if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1), it.rec)].join(' · '), '');
   const act = x.k.slot === 'armor' ? eqBtn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? eqBtn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? eqBtn('data-equip', x.it.id, 'Wear') : '';
   const sub = [x.k.slot === 'hands' ? (x.k.hands === 2 ? '2 hands' : '1 hand') : x.k.slot === 'worn' ? wornLabel(x.it.rec.usage) : x.k.slot === 'armor' ? 'Armor' : titleCase(x.it.rec.type === 'equipment' ? 'gear' : x.it.rec.type), eqBulk(x.it.rec)].filter(Boolean).join(' · ');
   return eqRow(x, sub, eqRuneBtn(x.it) + act);
@@ -1657,7 +1665,7 @@ TAB_RENDER.equipment = (el) => {
     pack = gear.map(itemRow).join('') || '<p class="muted small">Everything you own is equipped.</p>';
   } else {
     const cp = build.money || 0;
-    const coins = [['gp', Math.floor(cp / 100)], ['sp', Math.floor((cp % 100) / 10)], ['cp', cp % 10]];
+    const coins = walletCoins(cp);
     const coinHtml = coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('');
     pack = (readOnly ? `<div class="inv-coins">${coinHtml}</div>` : `<button type="button" class="inv-coins coins-btn" data-money aria-label="Add or spend money">${coinHtml}</button>`) + `
       <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatPrice(cp))}${readOnly ? '' : ' · tap the coins to add or spend'}</div>
@@ -1790,7 +1798,7 @@ TAB_RENDER.inventory = (el) => {
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
     $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}" data-prelicrow="${isRelic(r.it) ? esc(r.it.id) : ''}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">Runes</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}${isRelic(r.it) ? ` <button type="button" class="linkish small no-print" data-prelic="${esc(r.it.id)}">Edit relic</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">${runeKind(r.it.rec) === 'grade' ? 'Grade' : 'Runes'}</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}${isRelic(r.it) ? ` <button type="button" class="linkish small no-print" data-prelic="${esc(r.it.id)}">Edit relic</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
@@ -1872,7 +1880,7 @@ TAB_RENDER.crafting = (el) => {
         ${c.max != null && !readOnly ? `<button type="button" class="btn small" data-daily="${esc(c.slug)}" data-max="${c.max}">Use one</button>` : ''}</div>`; }).join('')}
       <p class="small muted">${ch.ranks.skills.crafting ? '' : 'You need to be trained in Crafting to Craft items.'}</p>
       <button type="button" class="btn primary" id="craftList" ${ch.ranks.skills.crafting ? '' : 'disabled'}>What can I craft?</button></div>
-    <div><h3 class="sub-head">Formula book</h3>${formulas.map((r) => `<div class="entry"><div class="grow"><span class="name" data-show="${esc(refOf(r))}">${esc(r.name)}</span><div class="sub">Level ${r.level} · ${esc(formatPrice(r.price))} · DC ${DC_BY_LEVEL[r.level] + (RARITY_DC[r.rarity] || 0)}</div></div>${readOnly ? '' : `<button type="button" class="icon-btn" data-rmformula="${esc(refOf(r))}" aria-label="Remove ${esc(r.name)} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('') || '<p class="muted small">No formulas. Add them in the builder (Equipment step).</p>'}</div></div>`;
+    <div><h3 class="sub-head">Formula book</h3>${formulas.map((r) => `<div class="entry"><div class="grow"><span class="name" data-show="${esc(refOf(r))}">${esc(r.name)}</span><div class="sub">Level ${r.level} · ${esc(formatPrice(r.price, r))} · DC ${DC_BY_LEVEL[r.level] + (RARITY_DC[r.rarity] || 0)}</div></div>${readOnly ? '' : `<button type="button" class="icon-btn" data-rmformula="${esc(refOf(r))}" aria-label="Remove ${esc(r.name)} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('') || '<p class="muted small">No formulas. Add them in the builder (Equipment step).</p>'}</div></div>`;
   $$('[data-rmformula]', el).forEach((b) => (b.onclick = () => {
     const r = db.get(b.dataset.rmformula), before = (build.formulas || []).slice();
     build.formulas = before.filter((x) => x !== b.dataset.rmformula);
@@ -2045,7 +2053,7 @@ function formulaDetail(it) {
   const fam = formulaFamily(it.rec.name);
   const levels = db.list('equipment').filter((r) => formulaFamily(r.name) === fam && r.type !== 'treasure').sort((a, b) => a.level - b.level);
   const lv = levels.map((r) => `<span class="${r.level > ch.level ? 'muted' : ''}">${esc(r.name.replace(fam, '').replace(/^\s*\(|\)\s*$/g, '').trim() || 'base')} ${r.level}</span>`).join(' · ');
-  return `<h3>${esc(fam)}</h3><div class="facts">${fact('Kind', esc(it.meta || 'Alchemical'))}${fact('Price', esc(formatPrice(it.rec.price)))}${fact('Craft DC', String(DC_BY_LEVEL[it.rec.level] + (RARITY_DC[it.rec.rarity] || 0)))}${it.rec.rarity && it.rec.rarity !== 'common' ? fact('Rarity', esc(titleCase(it.rec.rarity))) : ''}</div>
+  return `<h3>${esc(fam)}</h3><div class="facts">${fact('Kind', esc(it.meta || 'Alchemical'))}${fact('Price', esc(formatPrice(it.rec.price, it.rec)))}${fact('Craft DC', String(DC_BY_LEVEL[it.rec.level] + (RARITY_DC[it.rec.rarity] || 0)))}${it.rec.rarity && it.rec.rarity !== 'common' ? fact('Rarity', esc(titleCase(it.rec.rarity))) : ''}</div>
     ${levels.length > 1 ? `<p class="small" style="margin:8px 0 0"><b>Levels:</b> ${lv}</p><p class="small muted" style="margin:2px 0 0">The formula covers each level up to yours (greyed ones once you reach them). The text below is the lowest one.</p>` : ''}`;
 }
 
@@ -2128,7 +2136,7 @@ function openCraftList() {
     const list = rows.filter((x) => (!s || x.r.name.toLowerCase().includes(s)) && (!only.checked || x.formula)).sort((a, b) => b.formula - a.formula || a.r.level - b.r.level || a.r.name.localeCompare(b.r.name)).slice(0, 400);
     tb.innerHTML = list.map((x) => {
       const needRank = x.r.level >= 16 ? 4 : x.r.level >= 9 ? 3 : 1;
-      return `<tr><td><a class="ref" data-ref="equipment/${esc(x.r.slug)}">${esc(x.r.name)}</a>${x.formula ? ' <span class="badge accent">formula</span>' : ''}${crafting < needRank ? ` <span class="bad tiny">needs ${RANKS[needRank].toLowerCase()}</span>` : ''}</td><td class="mono">${x.r.level}</td><td class="mono">${x.dc}</td><td>${esc(formatPrice(x.r.price))}</td><td>${esc(formatPrice(Math.ceil(x.r.price / 2)))}</td><td class="small">${esc(x.by.join(', '))}</td></tr>`;
+      return `<tr><td><a class="ref" data-ref="equipment/${esc(x.r.slug)}">${esc(x.r.name)}</a>${x.formula ? ' <span class="badge accent">formula</span>' : ''}${crafting < needRank ? ` <span class="bad tiny">needs ${RANKS[needRank].toLowerCase()}</span>` : ''}</td><td class="mono">${x.r.level}</td><td class="mono">${x.dc}</td><td>${esc(formatPrice(x.r.price, x.r))}</td><td>${esc(formatPrice(Math.ceil(x.r.price / 2), x.r))}</td><td class="small">${esc(x.by.join(', '))}</td></tr>`;
     }).join('') || '<tr><td colspan="6" class="muted">Nothing matches.</td></tr>';
     wireRefs(db, tb);
   };
@@ -2378,6 +2386,7 @@ function openCondition(i) {
 
 compute();
 render();
+if (followedParty) { saveBuild(); toast(`Your party plays ${GAMES[partyGameOf(charRec)]}: ${build.name || 'this character'} now does too.`, 'ok'); }
 // The account's favorite feats can arrive after the first render.
 onPrefsChange(() => { if (tab === 'feats' || tab === 'favorites') render(); });
 })().catch((e) => { console.error(e); const m = document.getElementById('main') || document.getElementById('list'); if (m && !m.querySelector('.bad')) m.insertAdjacentHTML('afterbegin', '<p class="bad">Something went wrong: ' + String(e.message || e).replace(/</g, '&lt;') + '</p>'); });

@@ -5,7 +5,7 @@
 // Dark Archive remaster, Impossible Lands). Repertoire and spellbook sizes are advisory: the builder
 // warns when you have too many or too few, it never deletes picks.
 
-import { rankBonus, stackMods, titleCase } from './util.js';
+import { rankBonus, stackMods, titleCase, ownedSlugsOf } from './util.js';
 
 const TRADS = ['arcane', 'divine', 'occult', 'primal'];
 const CLASS_TRAITS = new Set(['alchemist', 'animist', 'barbarian', 'bard', 'champion', 'cleric', 'commander', 'druid', 'exemplar', 'fighter', 'guardian', 'gunslinger', 'inventor', 'investigator', 'kineticist', 'magus', 'monk', 'necromancer', 'oracle', 'psychic', 'ranger', 'rogue', 'runesmith', 'sorcerer', 'summoner', 'swashbuckler', 'thaumaturge', 'witch', 'wizard']);
@@ -40,6 +40,11 @@ export const CASTERS = {
   necromancer: { trad: 'occult', type: 'prepared', cantrips: 5, slots: full(1, 2), attr: 'int', book: { label: 'Dirge', cantrips: 8, first: 4, perLevel: 2 } },
   animist: { trad: 'divine', type: 'prepared', cantrips: 2, slots: full(1, 2, false), attr: 'wis', apparition: true },
   psychic: { trad: 'occult', type: 'spontaneous', cantrips: 3, slots: full(1, 2), psychic: true },
+  // Starfinder. Mystic and witchwarper: tradition from the connection / paradox; the technomancer's spell database also
+  // holds its programming language's spells (bookGranted), which don't count toward the database's size.
+  mystic: { trad: 'subclass', type: 'spontaneous', cantrips: 5, slots: full(3, 4), grantedInRep: true, attr: 'wis', sub: 'connection' },
+  witchwarper: { trad: 'subclass', type: 'spontaneous', cantrips: 5, slots: full(3, 4), grantedInRep: true, sub: 'paradox' },
+  technomancer: { trad: 'arcane', type: 'prepared', cantrips: 5, slots: full(2, 3), attr: 'int', book: { label: 'Spell database', cantrips: 10, first: 5, perLevel: 2 }, bookGranted: true },
 };
 
 // Basic / Expert / Master archetype spellcasting: [character level, spell rank].
@@ -50,6 +55,10 @@ const TIER_FEATS = {
   revelation: { advanced: ['advanced-revelation'], greater: ['greater-revelation'] },
   school: { advanced: ['advanced-school-spell'] },
   order: { advanced: ['advanced-order-training'] },
+  // Starfinder: mystic epiphanies, witchwarper warps, technomancer magic hacks
+  epiphany: { advanced: ['advanced-epiphany'], greater: ['greater-epiphany'] },
+  warp: { advanced: ['advanced-warp'], greater: ['greater-warp'] },
+  magic: { advanced: ['advanced-magic-hack'], greater: ['greater-magic-hack'] },
 };
 
 // Focus spells of classes without slot spellcasting: [tradition, attribute].
@@ -121,7 +130,7 @@ export function spellList(db, { trad, rank, maxRank, cantrips = false, includeUn
 export function buildSpellcasting(engine, ch, statMods) {
   const db = engine.db, L = ch.level, A = ch.attrs, R = ch.ranks;
   const sp = ch.build.spells || {};
-  const owned = ch.ownedSlugs || new Set(ch.items.map((i) => i.rec.slug));
+  const owned = ch.ownedSlugs || ownedSlugsOf(ch.items);
   const out = { entries: [], focus: { max: 0, spells: [], cantrips: [] }, innate: [], picks: [], cantripRank: Math.max(1, Math.ceil(L / 2)) };
 
   const stats = (attr) => {
@@ -156,8 +165,12 @@ export function buildSpellcasting(engine, ch, statMods) {
       trad = tradFrom(itemsUnder('cf:patron').filter((i) => i.key !== 'cf:patron'));
     } else if (trad === 'eidolon') {
       trad = TRADS.includes(ch.flags['eidolon.tradition']) ? ch.flags['eidolon.tradition'] : tradFrom(itemsUnder('cf:eidolon').filter((i) => i.key !== 'cf:eidolon'));
+    } else if (trad === 'subclass') {
+      // Starfinder: the mystic's connection / witchwarper's paradox sets flags.system.<class>.tradition.
+      const f = ch.flags[cls.slug + '.tradition'];
+      trad = TRADS.includes(f) ? f : tradFrom(itemsUnder('cf:' + cfg.sub).filter((i) => i.key !== 'cf:' + cfg.sub));
     }
-    if (!trad && cfg.trad !== 'bloodline' && cfg.trad !== 'patron' && cfg.trad !== 'eidolon') trad = cfg.trad;
+    if (!trad && !['bloodline', 'patron', 'eidolon', 'subclass'].includes(cfg.trad)) trad = cfg.trad;
     const attr = cfg.attr || ch.keyAttr || 'cha';
     const slots = cfg.slots(L);
     const maxRank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r <= 9));
@@ -173,7 +186,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     if (cfg.psychic && owned.has('conscious-spell-specialization')) {
       for (let r = 1; r <= (L >= 18 ? 5 : 4); r++) if (r <= maxRank) e.bonusSlots.push({ rank: r, key: 'c' + r, count: 1, label: 'Conscious Spell Specialization: only spells your conscious mind grants' });
     }
-    if (!trad) e.warnings.push(cfg.trad === 'bloodline' ? 'Choose a bloodline to set your tradition' : cfg.trad === 'patron' ? 'Choose a patron to set your tradition' : 'Choose an eidolon to set your tradition');
+    if (!trad) e.warnings.push(`Choose ${cfg.trad === 'bloodline' ? 'a bloodline' : cfg.trad === 'patron' ? 'a patron' : cfg.trad === 'subclass' ? 'a ' + cfg.sub : 'an eidolon'} to set your tradition`);
 
     // Spells granted by the subclass (bloodline/mystery granted spells, psychic conscious mind)
     for (const it of ch.items) {
@@ -207,7 +220,7 @@ export function buildSpellcasting(engine, ch, statMods) {
           if (it.rec.slug !== 'parallel-breakthrough' || !it.sel?.spell) continue;
           const x = ref('@spells/' + it.sel.spell);
           if (!valid(x) || e.psiCantrips.some((p) => p.ref === x.ref)) continue;
-          const from = db.list('classfeatures').find((m) => m.psychic && [...(m.psychic.psiCantrips || []), ...Object.values(m.psychic.unique || {})].includes(x.ref));
+          const from = db.listAll('classfeatures').find((m) => m.psychic && [...(m.psychic.psiCantrips || []), ...Object.values(m.psychic.unique || {})].includes(x.ref));
           e.psiCantrips.push({ ...x, parallel: true, fromMind: from?.name, amp: from?.psychic?.amps?.[x.ref] });
         }
       }
@@ -245,6 +258,14 @@ export function buildSpellcasting(engine, ch, statMods) {
         for (const [r, list] of Object.entries(book)) {
           spells[r] = (list || []).map(ref).filter(valid);
           if (Number(r) === 0) cantripCount += spells[r].length; else count += spells[r].length;
+        }
+        // Technomancer: the programming language's spells are in the database on top of the ones you choose.
+        if (cfg.bookGranted) for (const g of e.granted) {
+          const r = String(g.rank);
+          spells[r] = spells[r] || [];
+          const i = spells[r].findIndex((x) => x.ref === g.ref);
+          if (i >= 0) { spells[r].splice(i, 1); if (Number(r) === 0) cantripCount--; else count--; }
+          spells[r].unshift({ ...g, granted: true });
         }
         e.book = { label: cfg.book.label, spells, limit, cantripLimit: cfg.book.cantrips, count, cantripCount, levelLimit: limit - cfg.book.cantrips };
         if (cantripCount < cfg.book.cantrips) e.warnings.push(`${cfg.book.label}: ${cfg.book.cantrips - cantripCount} more cantrip${cfg.book.cantrips - cantripCount > 1 ? 's' : ''} to choose`);

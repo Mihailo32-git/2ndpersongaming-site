@@ -1,5 +1,5 @@
 // GM screen: party on the left, the encounter and initiative order in the middle, the selected creature's statblock on the right.
-import { DB, bucketOf } from './data.js';
+import { DB, bucketOf, gameOf, hasSf, GAMES, setBuildGame } from './data.js';
 import { Engine, normalizeBuild } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
 import { mountAccount } from './account.js';
@@ -270,8 +270,18 @@ let since = null;
 let live = null; // true = updating, false = connection problem
 const members = new Map();
 const blankState = { hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], used: {}, prep: {} };
+// The party's game, when its GM set one; else a player's character in a Starfinder or mixed game makes the screen offer
+// both games. Either way Starfinder's data is loaded first.
+async function sfFor(rec) {
+  const pg = partyMeta && GAMES[partyMeta.game] ? partyMeta.game : null;
+  const b = rec && rec.build;
+  const want = pg || (b && (hasSf(gameOf(b)) || b.sfUsed) ? 'both' : null);
+  if (want && want !== db.game && !(db.game === 'both' && !pg)) await db.setGame(want);
+}
 const toMember = (rec) => {
   const build = normalizeBuild(rec.build);
+  // Members follow the party's game (their own pages save it when the player next opens them).
+  if (partyMeta && GAMES[partyMeta.game]) setBuildGame(build, partyMeta.game);
   const state = Object.assign({}, blankState, rec.state || {});
   return { rec, build, state, ch: engine.compute(build, state), player: rec.player || '' };
 };
@@ -285,7 +295,7 @@ async function loadDevice() {
   const list = await store.list().catch(() => []);
   party = [];
   for (const rec of list) {
-    try { party.push(toMember(rec.build ? rec : await store.get(rec.id))); } catch (e) { console.warn('party', e); }
+    try { const full = rec.build ? rec : await store.get(rec.id); await sfFor(full); party.push(toMember(full)); } catch (e) { console.warn('party', e); }
   }
 }
 // One poll: only sheets changed since the last one come back.
@@ -298,7 +308,7 @@ async function pollParty() {
     for (const id of [...members.keys()]) if (!r.ids.includes(id)) { members.delete(id); changed = true; }
     for (const c of r.members) {
       const old = members.get(c.id);
-      if (!old || old.rec.version !== c.version || JSON.stringify(old.rec.state) !== JSON.stringify(c.state)) { members.set(c.id, toMember(c)); changed = true; }
+      if (!old || old.rec.version !== c.version || JSON.stringify(old.rec.state) !== JSON.stringify(c.state)) { await sfFor(c); members.set(c.id, toMember(c)); changed = true; }
     }
     // Someone we don't have yet (e.g. their sheet changed before they joined): fetch everyone once more.
     if (r.ids.some((id) => !members.has(id)) && since !== null && !pollParty.again) { since = null; pollParty.again = true; try { return await pollParty(); } finally { pollParty.again = false; } }
@@ -1172,6 +1182,8 @@ async function openManage() {
     const inParty = new Set(party.map((p) => p.rec.id));
     m.body.innerHTML = `
       <label class="field"><span>Party name</span><input type="text" id="mName" maxlength="100" value="${esc(partyMeta.name)}"></label>
+      <label class="field"><span>Game</span><select id="mGame"><option value="">Each character chooses</option>${Object.keys(GAMES).map((g) => `<option value="${g}" ${partyMeta.game === g ? 'selected' : ''}>${esc(GAMES[g])}</option>`).join('')}</select></label>
+      <p class="muted small" style="margin:-4px 0 10px">The party's characters switch to this game when their players next open them.</p>
       <div class="gm-join">
         <div><span class="label">Join code</span><div class="gm-join-code">${esc(fmtCode(partyMeta.code))}</div></div>
         <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn small" id="mCopy">Copy code</button><button type="button" class="btn small" id="mLink">Copy join link</button><button type="button" class="btn small ghost" id="mNew">New code</button></div>
@@ -1184,6 +1196,7 @@ async function openManage() {
       <div class="row between" style="margin-top:16px"><button type="button" class="btn danger ghost" id="mDel">Delete party</button><button type="button" class="btn primary" data-close>Done</button></div>`;
     const upd = async (data) => { try { partyMeta = (await api('party_update', { id: partyMeta.id, ...data })).party; await loadParties(); draw(); renderParty(); } catch (e) { toast(e.message, 'error'); } };
     $('#mName', m.body).onchange = (e) => upd({ name: e.target.value });
+    $('#mGame', m.body).onchange = async (e) => { await upd({ game: e.target.value }); since = null; members.clear(); await pollParty(); render(); };
     $('#mCopy', m.body).onclick = () => copy(fmtCode(partyMeta.code), 'Join code');
     $('#mLink', m.body).onclick = () => copy(link.replace(/join=.*/, 'join=' + partyMeta.code), 'Join link');
     $('#mNew', m.body).onclick = async () => { if (await confirmBox('Make a new join code? The old one stops working; players who already joined stay.')) upd({ newCode: true }); };

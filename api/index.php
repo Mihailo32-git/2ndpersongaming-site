@@ -109,7 +109,7 @@ function db(): PDO {
 
 /** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). Schema 9: World page pictures and documents (PDF). */
 function ensureSchema(PDO $pdo): void {
-    $want = '9';
+    $want = '10';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -157,6 +157,8 @@ function ensureSchema(PDO $pdo): void {
     if (!$hasCol('world_pages', 'media')) $pdo->exec($lite ? "ALTER TABLE world_pages ADD COLUMN media TEXT NULL" : "ALTER TABLE world_pages ADD COLUMN media MEDIUMTEXT NULL");
     if (!$hasCol('world_files', 'kind')) $pdo->exec($lite ? "ALTER TABLE world_files ADD COLUMN kind TEXT NOT NULL DEFAULT 'img'" : "ALTER TABLE world_files ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'img'");
     if (!$hasCol('world_files', 'name')) $pdo->exec($lite ? "ALTER TABLE world_files ADD COLUMN name TEXT NOT NULL DEFAULT ''" : "ALTER TABLE world_files ADD COLUMN name VARCHAR(200) NOT NULL DEFAULT ''");
+    // Schema 10: the game a party plays (pf, sf or both; empty: each character chooses), which its members' characters follow.
+    if (!$hasCol('parties', 'game')) $pdo->exec($lite ? "ALTER TABLE parties ADD COLUMN game TEXT NOT NULL DEFAULT ''" : "ALTER TABLE parties ADD COLUMN game VARCHAR(4) NOT NULL DEFAULT ''");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -283,6 +285,14 @@ function charOut(array $c): array {
     return ['id' => (string)$c['id'], 'name' => $c['name'], 'build' => jsonOut($c['build']), 'state' => jsonOut($c['state'], true),
         'share_token' => $c['share_token'], 'version' => (int)$c['version'], 'updated' => iso($c['updated_at'])];
 }
+const GAMES = ['pf', 'sf', 'both'];
+/** The game a character's parties play: null when it is in none, 'both' when they differ. */
+function partyGameOf(int $charId): ?string {
+    $st = db()->prepare('SELECT DISTINCT p.game FROM party_members m JOIN parties p ON p.id = m.party_id WHERE m.character_id = ?');
+    $st->execute([$charId]);
+    $g = array_values(array_filter($st->fetchAll(PDO::FETCH_COLUMN), fn($x) => in_array($x, GAMES, true)));
+    return !$g ? null : (count($g) === 1 ? $g[0] : 'both');
+}
 // ------------------------------------------------------------------ parties
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I to mix up
 function newCode(): string {
@@ -314,7 +324,8 @@ function encOut(array $e): array {
 function partyOut(array $p): array {
     $st = db()->prepare('SELECT COUNT(*) FROM party_members WHERE party_id = ?');
     $st->execute([$p['id']]);
-    return ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'locked' => (bool)$p['locked'], 'members' => (int)$st->fetchColumn()];
+    return ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'locked' => (bool)$p['locked'], 'members' => (int)$st->fetchColumn(),
+        'game' => in_array($p['game'] ?? '', GAMES, true) ? $p['game'] : ''];
 }
 
 // ------------------------------------------------------------------ World
@@ -699,7 +710,8 @@ switch ("$method $route") {
 
     case 'GET character':
         $u = needUser();
-        ok(['character' => charOut(ownChar((int)($_GET['id'] ?? 0), $u['id']))]);
+        $c = ownChar((int)($_GET['id'] ?? 0), $u['id']);
+        ok(['character' => charOut($c) + ['partyGame' => partyGameOf((int)$c['id'])]]);
 
     case 'POST character':
         $u = needUser();
@@ -793,7 +805,8 @@ switch ("$method $route") {
         $name = isset($b['name']) ? (mb_substr(trim((string)$b['name']), 0, 100) ?: $p['name']) : $p['name'];
         $locked = isset($b['locked']) ? (int)(bool)$b['locked'] : (int)$p['locked'];
         $code = !empty($b['newCode']) ? newCode() : $p['code'];
-        db()->prepare('UPDATE parties SET name=?, locked=?, code=?, updated_at=? WHERE id=?')->execute([$name, $locked, $code, now(), $p['id']]);
+        $game = isset($b['game']) && ($b['game'] === '' || in_array($b['game'], GAMES, true)) ? $b['game'] : ($p['game'] ?? '');
+        db()->prepare('UPDATE parties SET name=?, locked=?, code=?, game=?, updated_at=? WHERE id=?')->execute([$name, $locked, $code, $game, now(), $p['id']]);
         ok(['party' => partyOut(ownParty((int)$p['id'], $u['id']))]);
 
     case 'POST party_delete':
@@ -841,7 +854,7 @@ switch ("$method $route") {
         $st->execute([$p['id'], $c['id']]);
         if (!$st->fetchColumn()) db()->prepare('INSERT INTO party_members (party_id, character_id, joined_at) VALUES (?,?,?)')->execute([$p['id'], $c['id'], now()]);
         db()->prepare('UPDATE parties SET updated_at=? WHERE id=?')->execute([now(), $p['id']]);
-        ok(['party' => ['id' => (string)$p['id'], 'name' => $p['name']]]);
+        ok(['party' => ['id' => (string)$p['id'], 'name' => $p['name'], 'game' => (string)($p['game'] ?? '')]]);
 
     case 'POST party_leave':
         $u = needUser();
@@ -854,18 +867,18 @@ switch ("$method $route") {
         // What a join code leads to, so the player sees the party's name before joining.
         $u = needUser();
         if (tooMany('join', 30)) fail(429, 'Too many tries. Wait a few minutes.');
-        $st = db()->prepare('SELECT p.name, p.locked, u.name AS gm FROM parties p JOIN users u ON u.id = p.owner_id WHERE p.code = ?');
+        $st = db()->prepare('SELECT p.name, p.locked, p.game, u.name AS gm FROM parties p JOIN users u ON u.id = p.owner_id WHERE p.code = ?');
         $st->execute([cleanCode((string)($_GET['code'] ?? ''))]);
         $p = $st->fetch();
         if (!$p) { record('join'); fail(404, 'No party has that code. Check it with your GM.'); }
-        ok(['party' => ['name' => $p['name'], 'gm' => $p['gm'], 'locked' => (bool)$p['locked']]]);
+        ok(['party' => ['name' => $p['name'], 'gm' => $p['gm'], 'locked' => (bool)$p['locked'], 'game' => (string)($p['game'] ?? '')]]);
 
     case 'GET character_parties':
         $u = needUser();
         $c = ownChar((int)($_GET['id'] ?? 0), $u['id']);
-        $st = db()->prepare('SELECT p.id, p.name, u.name AS gm FROM party_members m JOIN parties p ON p.id = m.party_id JOIN users u ON u.id = p.owner_id WHERE m.character_id = ? ORDER BY m.joined_at');
+        $st = db()->prepare('SELECT p.id, p.name, p.game, u.name AS gm FROM party_members m JOIN parties p ON p.id = m.party_id JOIN users u ON u.id = p.owner_id WHERE m.character_id = ? ORDER BY m.joined_at');
         $st->execute([$c['id']]);
-        ok(['parties' => array_map(fn($p) => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => $p['gm']], $st->fetchAll())]);
+        ok(['parties' => array_map(fn($p) => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => $p['gm'], 'game' => (string)($p['game'] ?? '')], $st->fetchAll())]);
 
     // ---------------------------------------------------------------- saved encounters (GM screen)
     // The browser makes the id, so an encounter made offline keeps it when it syncs.

@@ -125,7 +125,7 @@ function metaLines(rec) {
     if (rec.cost) row('Cost', esc(rec.cost));
   }
   if (p === 'equipment') {
-    row('Price', esc(formatPrice(rec.price)) + (rec.per > 1 ? ` for ${rec.per}` : ''));
+    row('Price', esc(formatPrice(rec.price, rec)) + (rec.per > 1 ? ` for ${rec.per}` : ''));
     row('Bulk', esc(formatBulk(rec.bulk)));
     if (rec.usage) row('Usage', esc(titleCase(rec.usage.replace(/^worn/, 'worn ').replace(/-/g, ' '))));
     if (rec.damage) row('Damage', esc(`${rec.damage.dice}${rec.damage.die} ${rec.damage.type}`));

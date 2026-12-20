@@ -32,6 +32,7 @@ try {
 const sheetUrl = 'sheet.html?id=' + encodeURIComponent(charRec.id);
 $('#backLink').href = sheetUrl;
 const build = normalizeBuild(charRec.build);
+await db.forBuild(build); // Starfinder's data too when the character plays it
 const L0 = build.level, L1 = L0 + 1;
 $('#ctx').textContent = build.name || 'Unnamed';
 document.title = `Level up ${build.name || ''} — PF2e`;

@@ -3,19 +3,20 @@
 // Every pick opens in the drawer. Spells, Equipment and Details have their own sections.
 import { characterValues } from './formula.js';
 import * as T from './todo.js';
-import { DB, refOf } from './data.js';
+import { DB, refOf, GAMES, gameOf, hasSf, setBuildGame, partyGameOf } from './data.js';
 import { Engine, newBuild, normalizeBuild, BOOST_LEVELS } from './engine.js';
 import { Store } from './store.js';
 import { attachPrefs } from './prefs.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
-import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc } from './ui.js';
+import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc, modal } from './ui.js';
 import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, openSpellPicker, rarityBadge, recDetail, wireShow } from './pickers.js';
 import { openDrawer } from './drawer.js';
-import { SHOP_CATS, itemKind } from './itemcats.js';
+import { SHOP_CATS, shopCats, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
+import { gradeOf, gradeExtraCp } from './grades.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
 import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions, holderName } from './casting.js';
 
@@ -39,6 +40,10 @@ if (params.get('id')) {
   catch (e) { main.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p><a class="btn" href="index.html">Back</a></div>`; throw e; }
 }
 const build = normalizeBuild(charRec.build);
+// A party whose GM set the game: the character follows it.
+const partyGame = partyGameOf(charRec);
+const followedParty = setBuildGame(build, partyGame);
+await db.forBuild(build); // Starfinder's data too when the character plays it
 // Another device saved this character while this one still held unsent changes: settle it first.
 if (charRec.id && store.conflictFor(charRec.id)) {
   const pick = await askConflict(store.conflictFor(charRec.id));
@@ -285,8 +290,30 @@ const attrBar = () => `<div class="attr-bar">${ATTRS.map((a) => `<div class="pil
 const fact = (k, v) => (v ? `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>` : '');
 
 // ------------------------------------------------------------------ actions (open drawers)
+// ------------------------------------------------------------------ game: Pathfinder, Starfinder or both
+const GAME_NOTES = {
+  pf: 'Pathfinder Second Edition only.',
+  sf: 'Starfinder Second Edition: its ancestries, classes, feats, spells and gear, plus the Pathfinder rules its books reprint.',
+  both: 'Everything from both games, mixed. Pickers mark where each option comes from.',
+};
+async function setGame(g) {
+  if (partyGame && g !== partyGame) { toast(`Your party plays ${GAMES[partyGame]}: your GM sets the game.`, 'error'); return; }
+  if (!setBuildGame(build, g)) return;
+  try { await db.setGame(g); } catch (e) { toast('Could not load Starfinder: ' + (e.message || e), 'error'); return; }
+  update();
+  toast('Game: ' + GAMES[g], 'ok');
+}
+function pickGame() {
+  const m = modal('Game');
+  const cur = gameOf(build);
+  m.body.innerHTML = `<p class="small muted" style="margin-top:0">${partyGame ? `Your GM set your party's game to <b>${esc(GAMES[partyGame])}</b>, so this character follows it.` : 'Which game’s options this character can pick from. Ask your GM. Choices you already made stay when you switch.'}</p>
+    <div class="game-pick">${Object.keys(GAMES).map((g) => `<button type="button" class="game-opt ${g === cur ? 'on' : ''}" data-g="${g}" ${partyGame && g !== partyGame ? 'disabled' : ''}><b>${esc(GAMES[g])}</b><span class="small muted">${esc(GAME_NOTES[g])}</span></button>`).join('')}</div>`;
+  m.body.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { m.close(); setGame(b.dataset.g); }));
+}
+
 function act(a) {
-  if (a.t === 'feat') {
+  if (a.t === 'game') pickGame();
+  else if (a.t === 'feat') {
     const slot = ch.slots.find((s) => s.id === a.slot);
     if (slot) openFeatDrawer({ engine, db, build, slot, showRare: build.options.showRare, onTake: (slug) => { build.feats[slot.id] = slug; update(); } });
   } else if (a.t === 'ancestry') pickAncestry();
@@ -725,6 +752,7 @@ function levelSection(n) {
   let rows = '';
   if (n === 1) {
     const anc = ch.ancestry, her = ch.heritage, bg = ch.background;
+    rows += crow({ label: 'Game', value: esc(GAMES[gameOf(build)]), note: partyGame ? 'Set by your party' : '', icon: gameOf(build) === 'pf' ? 'P' : gameOf(build) === 'sf' ? 'S' : 'PS', act: { t: 'game' } });
     rows += subhead('Ancestry');
     rows += crow({ label: 'Ancestry', value: anc ? esc(anc.name) + rarityBadge(anc) : 'Choose…', todo: !anc, icon: anc ? 'A' : '!', act: { t: 'ancestry' }, note: anc ? esc(`${anc.hp} HP · ${ch.sizeLabel || titleCase(anc.size)} · ${anc.speed} ft · ${titleCase(anc.vision).replace(/-/g, ' ')}`) : '' });
     if (anc) rows += crow({ label: 'Heritage', value: her ? esc(her.name) + rarityBadge(her) : 'Choose…', todo: !her, icon: her ? 'H' : '!', act: { t: 'heritage' } });
@@ -853,7 +881,7 @@ RENDER.gear = (root) => {
     box.innerHTML = `<div class="lvl-head"><div><h1>Equipment</h1><div class="lvl-sub">Gear, money and formulas</div></div></div><div class="grid2"><div id="invCol"></div>
       <div class="card"><h3>Shop</h3>
         <div class="filters"><input type="search" id="shopQ" placeholder="Search items…" aria-label="Search items">
-          <select id="shopType" aria-label="Category"><option value="">All categories</option>${SHOP_CATS.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>
+          <select id="shopType" aria-label="Category"><option value="">All categories</option>${shopCats().map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>
           <select id="shopSub" aria-label="Kind" hidden></select>
           <label class="check small"><input type="checkbox" id="shopLvl" checked> Up to level ${ch.level}</label>
           <label class="check small"><input type="checkbox" id="shopFree"> Add without paying</label></div>
@@ -873,7 +901,7 @@ RENDER.gear = (root) => {
       const base = db.list('equipment').filter((r) => !r._synth && (!q || r.name.toLowerCase().includes(q)) && (!cat || cat.test(r)) && (!lvl || r.level <= ch.level) && showRare(r, false));
       if (cat && cat.sub) [...subSel.options].forEach((op) => { const s = cat.sub.find((x) => x[0] === op.value); op.textContent = `${s ? s[1] : 'All ' + cat.label.toLowerCase()} (${s ? base.filter(s[2]).length : base.length})`; });
       const all = sub ? base.filter(sub[2]) : base, items = all.slice(0, 250);
-      shopList.innerHTML = items.map((r) => `<div class="item" style="cursor:default"><span class="lvl">${r.level}</span><span class="name" data-show="@equipment/${esc(r.slug)}" role="button" style="cursor:pointer"><span style="text-decoration:underline dotted">${esc(r.name)}</span>${rarityBadge(r)}<br><span class="tiny muted">${esc(itemKind(r) || titleCase(r.type))} · ${esc(formatPrice(r.price))}${r.per > 1 ? ' for ' + r.per : ''} · ${esc(formatBulk(r.bulk))}</span></span><button type="button" class="btn small" data-buy="${esc(r.slug)}">Add</button></div>`).join('')
+      shopList.innerHTML = items.map((r) => `<div class="item" style="cursor:default"><span class="lvl">${r.level}</span><span class="name" data-show="@equipment/${esc(r.slug)}" role="button" style="cursor:pointer"><span style="text-decoration:underline dotted">${esc(r.name)}</span>${rarityBadge(r)}<br><span class="tiny muted">${esc(itemKind(r) || titleCase(r.type))} · ${esc(formatPrice(r.price, r))}${r.per > 1 ? ' for ' + r.per : ''} · ${esc(formatBulk(r.bulk))}</span></span><button type="button" class="btn small" data-buy="${esc(r.slug)}">Add</button></div>`).join('')
         + (all.length > items.length ? `<p class="muted small" style="padding:10px 14px">Showing ${items.length} of ${all.length}. Search or pick a category to narrow it down.</p>` : '')
         || '<p class="muted" style="padding:12px 14px">No items match.</p>';
       $$('[data-show]', shopList).forEach((el) => (el.onclick = () => showRef(db, el.dataset.show)));
@@ -894,16 +922,18 @@ RENDER.gear = (root) => {
     drawShop();
     function drawInv() {
       const money = build.money ?? 1500;
-      invCol.innerHTML = `<div class="card"><h3>Money</h3><div class="row">
-          <label class="field"><span>Gold</span><input type="number" class="num" id="gp" min="0" value="${Math.floor(money / 100)}"></label>
+      const cr = gameOf(build) === 'sf';
+      invCol.innerHTML = `<div class="card"><h3>Money</h3><div class="row">${cr
+        ? `<label class="field"><span>Credits</span><input type="number" class="num" id="credits" min="0" value="${Math.floor(money / 10)}"></label>`
+        : `<label class="field"><span>Gold</span><input type="number" class="num" id="gp" min="0" value="${Math.floor(money / 100)}"></label>
           <label class="field"><span>Silver</span><input type="number" class="num" id="sp" min="0" value="${Math.floor((money % 100) / 10)}"></label>
-          <label class="field"><span>Copper</span><input type="number" class="num" id="cp" min="0" value="${money % 10}"></label></div>
-          <p class="muted small" style="margin:0">1st-level characters usually start with 15 gp. Ask your GM at higher levels.</p></div>
+          <label class="field"><span>Copper</span><input type="number" class="num" id="cp" min="0" value="${money % 10}"></label>`}</div>
+          <p class="muted small" style="margin:0">${cr ? '1st-level characters usually start with 150 credits.' : '1st-level characters usually start with 15 gp.'} Ask your GM at higher levels.${gameOf(build) === 'both' ? ' Starfinder prices are in credits: 1 credit = 1 sp.' : ''}</p></div>
         <div class="card"><div class="section-title"><h3>Inventory</h3><span class="small muted">Bulk ${ch.bulk.total} / ${ch.bulk.encumbered} (max ${ch.bulk.max})</span></div>
         ${ch.inventory.length ? ch.inventory.map((it) => invRow(it)).join('') : '<p class="muted small">Nothing yet. Add items from the shop.</p>'}</div>
         ${formulaCard()}`;
-      const setMoney = () => { build.money = (Number($('#gp', invCol).value) || 0) * 100 + (Number($('#sp', invCol).value) || 0) * 10 + (Number($('#cp', invCol).value) || 0); markDirty(); };
-      ['#gp', '#sp', '#cp'].forEach((sel) => ($(sel, invCol).onchange = setMoney));
+      const setMoney = () => { build.money = cr ? (Number($('#credits', invCol).value) || 0) * 10 : (Number($('#gp', invCol).value) || 0) * 100 + (Number($('#sp', invCol).value) || 0) * 10 + (Number($('#cp', invCol).value) || 0); markDirty(); };
+      (cr ? ['#credits'] : ['#gp', '#sp', '#cp']).forEach((sel) => ($(sel, invCol).onchange = setMoney));
       const find = (id) => build.inventory.find((x) => x.id === id);
       const redraw = () => { update(false); drawInv(); };
       $$('[data-qty]', invCol).forEach((i) => (i.onchange = () => { const it = find(i.dataset.qty); it.qty = Math.max(0, Number(i.value) || 0); if (!it.qty) build.inventory = build.inventory.filter((x) => x !== it); redraw(); }));
@@ -927,12 +957,14 @@ RENDER.gear = (root) => {
     const canEquip = ['weapon', 'armor', 'shield'].includes(r.type) && !(r.traits || []).includes('consumable');
     // Runes and special material: badges, and a Runes button that opens the same window as on the sheet.
     const b = (t, cls = '') => `<span class="badge ${cls}">${esc(t)}</span>`;
-    const runes = runeKind(r) ? `<span class="rune-sum">${[it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
+    const graded = runeKind(r) === 'grade', g = graded ? gradeOf(it, r) : null;
+    const runes = graded ? `<span class="rune-sum">${g !== 'commercial' ? b(g, 'grade-badge') : ''}</span><button type="button" class="btn small" data-runeman="${esc(it.id)}">Grade</button>`
+      : runeKind(r) ? `<span class="rune-sum">${[it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
       it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '', ...itemRunes(db, it).filter((x) => x.fits).map((x) => b(x.name, 'rune-badge')),
       it.material && it.material.type ? b(materialLabel(db, it.material), 'mat-badge') : ''].filter(Boolean).join(' ')}</span>
         <button type="button" class="btn small" data-runeman="${esc(it.id)}">Runes</button>` : '';
     const sp = it.spell ? db.findSlug(it.spell, ['spells']) : null;
-    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(it.staff?.name || holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price))} · ${esc(formatBulk(r.bulk))}</span>
+    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(it.staff?.name || holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price + (graded ? gradeExtraCp(r, g) : 0), r))} · ${esc(formatBulk(r.bulk))}</span>
       <div class="row small" style="margin-top:4px">
         <input type="number" class="num" min="0" value="${it.qty || 1}" data-qty="${esc(it.id)}" aria-label="Quantity">
         ${canEquip ? `<label class="check"><input type="checkbox" data-equip="${esc(it.id)}" ${it.equipped ? 'checked' : ''}> ${r.type === 'weapon' ? 'held' : 'worn'}</label>` : ''}
@@ -952,11 +984,11 @@ RENDER.gear = (root) => {
 function openFormulaPicker(after) {
   const have = new Set(build.formulas || []);
   const items = db.list('equipment').filter((r) => r.level <= ch.level && !have.has(refOf(r)) && r.price > 0 && showRare(r, false))
-    .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r, badge: rarityBadge(r), meta: esc(`${titleCase(r.type)} · ${formatPrice(r.price)}`) }));
+    .map((r) => ({ key: refOf(r), name: r.name, level: r.level, rarity: r.rarity, rec: r, badge: rarityBadge(r), meta: esc(`${titleCase(r.type)} · ${formatPrice(r.price, r)}`) }));
   openDrawer({
     title: 'Add a formula', subtitle: 'Items up to your level', db, items, placeholder: 'Search items (alchemical items, potions…)',
     chips: [{ id: 'all', label: 'All' }, { id: 'alch', label: 'Alchemical', test: (i) => (i.rec.traits || []).includes('alchemical') }, { id: 'mag', label: 'Magical', test: (i) => (i.rec.traits || []).includes('magical') }, { id: 'cons', label: 'Consumables', test: (i) => i.rec.type === 'consumable' }],
-    detail: (it) => recDetail(it.rec, `<div class="facts">${fact('Price', esc(formatPrice(it.rec.price)))}${fact('Bulk', esc(formatBulk(it.rec.bulk)))}</div>`),
+    detail: (it) => recDetail(it.rec, `<div class="facts">${fact('Price', esc(formatPrice(it.rec.price, it.rec)))}${fact('Bulk', esc(formatBulk(it.rec.bulk)))}</div>`),
     textRef: (it) => it.key, pickLabel: (it) => 'Add formula: ' + it.name,
     onPick: (it) => { build.formulas = [...(build.formulas || []), it.key]; update(false); after(); toast('Added formula: ' + it.name, 'ok'); },
   });
@@ -974,6 +1006,7 @@ RENDER.details = (root) => {
       <label class="field"><span>Age, pronouns, look</span><input type="text" id="appearance" value="${esc(build.details?.appearance || '')}"></label></div>
       <label class="field"><span>Notes</span><textarea id="notes" placeholder="Backstory, personality, anything else">${esc(build.details?.notes || '')}</textarea></label></div>`)}
     ${group('Table options', `<div class="pad">
+      <label class="field" style="max-width:320px"><span>Game${partyGame ? ' (set by your party)' : ''}</span><select id="optGame" ${partyGame ? 'disabled' : ''}>${Object.keys(GAMES).map((g) => `<option value="${g}" ${gameOf(build) === g ? 'selected' : ''}>${esc(GAMES[g])}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="optFA" ${build.options.freeArchetype ? 'checked' : ''}><span><b>Free archetype</b><br><span class="muted small">An extra archetype feat at every even level.</span></span></label>
       <label class="check"><input type="checkbox" id="optAP" ${build.options.ancestryParagon ? 'checked' : ''}><span><b>Ancestry paragon</b><br><span class="muted small">Two ancestry feats at 1st level, then one at every odd level (11 in total).</span></span></label>
       <label class="check"><input type="checkbox" id="optAlt2" ${build.options.altAncestryBoosts ? 'checked' : ''}><span><b>Alternate ancestry boosts</b><br><span class="muted small">Two free boosts instead of your ancestry's usual boosts and flaw.</span></span></label>
@@ -990,6 +1023,7 @@ RENDER.details = (root) => {
   $('#appearance').oninput = (e) => { build.details.appearance = e.target.value; markDirty(); };
   $('#notes').oninput = (e) => { build.details.notes = e.target.value; markDirty(); };
   bind('#level', (t) => (build.level = Number(t.value)));
+  $('#optGame').onchange = (e) => setGame(e.target.value);
   bind('#optFA', (t) => (build.options.freeArchetype = t.checked));
   bind('#optAP', (t) => (build.options.ancestryParagon = t.checked));
   bind('#optAlt2', (t) => (build.options.altAncestryBoosts = t.checked));
@@ -1004,6 +1038,7 @@ RENDER.details = (root) => {
 };
 
 render();
+if (followedParty) { markDirty(); toast(`Your party plays ${GAMES[partyGame]}: ${build.name || 'this character'} now does too.`, 'ok'); }
 if (!charRec.id) {
   saveEl.textContent = store.mode === 'api' ? 'New character · saved to your account as you go' : 'New character (saved in this browser)';
 }

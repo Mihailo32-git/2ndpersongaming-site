@@ -50,7 +50,14 @@ export const SKILL_ACTIONS = {
   // Thievery
   'palm-an-object': { skills: ['thievery'] }, steal: { skills: ['thievery'] },
   'disable-a-device': { skills: ['thievery'], trained: true }, 'pick-a-lock': { skills: ['thievery'], trained: true },
+  // Starfinder: Computers and Piloting (their own versions of the actions above are found by slug + "-sf")
+  'access-infosphere': { skills: ['computers'] }, 'operate-device': { skills: ['computers'] }, hack: { skills: ['computers'], trained: true },
+  navigate: { skills: ['piloting'] }, 'plot-course': { skills: ['piloting'], trained: true },
 };
+/** A skill action's record in the page's game: Starfinder has its own version of some (Balance, Repair, Treat Disease…). */
+export const skillActionRec = (all, slug) => all.find((a) => a.slug === slug) || all.find((a) => a.slug === slug + '-sf');
+/** The skill-action key of a record (its slug, or the slug it has in Pathfinder for a Starfinder version). */
+export const skillActionKey = (rec) => (SKILL_ACTIONS[rec.slug] ? rec.slug : rec.sys === 'sf' && SKILL_ACTIONS[rec.slug.replace(/-sf$/, '')] ? rec.slug.replace(/-sf$/, '') : null);
 
 /** The Player Core "Basic actions" list; the other basic-folder actions are specialty basic actions. */
 export const CORE_BASIC = ['aid', 'crawl', 'delay', 'drop-prone', 'escape', 'interact', 'leap', 'ready', 'release', 'seek', 'sense-motive', 'stand', 'step', 'stride', 'strike', 'take-cover'];

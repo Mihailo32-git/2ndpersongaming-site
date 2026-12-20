@@ -4,7 +4,8 @@
 // It reads the Foundry PF2e data model: class/feature "subfeatures.proficiencies", and the rule
 // elements ChoiceSet, GrantItem, ActiveEffectLike, FlatModifier, Sense, Strike, CraftingAbility...
 
-import { ATTRS, SKILLS, SAVES, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts, loreName } from './util.js';
+import { isGraded, gradeStats } from './grades.js';
+import { ATTRS, SAVES, skillsFor, gameOf, ownedSlugsOf, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts, loreName } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { evaluate } from './expr.js';
 import { checkAll } from './prereq.js';
@@ -212,7 +213,7 @@ export class Engine {
       if (slot.mentalSkill && !mentalSkillFeat(rec)) reasons.push('Skillful Lessons: needs an Int, Wis or Cha skill');
       const via = this._viaArchetype(rec, slot, ch);
       if (via && !(rec.traits || []).includes(ch.class?.slug)) {
-        const ded = db.list('feats').find((r) => r.arch === via && (r.traits || []).includes('dedication'));
+        const ded = db.listAll('feats').find((r) => r.arch === via && (r.traits || []).includes('dedication'));
         pre = { ...pre, results: [{ text: (ded?.name || via) + ' (an additional feat for this archetype)', ok: true }, ...pre.results] };
       }
       out.push({ rec, pre, ok: reasons.length === 0, reasons, via });
@@ -268,7 +269,7 @@ export class Engine {
   _artifactArch(rec) {
     if (!rec.arch || rec.arch === 'shared-archetype-feats' || !(rec.traits || []).includes('archetype')) return null;
     if (!this._artifactArchs) {
-      const feats = this.db.list('feats');
+      const feats = this.db.listAll('feats');
       const withDed = new Set(feats.filter((r) => (r.traits || []).includes('dedication') && r.arch).map((r) => r.arch));
       const asksDed = new Set(feats.filter((r) => r.arch && (r.prereq || []).some((p) => /\bDedication\b/.test(String(p)))).map((r) => r.arch));
       const small = new Set(['of', 'the', 'and', 'a', 'an']);
@@ -289,7 +290,7 @@ export class Engine {
     if (this._archCache.has(rec.slug)) return this._archCache.get(rec.slug);
     if (!this._dedArch) {
       this._dedArch = new Map();
-      for (const r of this.db.list('feats')) if ((r.traits || []).includes('dedication') && r.arch) this._dedArch.set(r.name.toLowerCase().replace(/ dedication$/, ''), r.arch);
+      for (const r of this.db.listAll('feats')) if ((r.traits || []).includes('dedication') && r.arch) this._dedArch.set(r.name.toLowerCase().replace(/ dedication$/, ''), r.arch);
     }
     const out = new Set((rec.addArch || []).map((x) => x.a));
     if (rec.arch && rec.arch !== 'shared-archetype-feats') out.add(rec.arch);
@@ -336,7 +337,7 @@ export class Engine {
     const db = this.db;
     const L = Math.max(1, Math.min(20, Number(build.level) || 1));
     const ch = {
-      level: L, build,
+      level: L, build, game: gameOf(build), skillTable: skillsFor(gameOf(build)),
       ancestry: db.get('@ancestries/' + build.ancestry),
       heritage: db.get('@heritages/' + build.heritage),
       background: db.get('@backgrounds/' + build.background),
@@ -661,7 +662,7 @@ export class Engine {
     }
     if (c && typeof c === 'object') {
       if (c.config === 'skills') {
-        return Object.keys(SKILLS).map((s) => ({ value: s, label: titleCase(s), available: true }));
+        return Object.keys(ch.skillTable).map((s) => ({ value: s, label: titleCase(s), available: true }));
       }
       if (c.config === 'weaponGroups') return WEAPON_GROUPS.map((g) => ({ value: g, label: titleCase(g), available: true }));
       // "Select a weapon" (War Blood Mutagen): one of the character's own weapons, by its id in the inventory. Effects only.
@@ -870,7 +871,7 @@ export class Engine {
     const R = {
       perception: cls?.perception || 0,
       saves: { fortitude: cls?.saves.fortitude || 0, reflex: cls?.saves.reflex || 0, will: cls?.saves.will || 0 },
-      skills: Object.fromEntries(Object.keys(SKILLS).map((s) => [s, 0])),
+      skills: Object.fromEntries(Object.keys(ch.skillTable).map((s) => [s, 0])),
       lores: {},
       attacks: { simple: cls?.attacks.simple || 0, martial: cls?.attacks.martial || 0, advanced: cls?.attacks.advanced || 0, unarmed: cls?.attacks.unarmed || 0 },
       defenses: { unarmored: cls?.defenses.unarmored || 0, light: cls?.defenses.light || 0, medium: cls?.defenses.medium || 0, heavy: cls?.defenses.heavy || 0 },
@@ -1008,7 +1009,7 @@ export class Engine {
 
     // Class features / feats: subfeatures.proficiencies
     const classSlug = cls?.slug;
-    const classSet = new Set(this.db.list('classes').map((c) => c.slug));
+    const classSet = new Set(this.db.listAll('classes').map((c) => c.slug));
     const pkey = (k) => (k in R.saves ? 'save:' + k : k === 'perception' ? 'perception' : k in R.defenses ? 'defense:' + k : k in R.attacks ? 'attack:' + k
       : k === 'spellcasting' ? 'spellcasting' : k === classSlug ? 'classDC' : null);
     for (const u of ch.profUps) {
@@ -1223,7 +1224,8 @@ export class Engine {
     };
 
     // Inventory
-    const inv = (ch.build.inventory || []).map((it) => ({ ...it, rec: db.get(it.ref) })).filter((x) => x.rec);
+    // Starfinder gear at a grade: its tracking, extra dice, armor bonus or resilient bonus go in the rune fields.
+    const inv = (ch.build.inventory || []).map((it) => { const rec = db.get(it.ref); return { ...it, rec, ...(isGraded(rec) ? gradeStats(it, rec) : null) }; }).filter((x) => x.rec);
     ch.inventory = inv;
     const armor = inv.find((x) => x.rec.type === 'armor' && x.equipped) || null;
     const shield = inv.find((x) => x.rec.type === 'shield' && x.equipped) || null;
@@ -1250,7 +1252,7 @@ export class Engine {
       const dex = Math.min(A.dex, dexCap);
       const item = armor ? (armor.rec.ac || 0) + (armor.potency || armor.rec.runes?.potency || 0) : 0;
       const { mods, notes } = statMods('ac', 'dex');
-      if (item) mods.push({ label: armor.rec.name, value: item, type: 'item' });
+      if (item) mods.push({ label: armor.rec.name + (armor.grade && armor.grade !== 'commercial' ? ` (${armor.grade})` : ''), value: item, type: 'item' });
       // Rage gives no AC penalty: that was the Core Rulebook barbarian; Player Core 2's Rage (Foundry's effect) has none.
       if (shield && (state.shieldRaised || ch.shieldRaisedBy)) mods.push({ label: shield.rec.name + ' (raised' + (ch.shieldRaisedBy && !state.shieldRaised ? ', ' + ch.shieldRaisedBy : '') + ')', value: shield.rec.shieldAc || 2, type: 'circumstance' });
       // A magic shield is a circumstance bonus too, so it doesn't add to a raised shield: the higher one counts.
@@ -1282,7 +1284,7 @@ export class Engine {
     for (const [save, attr] of Object.entries(SAVES)) {
       const { mods, notes } = statMods(save, attr, ['saving-throw']);
       const res = armor ? (armor.resilient || armor.rec.runes?.resilient || 0) : 0;
-      if (res) mods.push({ label: 'Resilient rune', value: res, type: 'item' });
+      if (res) mods.push({ label: armor.resilientLabel || 'Resilient rune', value: res, type: 'item' });
       const s = stackMods(mods);
       ch.saves[save] = { total: A[attr] + rankBonus(R.saves[save], L) + s.total, rank: R.saves[save], attr, mods: s.used, notes, degree: degreeNotes([save, 'saving-throw']) };
     }
@@ -1301,7 +1303,7 @@ export class Engine {
     // House rules: a skill can use another attribute when the GM allows it (build.skillAttrs, e.g. {medicine: 'int'}).
     const altAttr = (ch.build && ch.build.skillAttrs) || {};
     for (const d of ch.skillDowns || []) if (R.skills[d.skill] !== undefined) R.skills[d.skill] = 0;
-    for (const [skill, defaultAttr] of Object.entries(SKILLS)) {
+    for (const [skill, defaultAttr] of Object.entries(ch.skillTable)) {
       const attr = ATTRS.includes(altAttr[skill]) ? altAttr[skill] : defaultAttr;
       // Foundry's skill selectors: the skill, "<attribute>-skill-check" (Hydra Mutagen: Int and Wis skills), "skill-check", "check".
       const { mods, notes } = statMods(skill, attr, ['skill-check', `${attr}-skill-check`, 'check']);
@@ -1336,7 +1338,7 @@ export class Engine {
     }
     // Archetypes' class DCs (fighter, rogue, alchemist…): the attribute the dedication names, else the class's key one.
     ch.otherClassDCs = Object.entries(R.otherDCs || {}).filter(([k, o]) => o.rank > 0 && k !== ch.class?.slug).map(([k, o]) => {
-      const crec = this.db.list('classes').find((c) => c.slug === k);
+      const crec = this.db.listAll('classes').find((c) => c.slug === k);
       const keys = [].concat(crec?.keyAttr || crec?.keyAbility || []).filter((a) => ATTRS.includes(a));
       const attr = o.attr || (keys.length ? keys.reduce((b, a) => (A[a] > A[b] ? a : b)) : 'str');
       const { mods } = statMods('class', attr, [k, 'class-dc']);
@@ -1469,7 +1471,7 @@ export class Engine {
     ch.actions = ch.items.filter((i) => i.pack === 'actions');
     ch.itemActions = this._itemActions(ch);
     ch.pending = ch.choices.filter((c) => c.value === null && !c.key.startsWith('effect:'));
-    ch.ownedSlugs = new Set(ch.items.map((i) => i.rec.slug));
+    ch.ownedSlugs = ownedSlugsOf(ch.items);
     ch.ownedNames = new Set(ch.items.map((i) => i.rec.name.toLowerCase()));
     // Duplicate feats and untrained armor
     const featCount = new Map();

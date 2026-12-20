@@ -16,6 +16,8 @@ export function loadRunes(db) {
 /** Which kind of runes an item takes: 'weapon', 'armor' or null. */
 export function runeKind(rec) {
   if (!rec) return null;
+  // Starfinder gear (tech and analog weapons and armor) takes a grade, not runes; its Grade window opens instead.
+  if (rec.grade && (rec.type === 'weapon' || rec.type === 'armor' || rec.type === 'shield')) return 'grade';
   if (rec.type === 'weapon' && !(rec.traits || []).includes('consumable') && rec.group !== 'bomb') return 'weapon';
   if (rec.type === 'armor') return 'armor';
   return null;
@@ -32,7 +34,7 @@ export function runeRef(db, rune) {
   if (er) n = er[1] ? 'Energy-Resistant (Greater)' : 'Energy-Resistant';
   const m = n.match(/^(Lesser|Moderate|Greater|Major|True) (.+)$/);
   const names = [n.toLowerCase(), m ? `${m[2]} (${m[1]})`.toLowerCase() : null].filter(Boolean);
-  const r = db.list('equipment').find((x) => names.includes(x.name.toLowerCase()));
+  const r = db.listAll('equipment').find((x) => names.includes(x.name.toLowerCase()));
   return r ? '@equipment/' + r.slug : null;
 }
 
@@ -47,6 +49,6 @@ export function materialLabel(db, mat) {
 /** Names of the property runes on an item, and whether each one fits its potency. */
 export function itemRunes(db, it) {
   const kind = runeKind(db.get(it.ref));
-  const table = kind && db.runeData ? db.runeData[kind] : {};
+  const table = (kind && db.runeData ? db.runeData[kind] : null) || {};
   return (Array.isArray(it.runes) ? it.runes : []).map((slug, i) => ({ slug, rune: table[slug] || null, name: table[slug]?.name || slug, fits: i < runeSlots(it) }));
 }

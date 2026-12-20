@@ -2,6 +2,8 @@
 // daily resources (alchemist vials and the like) and consumables. Used by the sheet (to tick uses off)
 // and the GM screen (to see what each player has left).
 
+import { ownedSlugsOf } from './util.js';
+
 // Foundry frequencies: "1/day", "2/day", "1/round", "1/turn", "1/PT1H", "1/PT10M", "1/PT1M", "1/P1W"…
 // tier: what resets it. 0 round/turn, 1 minute, 2 ten minutes, 3 hour, 4 day (Rest), 5 longer.
 export function parseFreq(f) {
@@ -45,7 +47,7 @@ export function effectiveFreq(rec, ch) {
   // Medic Dedication: Battle Medicine on a creature that's already immune, once a day (once an hour at master in Medicine).
   if (rec.slug === 'medic-dedication') return Math.max(ch.ranks?.skills?.medicine || 0, ch.skills?.medicine?.reqRank || 0) >= 3 ? '1/PT1H' : '1/day';
   if (!rec.freq) return null;
-  const owned = ch.ownedSlugs || new Set((ch.items || []).map((i) => i.rec.slug));
+  const owned = ch.ownedSlugs || ownedSlugsOf(ch.items);
   const up = FREQ_UPGRADES.find((u) => u.slug === rec.slug && owned.has(u.by));
   return up ? up.freq : rec.freq;
 }

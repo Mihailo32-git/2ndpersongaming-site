@@ -2,7 +2,7 @@
 // that open them. Used by the builder, the level-up page and the sheet.
 import { refOf } from './data.js';
 import { toast, traitChips, actionGlyph, esc, showRef } from './ui.js';
-import { titleCase } from './util.js';
+import { titleCase, PAGE } from './util.js';
 import { spellList, isCantrip, ordinal } from './casting.js';
 import { openDrawer } from './drawer.js';
 import { isFavFeat, toggleFavFeat } from './prefs.js';
@@ -10,7 +10,11 @@ import { isFavFeat, toggleFavFeat } from './prefs.js';
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 export function rarityBadge(rec) {
-  return rec && rec.rarity && rec.rarity !== 'common' ? ` <span class="badge ${esc(rec.rarity)}">${esc(titleCase(rec.rarity))}</span>` : '';
+  return (rec && rec.rarity && rec.rarity !== 'common' ? ` <span class="badge ${esc(rec.rarity)}">${esc(titleCase(rec.rarity))}</span>` : '') + sysBadge(rec);
+}
+/** "Starfinder" on Starfinder's own options while a character mixes both games. */
+export function sysBadge(rec) {
+  return rec && rec.sys === 'sf' && PAGE.game === 'both' ? ' <span class="badge sf" title="From Starfinder">Starfinder</span>' : '';
 }
 const rarityChips = (items) => (items.some((i) => i.rarity && i.rarity !== 'common')
   ? [{ id: 'all', label: 'All' }, { id: 'common', label: 'Common', test: (i) => !i.rarity || i.rarity === 'common' }, { id: 'rare', label: 'Uncommon & rare', test: (i) => i.rarity && i.rarity !== 'common' }]

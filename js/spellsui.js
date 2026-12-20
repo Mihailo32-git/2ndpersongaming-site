@@ -92,7 +92,7 @@ export function renderSpellsEditor(root, ctx) {
         const list = b.spells[r] || [];
         html += `<div class="rank-block"><div class="rank-head"><span class="rk">${r === 0 ? 'Cantrips' : ordinal(r)}</span><span class="small muted">${list.length}</span><span class="grow"></span>
           <button type="button" class="btn small" data-add='${esc(JSON.stringify({ e: e.id, r, kind: 'book' }))}'>+ Add</button></div>
-          ${list.map((s) => spellLine(s, { remove: { e: e.id, r, kind: 'book', ref: s.ref } })).join('') || '<p class="muted small" style="margin:2px 0 0">None yet.</p>'}</div>`;
+          ${list.map((s) => spellLine(s, s.granted ? { extra: ` <span class="badge">granted · ${esc(s.source || '')}</span>` } : { remove: { e: e.id, r, kind: 'book', ref: s.ref } })).join('') || '<p class="muted small" style="margin:2px 0 0">None yet.</p>'}</div>`;
       }
       if (!compact) html += `<p class="small muted">You prepare spells from this list each day on the character sheet.</p>`;
     } else {

@@ -91,6 +91,59 @@ This product is licensed under the ORC License located at the Library of Congres
 	*  Fine-tuning Ancestries © 2023, Paizo Inc.; Author: Jason Bulmahn.
 	*  Apex of Power © 2023, Paizo Inc.; Author: Jason Bulmahn.
 
+* Starfinder (Second Edition)
+	*  Starfinder Player Core © 2025, Paizo Inc.; Authors: Jessica Catalan, Thurston Hillman, Jenny Jarzabski, Mike Kimmel, and Dustin Knight.
+	*  Starfinder GM Core © 2025, Paizo Inc.; Authors: Jessica Catalan, Thurston Hillman, Jenny Jarzabski, Mike Kimmel, and Dustin Knight.
+	*  Starfinder Alien Core © 2025, Paizo Inc.; Authors: Kate Baker, Lau Bannenberg, Rigby Bendele, Vishesh Bhartiya, Joseph Blomquist, Jeremy Blum, Tineke Bolleman, Brent Bowser, Michael Bramnik, Patrick Brennan, Charlie Brooks, Jessica Catalan, Brite Cheney, Jeremy Corff, Caryn DiMarco, Anthony Dollinger, Steve Fidler, Kim Frandsen, Andrew D. Geels, Basheer Ghouse, Sen H.H.S., Katrina Hennessy, Thurston Hillman, Joan Hong, Jenny Jarzabski, Sara Jeffers, Mikko Kallio, Lysle Kapp, Mike Kimmel, Dustin Knight, Cole Kronewitter, Mahpiya, Letterio Mammoliti, Randal Meyer, Jacob W. Michaels, Matt Morris, Dennis Muldoon, Quinn Murphy, Elizabeth V Nold, Chesley Oxendine, Emily Parks, Glen Parnell, Randy Price, Kyle T. Raes, Jessica Redekop, Erin Roberts, James Rodehaver, David N. Ross, Pidj Sorensen, Joel Southall, Kendra Leigh Speedling, Drew Taylor, Sam W Tennyson, Jalen Todd, Ruvaid Virk, Viditya Voleti, Christopher Wasko, Nicholas Wasko, Jackson Wery, Shan Wolf, and Basil Wright.
+	*  Starfinder Tech Core © 2026, Paizo Inc.; Authors: James Abendroth, Alexander Augunas, Kate Baker, James Beck, Vishesh Bhartiya, Harry Bigle, Joseph Blomquist, Tineke Bolleman, Jessica Catalan, Brite Cheney, John Curtin, Alison Cybe, Kim Frandsen, Sasha Laranoa Harving, Dustin Knight, Derry Luttrell, Mahpiya, Randal Meyer, Solomon St. John, Tony Saunders, Abbey Schnell, Sam W Tennyson, and Aras Yazgan.
+	*  Starfinder Galactic Ancestries © 2026, Paizo Inc.; Authors: Kate Baker, Rigby Bendele, Brent Bowser, Michael Bramnik, Jessica Catalan, John Compton, John Curtin, Anthony Dollinger, Ivis K. Flanagan, John Godek III, Thurston Hillman, Jenny Jarzabski, Mike Kimmel, Dustin Knight, Derry Luttrell, Jessica Redekop, Tony Saunders, Abbey Schnell, Sam W Tennyson, and Linda Zayas-Palmer.
+	*  Starfinder Galaxy Guide © 2025, Paizo Inc.; Authors: Kate Baker, Rigby Bendele, Joseph Blomquist, Jessica Catalan, John Compton, Anthony Dollinger, Alexi Greer, Sen H.H.S., Thurston Hillman, Jenny Jarzabski, Mike Kimmel, Dustin Knight, Dennis Muldoon, Quinn Murphy, Emily Parks, Letterio Mammoliti, and Kendra Leigh Speedling.
+	*  Starfinder Absalom Station © 2026, Paizo Inc.; Authors: James Beck, Rigby Bendele, Conner Berkheiser, Joseph Blomquist, Anthony Dollinger, Brooke Erickson, Sen H.H.S., Sasha Laranoa Harving, Jenny Jarzabski, Jason Keeley, Derry Luttrell, Marceline Miller, Quinn Murphy, Dave Nelson, Erin Roberts, Kendra Leigh Speedling, Christopher Wasko, Alex White, Shan Wolf, Isis Wozniakowska, and Aras Yazgan.
+	*  Tales From the Vast © 2026, Paizo Inc.; Authors: Rigby Bendele, Jeremy Corff, Rue Dickey, Derry Luttrell, with Jenny Jarzabski.
+
+* Starfinder Adventures and Adventure Paths
+	*  Starfinder Secrets of the Swarm Adventure Path © 2026, Paizo Inc.; Authors: Kate Baker, Joan Hong, Letterio Mammoliti, Matt Morris, Dennis Muldoon, Emily Parks, Sam W Tennyson, with Mike Kimmel.
+	*  Starfinder Guilt of the Grave World Adventure Path © 2025, Paizo Inc.; Author: Michael Bramnik.
+	*  Starfinder Guilt of the Grave World Player's Guide © 2025, Paizo Inc.; Authors: Jenny Jarzabski and Michael Bramnik.
+	*  Starfinder Murder in Metal City Deluxe Adventure © 2025, Paizo Inc.; Author: Jenny Jarzabski.
+
+* Starfinder Society
+	*  Starfinder Society Invasion's Edge Player's Guide © 2025, Paizo Inc.; Authors: Jessica Catalan and Alex Speidel.
+	*  Beyond the Blood Door Player's Guide © 2026, Paizo Inc.; Authors: Jessica Catalan, Dustin Knight, and Alex Speidel.
+	*  Starfinder Society Scenario #1-00: Collision's Wake (Special) © 2025, Paizo Inc.; Author: John Godek.
+	*  Starfinder Society Scenario #1-01: Invasion's Edge © 2025, Paizo Inc.; Author: Michael Bramnik.
+	*  Starfinder Society Scenario #1-02: Mystery of the Frozen Moon © 2025, Paizo Inc.; Author: Solomon St. John.
+	*  Starfinder Society Scenario #1-03: Disaster at Dreamlink Labs © 2025, Paizo Inc.; Author: Caryn DiMarco.
+	*  Starfinder Society Scenario #1-04: The Great Absalom Relay © 2025, Paizo Inc.; Author: Alex Speidel.
+	*  Starfinder Society Scenario #1-05: Sloughscar Summit © 2025, Paizo Inc.; Author: Lysle Kapp.
+	*  Starfinder Society Scenario #1-06: Magic in the Mist © 2025, Paizo Inc.; Author: Scott D. Young.
+	*  Starfinder Society Scenario #1-07: Seize and Destroy © 2025, Paizo Inc.; Author: Shan Wolf.
+	*  Starfinder Society Scenario #1-08: Compliance Protocol © 2025, Paizo Inc.; Author: Elizabeth V Nold.
+	*  Starfinder Society Scenario #1-09: Abduction © 2025, Paizo Inc.; Author: Brent Bowser.
+	*  Starfinder Society Scenario #1-10: Rites of Rekindling © 2025, Paizo Inc.; Author: Hilary Moon Murphy.
+	*  Starfinder Society Scenario #1-11: Friends of the Forest © 2025, Paizo Inc.; Author: Sara Jeffers.
+	*  Starfinder Society Scenario #1-12: Take the Bait © 2025, Paizo Inc.; Author: Jeremy Corff.
+	*  Starfinder Society Scenario #1-13: Foul Humors © 2026, Paizo Inc.; Author: Rue Dickey.
+	*  Starfinder Society Scenario #1-14: The Beasts of Bo: Part One © 2026, Paizo Inc.; Author: Joseph Blomquist.
+	*  Starfinder Society Scenario #1-15: Ruins of the World Soul © 2026, Paizo Inc.; Author: David N. Ross.
+	*  Starfinder Society Scenario #1-16: The Beasts of Bo: Part Two © 2026, Paizo Inc.; Author: Victoria Sullivan.
+	*  Starfinder Society Scenario #1-17: Corpse Fleet Conflict © 2026, Paizo Inc.; Author: Letterio Mammoliti.
+	*  Starfinder Society Scenario #1-18: Midnights in Maro © 2026, Paizo Inc.; Author: Rigby Bendele.
+	*  Starfinder Society Scenario #1-20: Magic Unleashed © 2026, Paizo Inc.; Author: Jacob W. Michaels.
+	*  Starfinder Society Scenario #1-21: Breaching the Wreck © 2026, Paizo Inc.; Author: Kyle T. Raes.
+	*  Starfinder Society Scenario #1-22: Rescue in the Wreck © 2026, Paizo Inc.; Author: Matt Morris.
+	*  Starfinder Society Scenario #1-23: Psychic Echoes © 2026, Paizo Inc.; Author: Thomas Pugh.
+	*  Starfinder Society Scenario #1-24: Final Gambit: Part One © 2026, Paizo Inc.; Author: Kate Baker.
+	*  Starfinder Society Scenario #1-25: The Hollowed Shell © 2026, Paizo Inc.; Author: Alex White.
+	*  Starfinder Society Scenario #1-26: Final Gambit: Part Two © 2026, Paizo Inc.; Author: Dennis Muldoon.
+	*  Starfinder Society Scenario #2-01: The First Cut © 2026, Paizo Inc.; Author: Matt Duval.
+	*  Starfinder Society Scenario #2-02: Solar Shake Up © 2026, Paizo Inc.; Author: Sam W Tennyson.
+	*  Starfinder Society Scenario #2-03: Bittersweet © 2026, Paizo Inc.; Author: Brent Bowser.
+	*  Starfinder Society Scenario #2-04: A Watery Grave © 2026, Paizo Inc.; Author: Jenny Jarzabski.
+	*  Starfinder Society Scenario #2-05: File Corrupted © 2026, Paizo Inc.; Author: Derry Luttrell.
+	*  Starfinder Society Scenario #2-06: An Inside Job © 2026, Paizo Inc.; Author: Tineke Bolleman.
+	*  Starfinder Second Edition Playtest Rulebook and Playtest Adventure: Empires Devoured, © 2024, Paizo Inc. (a few entries the Foundry data still credits to them).
+
 3. RESERVED MATERIAL
 Reserved Material: Reserved Material elements in this product include all elements designated as Reserved Material under the ORC License. To avoid confusion, such items include: All trademarks, registered trademarks, proper nouns (characters, deities, locations, etc., as well as all adjectives,
 names, titles, and descriptive terms derived from proper nouns), artworks, characters, dialogue, locations, organizations, plots, storylines, and trade dress.

@@ -2,7 +2,7 @@
 // "Bard Dedication", "Strength +2", "bomber research field").
 // Returns true (met), false (not met) or null (couldn't check — shown as a warning, still allowed).
 
-import { SKILLS, SAVES, sluggify } from './util.js';
+import { SKILLS, SAVES, sluggify, ownedSlugsOf } from './util.js';
 
 const RANK_WORD = { untrained: 0, trained: 1, expert: 2, master: 3, legendary: 4 };
 const ATTR_WORD = { strength: 'str', str: 'str', dexterity: 'dex', dex: 'dex', constitution: 'con', con: 'con',
@@ -25,7 +25,7 @@ function rankOfTarget(target, ch, rec = null) {
   target = target.trim().replace(/\.$/, '');
   if (SKILLS[target] !== undefined) {
     let r = ch.ranks.skills[target] || 0;
-    const owned = ch.ownedSlugs || new Set((ch.items || []).map((i) => i.rec.slug));
+    const owned = ch.ownedSlugs || ownedSlugsOf(ch.items);
     const skillFeat = !!(rec && (rec.traits || []).includes('skill'));
     if (!standinsOff) for (const x of SKILL_STANDINS) if ((x.any || skillFeat) && x.skills.includes(target) && owned.has(x.feat)) r = Math.max(r, ch.ranks.skills[x.from] || 0);
     return r;
@@ -127,7 +127,7 @@ export function checkAll(prereqs, ch, db, rec = null) {
     standinsOff = true;
     let without;
     try { without = checkPrereq(r.text, ch, db, rec); } finally { standinsOff = false; }
-    const src = db.list('feats').find((f) => f.slug === x.feat) || db.list('classfeatures').find((f) => f.slug === x.feat);
+    const src = db.listAll('feats').find((f) => f.slug === x.feat) || db.listAll('classfeatures').find((f) => f.slug === x.feat);
     if (without !== true) r.via = `${x.from[0].toUpperCase() + x.from.slice(1)}, via ${(src || {}).name || x.feat}`;
   }
   const ok = results.every((r) => r.ok !== false);
