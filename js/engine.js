@@ -139,6 +139,15 @@ function mentalSkillFeat(rec) {
   return !skills.length || skills.some((k) => !PHYSICAL_SKILLS.includes(k));
 }
 
+/** Table option "Starfinder guns count as firearms": a Starfinder gun (a ranged weapon with the analog or tech trait that isn't
+ *  thrown, a crossbow or a grenade) also counts as the firearm group, for Pathfinder abilities that work with firearms
+ *  (Gunslinger proficiency, Slinger's Precision, feats). It keeps its own group too. */
+export function gunAsFirearm(rec, build) {
+  if (!build?.options?.gunsAsFirearms || rec.sys !== 'sf' || !rec.range) return false;
+  const t = rec.traits || [];
+  return (t.includes('analog') || t.includes('tech')) && !t.some((x) => x.startsWith('thrown')) && !['firearm', 'crossbow', 'grenade', 'bomb'].includes(rec.group);
+}
+
 export class Engine {
   constructor(db) { this.db = db; }
 
@@ -1663,6 +1672,7 @@ export class Engine {
       if (rec.usage) o.add('item:usage:hands:' + (/two-hands/.test(rec.usage) ? 2 : 1));
       if (rec.base) o.add('item:base:' + rec.base);
       if (rec.group) o.add('item:group:' + rec.group);
+      if (gunAsFirearm(rec, ch.build)) o.add('item:group:firearm');
       if (!rec.base && rec.slug) o.add('item:base:' + rec.slug);
       let best = 0;
       for (const f of familiar) {
@@ -1679,7 +1689,9 @@ export class Engine {
       const thrown = traits.some((t) => t.startsWith('thrown')) || traits.includes('bomb');
       const finesse = traits.includes('finesse');
       let attr = ranged ? 'dex' : (finesse && A.dex > A.str ? 'dex' : 'str');
-      const rank = Math.max(R.attacks[rec.cat] || 0, rec.base ? (R.attacks['weapon-base-' + rec.base] || 0) : 0, rec.group ? (R.attacks['weapon-group-' + rec.group] || 0) : 0, familiarRank(rec, ranged));
+      const asFirearm = gunAsFirearm(rec, ch.build);
+      const rank = Math.max(R.attacks[rec.cat] || 0, rec.base ? (R.attacks['weapon-base-' + rec.base] || 0) : 0, rec.group ? (R.attacks['weapon-group-' + rec.group] || 0) : 0,
+        asFirearm ? (R.attacks['weapon-group-firearm'] || 0) : 0, familiarRank(rec, ranged));
       const potency = item ? (item.potency ?? rec.runes?.potency ?? 0) : 0;
       const striking = item ? (item.striking ?? rec.runes?.striking ?? 0) : 0;
       const wOpts = new Set(itemOptions({ ...rec, cat: rec.cat }, 'equipment'));
@@ -1688,10 +1700,11 @@ export class Engine {
       const mr = ranged ? 'ranged' : 'melee';
       const uw = rec.cat === 'unarmed' ? 'unarmed' : 'weapon';
       const RANKS = ['untrained', 'trained', 'expert', 'master', 'legendary'];
-      const atkSel = [rec.base && `${rec.base}-base-attack-roll`, rec.group && `${rec.group}-group-attack-roll`, item?.id && `${item.id}-attack`,
+      const atkSel = [rec.base && `${rec.base}-base-attack-roll`, rec.group && `${rec.group}-group-attack-roll`, asFirearm && 'firearm-group-attack-roll', item?.id && `${item.id}-attack`,
         `${rec.slug}-attack`, `${rec.slug}-attack-roll`, `${uw}-attack-roll`, `${mr}-attack-roll`, `${mr}-strike-attack-roll`,
         'strike-attack-roll', 'attack-roll', 'attack', `${RANKS[rank] || 'untrained'}-attack`].filter(Boolean);
       wOpts.add(ranged ? 'item:ranged' : 'item:melee');
+      if (asFirearm) wOpts.add('item:group:firearm');
       if (thrown) wOpts.add('item:thrown');
       if (rec.usage) wOpts.add('item:hands-held:' + (/two-hands/.test(rec.usage) ? 2 : 1));
       if (rec.damage?.type) wOpts.add('item:damage:type:' + rec.damage.type);
@@ -1733,7 +1746,7 @@ export class Engine {
       const isAlchBomb = traits.includes('bomb') && traits.includes('alchemical');
       const uwd = traits.includes('unarmed') ? 'unarmed' : 'weapon';
       const dSel = [item?.id && `${item.id}-damage`, item?.id && `${item.id}-${mr}-damage`, `${rec.slug}-damage`, `${rec.slug}-${mr}-damage`,
-        `${mr}-strike-damage`, `${mr}-damage`, `${uwd}-damage`, rec.group && `${rec.group}-weapon-group-damage`, rec.base && `${rec.base}-base-damage`,
+        `${mr}-strike-damage`, `${mr}-damage`, `${uwd}-damage`, rec.group && `${rec.group}-weapon-group-damage`, asFirearm && 'firearm-weapon-group-damage', rec.base && `${rec.base}-base-damage`,
         'attack-damage', 'strike-damage', 'damage', `${RANKS[rank] || 'untrained'}-damage`].filter(Boolean);
       if (rec.base) dSel.push(rec.base + '-base-type-damage', rec.base + '-damage');
       if (isAlchBomb) dSel.push('alchemical-bomb-damage');

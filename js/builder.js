@@ -1015,6 +1015,7 @@ RENDER.details = (root) => {
       <label class="check"><input type="checkbox" id="optAlt2" ${build.options.altAncestryBoosts ? 'checked' : ''}><span><b>Alternate ancestry boosts</b><br><span class="muted small">Two free boosts instead of your ancestry's usual boosts and flaw.</span></span></label>
       <label class="check"><input type="checkbox" id="optRare" ${build.options.showRare ? 'checked' : ''}><span><b>Show uncommon and rare options</b><br><span class="muted small">Ask your GM before taking them.</span></span></label>
       <label class="check"><input type="checkbox" id="optPre" ${build.options.ignorePrereqs ? 'checked' : ''}><span><b>Allow feats without meeting prerequisites</b><br><span class="muted small">For GM-approved exceptions.</span></span></label>
+      ${hasSf(gameOf(build)) && (build.options.gunsAsFirearms || ch.rules.some(({ r }) => JSON.stringify(r).includes('firearm'))) ? `<label class="check"><input type="checkbox" id="optGunFA" ${build.options.gunsAsFirearms ? 'checked' : ''}><span><b>Starfinder guns count as firearms</b><br><span class="muted small">Your Pathfinder firearm abilities (Gunslinger proficiency, Slinger's Precision, firearm feats) also work with Starfinder guns. By the rules they don't, so ask your GM. The Starfinder rules suggest keeping misfire chances on risky firearm actions.</span></span></label>` : ''}
       ${ch.ownedSlugs?.has('sticky-bomb') ? `<label class="check"><input type="checkbox" id="optSticky" ${build.options.legacyStickyBomb !== false ? 'checked' : ''}><span><b>Pre-remaster Sticky Bomb</b><br><span class="muted small">On by default. Persistent damage equals the splash the bomb actually deals (with Field Discovery and Expanded Splash). Untick for the remaster rule: the splash in the bomb's stat block.</span></span></label>` : ''}</div>`)}
     ${bad.length ? group('Rule problems', `<ul class="small bad" style="margin:4px 12px 10px;padding-left:16px">${[...new Set(bad)].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
     ${group('Still to do', w.length ? `<ul class="small warn" style="margin:4px 12px 10px;padding-left:16px">${[...new Set(w)].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty-note ok">✓ Everything is filled in.</p>')}
@@ -1033,6 +1034,7 @@ RENDER.details = (root) => {
   bind('#optRare', (t) => (build.options.showRare = t.checked));
   bind('#optPre', (t) => (build.options.ignorePrereqs = t.checked));
   if ($('#optSticky')) bind('#optSticky', (t) => (build.options.legacyStickyBomb = t.checked));
+  if ($('#optGunFA')) bind('#optGunFA', (t) => (build.options.gunsAsFirearms = t.checked));
   $('#exportBtn').onclick = () => {
     const blob = new Blob([JSON.stringify({ format: 'pf2e-builder', version: 1, name: build.name, build, state: charRec.state || {} }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
