@@ -4,7 +4,7 @@
 // It reads the Foundry PF2e data model: class/feature "subfeatures.proficiencies", and the rule
 // elements ChoiceSet, GrantItem, ActiveEffectLike, FlatModifier, Sense, Strike, CraftingAbility...
 
-import { isGraded, gradeStats } from './grades.js';
+import { isGraded, gradeStats, upgradeHostType, upgradeRules } from './grades.js';
 import { ATTRS, SAVES, skillsFor, gameOf, ownedSlugsOf, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts, loreName } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { evaluate } from './expr.js';
@@ -402,6 +402,20 @@ export class Engine {
       if ((rec.traits || []).includes('invested') && !it.invested) continue;
       const rules = (rec.rules || []).filter((r) => WORN_RULES.includes(r.key) && !/\{item\|flags/.test(JSON.stringify(r)));
       if (rules.length) this._item(ch, { ...rec, rules }, 'inv:' + it.id, rec.name, 1);
+    }
+    // Starfinder upgrades installed in a weapon, armor or shield you have equipped: an Acid Module's 1d6 acid on that
+    // weapon's damage, Active Camouflage's Stealth bonus, Energy Shielding's resistance (the choice kept with the upgrade).
+    {
+      const byId = new Map((build.inventory || []).map((x) => [x.id, x]));
+      for (const it of build.inventory || []) {
+        if (!it.in) continue;
+        const host = byId.get(it.in);
+        if (!host || !host.equipped) continue;
+        const rec = db.get(it.ref), hrec = db.get(host.ref);
+        if (!rec || !hrec || upgradeHostType(rec) !== hrec.type) continue;
+        const rules = upgradeRules(it, rec, host.id);
+        if (rules.length) this._item(ch, { ...rec, rules }, 'upg:' + it.id, hrec.name, 1);
+      }
     }
     // Worn armor's property runes with plain effects: Shadow (Stealth), Slick (Escape and Squeeze), energy-resistant runes.
     for (const it of build.inventory || []) {
@@ -1489,7 +1503,16 @@ export class Engine {
     let bulk = 0;
     for (const it of inv) bulk += (Number(it.rec.bulk) || 0) * (it.qty || 1) / (it.rec.per > 1 ? it.rec.per : 1);
     if (armor?.kinetic) bulk += Number(armor.rec.bulk) || 0; // impulse armor you're wearing
-    ch.bulk = { total: Math.round(bulk * 10) / 10, encumbered: 5 + A.str, max: 10 + A.str };
+    // More Bulk before you're encumbered, or in all (a Load Lifter upgrade, Hefty Hauler).
+    let encAdd = 0, maxAdd = 0;
+    for (const { r, inst } of ch.rules) {
+      if (r.key !== 'ActiveEffectLike' || r.mode !== 'add' || !/^inventory\.bulk\.(encumberedAfterAddend|maxAddend)$/.test(r.path || '')) continue;
+      if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
+      const v = Number(this._value(ch, inst, r.value));
+      if (!Number.isFinite(v)) continue;
+      if (/encumbered/.test(r.path)) encAdd += v; else maxAdd += v;
+    }
+    ch.bulk = { total: Math.round(bulk * 10) / 10, encumbered: 5 + A.str + encAdd, max: 10 + A.str + maxAdd };
     // Items for display
     ch.features = ch.items.filter((i) => i.pack === 'classfeatures' || i.pack === 'ancestryfeatures');
     ch.actions = ch.items.filter((i) => i.pack === 'actions');

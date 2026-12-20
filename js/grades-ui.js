@@ -1,33 +1,63 @@
-// The Grade window for a Starfinder weapon, armor or shield: pick its grade (commercial … paragon).
-import { modal, esc } from './ui.js';
+// The Grade & upgrades window for a Starfinder weapon, armor or shield: pick its grade (commercial … paragon), and install
+// upgrades you carry (an upgrade stays in your inventory with in: <this item's id>).
+import { modal, esc, showRef } from './ui.js';
 import { formatCredits } from './util.js';
-import { GRADES, gradeTable, gradeOf, gradeExtraCp, gradeLevel, gradeSummary } from './grades.js';
+import { GRADES, gradeTable, gradeOf, gradeExtraCp, gradeLevel, gradeSummary, upgradeHostType, upgradeNeedsMore, upgradeChoices, takesUpgrades } from './grades.js';
 
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** opts: { db, it (inventory entry, changed in place), level (character level), readOnly, onChange() } */
-export function openGradeManager({ db, it, level = 20, readOnly = false, onChange = () => {} }) {
+/** opts: { db, it (inventory entry, changed in place), inventory (all of it, for upgrades), level (character level),
+ *  readOnly, onChange() } */
+export function openGradeManager({ db, it, inventory = [], level = 20, readOnly = false, onChange = () => {} }) {
   const rec = db.get(it.ref);
   const table = gradeTable(rec);
-  if (!table) return;
-  const m = modal(`Grade: ${rec.name}`, { cls: 'grade-modal' });
+  const upg = takesUpgrades(rec);
+  if (!table && !upg) return;
+  const m = modal(`${table ? 'Grade' : 'Upgrades'}${table && upg ? ' & upgrades' : ''}: ${rec.name}`, { cls: 'grade-modal' });
   const draw = () => {
-    const cur = gradeOf(it, rec);
-    const base = GRADES.indexOf(rec.grade);
-    m.body.innerHTML = `<p class="small muted" style="margin-top:0">Starfinder gear is bought at a grade instead of taking runes. The prices are what each grade adds to the item: take them from your credits when you buy the upgrade. Ask your GM about grades above your level.</p>
+    const cur = table ? gradeOf(it, rec) : null;
+    const base = table ? GRADES.indexOf(rec.grade) : -1;
+    // Upgrades in this item, and the ones you carry that could go in.
+    const mine = inventory.filter((x) => x.in === it.id).map((x) => ({ x, r: db.get(x.ref) })).filter((u) => u.r);
+    const free = inventory.filter((x) => !inventory.some((h) => h.id === x.in)).map((x) => ({ x, r: db.get(x.ref) }))
+      .filter((u) => u.r && upgradeHostType(u.r) === rec.type);
+    const gradeHtml = table ? `<p class="small muted" style="margin-top:0">Starfinder gear is bought at a grade instead of taking runes. The prices are what each grade adds to the item: take them from your credits when you buy the upgrade. Ask your GM about grades above your level.</p>
       <div class="grade-list" role="radiogroup" aria-label="Grade">${GRADES.filter((g, i) => i >= Math.max(0, base)).map((g) => {
         const lv = gradeLevel(rec, g), extra = gradeExtraCp(rec, g);
         return `<button type="button" role="radio" aria-checked="${g === cur}" class="grade-opt ${g === cur ? 'on' : ''} ${lv > level ? 'high' : ''}" data-g="${g}" ${readOnly ? 'disabled' : ''}>
           <span class="g-name">${esc(cap(g))}</span><span class="g-lvl">Lv ${lv}</span>
           <span class="g-what small">${esc(gradeSummary(rec, g))}</span><span class="g-price small muted">${extra ? '+' + esc(formatCredits(extra)) : ''}</span></button>`;
-      }).join('')}</div>
-      <div class="row end" style="margin-top:14px"><button type="button" class="btn primary" data-gdone>Done</button></div>`;
+      }).join('')}</div>` : '';
+    const where = rec.type === 'weapon' ? 'weapon is wielded' : rec.type === 'armor' ? 'armor is worn' : 'shield is held';
+    const upgHtml = upg ? `<h3 class="grade-h">Upgrades <span class="muted small">${mine.length} installed</span></h3>
+      <p class="small muted" style="margin-top:0">They work while this ${where}. How many fit depends on the item and its grade: check with your GM.</p>
+      <div class="upg-list">${mine.map(({ x, r }) => {
+        const chs = upgradeChoices(r);
+        return `<div class="upg-row"><div class="grow"><button type="button" class="linkish" data-upgshow="${esc(x.ref)}">${esc(r.name)}</button>
+          <div class="small muted">${[upgradeNeedsMore(r) ? 'needs ' + upgradeNeedsMore(r) : '', (r.rules || []).length ? '' : 'its effect is in its description'].filter(Boolean).map(esc).join(' · ')}</div>
+          ${chs.map((c) => `<label class="field upg-choice"><span>${esc(c.prompt)}</span><select data-upgchoice="${esc(x.id)}" data-flag="${esc(c.flag)}" ${readOnly ? 'disabled' : ''}><option value="">Choose…</option>${c.choices.map((o) => `<option value="${esc(o.value)}" ${x.choices?.[c.flag] === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`).join('')}</div>
+          ${readOnly ? '' : `<button type="button" class="btn small" data-upgout="${esc(x.id)}">Remove</button>`}</div>`;
+      }).join('') || '<p class="muted small" style="margin:4px 0">None installed.</p>'}</div>
+      ${readOnly ? '' : free.length ? `<label class="field" style="margin-top:8px"><span>Install an upgrade you carry</span><select data-upgin><option value="">Choose…</option>${free.map(({ x, r }) => `<option value="${esc(x.id)}">${esc(r.name)}${upgradeNeedsMore(r) ? ` (needs ${esc(upgradeNeedsMore(r))})` : ''}</option>`).join('')}</select></label>`
+        : `<p class="muted small">You carry no ${rec.type} upgrades that aren't installed. Buy them in the shop (Upgrades).</p>`}` : '';
+    m.body.innerHTML = `${gradeHtml}${upgHtml}<div class="row end" style="margin-top:14px"><button type="button" class="btn primary" data-gdone>Done</button></div>`;
     m.body.querySelector('[data-gdone]').onclick = () => m.close();
+    $$('[data-upgshow]', m.body).forEach((b) => (b.onclick = () => showRef(db, b.dataset.upgshow)));
     if (readOnly) return;
     $$('[data-g]', m.body).forEach((b) => (b.onclick = () => {
       if (b.dataset.g === rec.grade) delete it.grade; else it.grade = b.dataset.g;
       onChange(); draw();
+    }));
+    const sel = m.body.querySelector('[data-upgin]');
+    if (sel) sel.onchange = () => { const x = inventory.find((y) => y.id === sel.value); if (x) { x.in = it.id; onChange(); draw(); } };
+    $$('[data-upgout]', m.body).forEach((b) => (b.onclick = () => { const x = inventory.find((y) => y.id === b.dataset.upgout); if (x) { delete x.in; delete x.choices; onChange(); draw(); } }));
+    $$('[data-upgchoice]', m.body).forEach((s) => (s.onchange = () => {
+      const x = inventory.find((y) => y.id === s.dataset.upgchoice);
+      if (!x) return;
+      x.choices = Object.assign({}, x.choices);
+      if (s.value) x.choices[s.dataset.flag] = s.value; else delete x.choices[s.dataset.flag];
+      onChange();
     }));
   };
   draw();

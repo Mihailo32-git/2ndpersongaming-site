@@ -3,7 +3,7 @@ import { modal, esc, showRef } from './ui.js';
 import { openDrawer } from './drawer.js';
 import { runeKind, runeSlots, runeRef, GRADE_NAMES } from './runes.js';
 import { formatPrice } from './util.js';
-import { isGraded } from './grades.js';
+import { isGraded, takesUpgrades } from './grades.js';
 import { openGradeManager } from './grades-ui.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,10 +12,10 @@ const STRIKING = ['None', 'Striking', 'Greater striking', 'Major striking'];
 const RESILIENT = ['None', 'Resilient', 'Greater resilient', 'Major resilient'];
 
 /** opts: { db, it (inventory entry, changed in place), level (character level), readOnly, onChange() } */
-export function openRuneManager({ db, it, level = 20, readOnly = false, giant = false, onChange = () => {} }) {
+export function openRuneManager({ db, it, inventory = [], level = 20, readOnly = false, giant = false, onChange = () => {} }) {
   const rec = db.get(it.ref);
-  // Starfinder gear has a grade instead of runes.
-  if (isGraded(rec)) return openGradeManager({ db, it, level, readOnly, onChange });
+  // Starfinder gear has a grade and upgrades instead of runes.
+  if (isGraded(rec) || takesUpgrades(rec)) return openGradeManager({ db, it, inventory, level, readOnly, onChange });
   const kind = runeKind(rec);
   if (!kind) return;
   const RD = db.runeData || { weapon: {}, armor: {}, materials: { weapon: [], armor: [] } };

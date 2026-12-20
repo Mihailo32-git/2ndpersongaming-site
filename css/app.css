@@ -1526,7 +1526,7 @@ html[data-theme="light"] .gm-enc-top .gm-enc-name:hover, html[data-theme="light"
 .badge.mat-badge { background: rgba(148, 163, 184, .14); color: var(--ink2, #cbd5e1); border: 1px solid rgba(148, 163, 184, .35); }
 .badge.grade-badge { background: rgba(29, 107, 107, .25); color: #7fe0d6; border: 1px solid rgba(95, 208, 196, .4); text-transform: capitalize; }
 html[data-theme="light"] .badge.grade-badge { color: #155e57; }
-.grade-list { display: grid; gap: 6px; }
+.grade-list { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .grade-opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(var(--ov), .03); color: inherit; font: inherit; cursor: pointer; }
 .grade-opt .g-name { font-weight: 700; } .grade-opt .g-lvl { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .grade-opt.on { border-color: var(--accent); background: rgba(79, 184, 232, .1); }
@@ -2224,3 +2224,8 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .game-opt:disabled { opacity: .45; cursor: default; } .game-opt:disabled:hover { border-color: var(--glass-line); }
 .kin-item.on { box-shadow: inset 3px 0 0 var(--accent); }
 .kin-note { margin: 0 0 6px; }
+.grade-h { font-size: 14px; margin: 18px 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.upg-list { display: grid; gap: 6px; }
+.upg-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--glass-line); border-radius: 10px; background: rgba(var(--ov), .03); }
+.upg-row .grow { flex: 1; min-width: 0; }
+.upg-choice { margin: 6px 0 0; max-width: 260px; }

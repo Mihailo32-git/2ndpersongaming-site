@@ -1474,7 +1474,10 @@ const saveInvF = () => { try { sessionStorage.setItem('pf2e.invTab', JSON.string
 function runeBadges(it) {
   const b = (t, cls = '') => `<span class="badge ${cls}">${esc(t)}</span>`;
   const rec = it.rec || db.get(it.ref);
-  if (runeKind(rec) === 'grade') { const g = gradeOf(it, rec); return g && g !== 'commercial' ? b(g, 'grade-badge') : ''; }
+  if (runeKind(rec) === 'grade') {
+    const g = gradeOf(it, rec), n = (build.inventory || []).filter((x) => x.in === it.id).length;
+    return (g && g !== 'commercial' ? b(g, 'grade-badge') : '') + (n ? ' ' + b(n + (n === 1 ? ' upgrade' : ' upgrades'), 'grade-badge') : '');
+  }
   return [it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
     it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '',
     ...itemRunes(db, it).filter((r) => r.fits).map((r) => b(r.name, 'rune-badge')),
@@ -1484,7 +1487,7 @@ function wireRunesShop(el) {
   $$('[data-runes]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const it = build.inventory.find((x) => x.id === b.dataset.runes); if (!it) return;
-    openRuneManager({ db, it, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { saveBuild(); change(); } });
+    openRuneManager({ db, it, inventory: build.inventory, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { saveBuild(); change(); } });
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
   if (!readOnly) $$('[data-money]', el).forEach((b) => (b.onclick = openMoney));
@@ -1596,7 +1599,7 @@ function wireItemFavs(el) {
   }));
 }
 const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '')
-  + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">${runeKind(it.rec) === 'grade' ? 'Grade' : 'Runes'}</button>` : '');
+  + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">${runeKind(it.rec) === 'grade' ? (it.rec.grade ? 'Grade' : 'Upgrades') : 'Runes'}</button>` : '');
 const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
 const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}" data-prelicrow="${isRelic(it) ? esc(it.id) : ''}">${invIcon(k.icon)}
   <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
@@ -1630,7 +1633,8 @@ function itemRow(x) {
   if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
   if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1), it.rec)].join(' · '), '');
   const act = x.k.slot === 'armor' ? eqBtn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? eqBtn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? eqBtn('data-equip', x.it.id, 'Wear') : '';
-  const sub = [x.k.slot === 'hands' ? (x.k.hands === 2 ? '2 hands' : '1 hand') : x.k.slot === 'worn' ? wornLabel(x.it.rec.usage) : x.k.slot === 'armor' ? 'Armor' : titleCase(x.it.rec.type === 'equipment' ? 'gear' : x.it.rec.type), eqBulk(x.it.rec)].filter(Boolean).join(' · ');
+  const host = x.it.in && (build.inventory || []).find((h) => h.id === x.it.in);
+  const sub = [host ? `Installed in ${itemName({ ...host, rec: db.get(host.ref) || {} })}` : '', x.k.slot === 'hands' ? (x.k.hands === 2 ? '2 hands' : '1 hand') : x.k.slot === 'worn' ? wornLabel(x.it.rec.usage) : x.k.slot === 'armor' ? 'Armor' : titleCase(x.it.rec.type === 'equipment' ? 'gear' : x.it.rec.type), eqBulk(x.it.rec)].filter(Boolean).join(' · ');
   return eqRow(x, sub, eqRuneBtn(x.it) + act);
 }
 
@@ -1830,7 +1834,7 @@ TAB_RENDER.inventory = (el) => {
     shown = shown.slice().sort(by);
     const tb = shown.reduce((a, r) => a + r.bulk, 0), tv = shown.reduce((a, r) => a + r.value, 0);
     $('.il-body', el).innerHTML = shown.map((r) => `<div class="il-row" data-row-show="${esc(rowRef(r.it))}" data-holder="${spellHolder(r.it.rec) && r.it.spell ? esc(r.it.id) : ''}" data-pstaffrow="${r.it.staff ? esc(r.it.id) : ''}" data-prelicrow="${isRelic(r.it) ? esc(r.it.id) : ''}">
-        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">${runeKind(r.it.rec) === 'grade' ? 'Grade' : 'Runes'}</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}${isRelic(r.it) ? ` <button type="button" class="linkish small no-print" data-prelic="${esc(r.it.id)}">Edit relic</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
+        <div class="il-name">${invIcon(r.k.icon)}<span><b>${esc(itemName(r.it))}</b> ${runeBadges(r.it)}${runeKind(r.it.rec) ? ` <button type="button" class="linkish small no-print" data-runes="${esc(r.it.id)}">${runeKind(r.it.rec) === 'grade' ? (r.it.rec.grade ? 'Grade' : 'Upgrades') : 'Runes'}</button>` : ''}${spellHolder(r.it.rec) ? ` <button type="button" class="linkish small no-print ${r.it.spell ? '' : 'warn-text'}" data-wspell="${esc(r.it.id)}">${r.it.spell ? 'Change spell' : 'Choose spell'}</button>` : ''}${r.it.staff ? ` <button type="button" class="linkish small no-print" data-pstaff="${esc(r.it.id)}">Edit staff</button>` : ''}${isRelic(r.it) ? ` <button type="button" class="linkish small no-print" data-prelic="${esc(r.it.id)}">Edit relic</button>` : ''}<span class="il-lvl">${r.it.rec.level ? 'Level ' + r.it.rec.level : ''}</span></span>${itemFavBtn(r.it)}</div>
         <div class="il-qty">${readOnly ? `<span class="mono">${r.it.qty || 1}</span>` : `<button type="button" class="step" data-qdown="${esc(r.it.id)}" aria-label="One less ${esc(r.it.rec.name)}">${(r.it.qty || 1) > 1 ? '−' : '×'}</button><span class="mono">${r.it.qty || 1}</span><button type="button" class="step" data-qup="${esc(r.it.id)}" aria-label="One more ${esc(r.it.rec.name)}">+</button>`}</div>
         <div class="il-where"><span class="where-tag w-${r.where.toLowerCase()}">${r.where}</span></div>
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>

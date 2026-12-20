@@ -75,3 +75,38 @@ export function gradeStats(it, rec) {
   const g = SHIELD_GRADES[grade];
   return { grade, hardness: (rec.hardness || 0) + g.hardness, maxHp: (rec.hp || 0) + g.hp };
 }
+
+// ---------------------------------------------------------------- upgrades
+// Starfinder upgrades (usage "installed-in-a-weapon", "installed-in-armor"…) go into one weapon, armor or shield you own:
+// the upgrade stays in your inventory with in: <that item's id>, and works while that item is equipped.
+/** What an upgrade goes into: 'weapon', 'armor' or 'shield' (null if it isn't an upgrade, or goes elsewhere). */
+export function upgradeHostType(rec) {
+  const u = String(rec?.usage || '');
+  if (!/^installed/.test(u)) return null;
+  if (/armor/.test(u)) return 'armor';
+  if (/shield/.test(u)) return 'shield';
+  if (/weapon|launcher/.test(u)) return 'weapon';
+  return null;
+}
+/** What it needs, in words: "a weapon sight", "two handed weapon", "armor with the exposed trait". */
+export const upgradeNeeds = (rec) => String(rec?.usage || '').replace(/^installed-(?:in|on)-/, '').replace(/-/g, ' ');
+/** The same, but only when it asks more than "a weapon" or "armor" (a weapon sight, a two-handed weapon…). */
+export const upgradeNeedsMore = (rec) => { const n = upgradeNeeds(rec); return /^(a weapon|armor|a shield)$/.test(n) ? '' : n; };
+/** Whether an owned item (weapon, armor, shield) can take upgrades: Starfinder gear does. */
+export const takesUpgrades = (rec) => !!(rec && rec.sys === 'sf' && ['weapon', 'armor', 'shield'].includes(rec.type));
+/** The choices an upgrade asks for (Energy Shielding: which resistance). */
+export const upgradeChoices = (rec) => (rec?.rules || []).filter((r) => r.key === 'ChoiceSet' && Array.isArray(r.choices) && r.flag)
+  .map((r) => ({ flag: r.flag, prompt: r.prompt || 'Choose', choices: r.choices.map((c) => ({ value: c.value, label: c.label })) }));
+/** An installed upgrade's rules, aimed at the item it's in ({item|parentItem.id}-damage → that weapon's damage) and with
+ * its choices filled in. Rules this site can't follow (AdjustModifier, unanswered choices) are left out. */
+export function upgradeRules(it, rec, hostId) {
+  const fill = (v) => {
+    if (typeof v === 'string') {
+      return v.replace(/\{item\|parentItem\.id\}/g, hostId).replace(/\{item\|flags\.(?:system|pf2e)\.rulesSelections\.(\w+)\}/g, (m, f) => (it.choices && it.choices[f] != null ? String(it.choices[f]) : m));
+    }
+    if (Array.isArray(v)) return v.map(fill);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]));
+    return v;
+  };
+  return (rec.rules || []).filter((r) => r.key !== 'ChoiceSet' && r.key !== 'AdjustModifier').map(fill).filter((r) => !JSON.stringify(r).includes('{item|'));
+}

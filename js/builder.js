@@ -943,7 +943,7 @@ RENDER.gear = (root) => {
         it.equipped = i.checked; redraw();
       }));
       $$('[data-invest]', invCol).forEach((i) => (i.onchange = () => { find(i.dataset.invest).invested = i.checked; update(false); }));
-      $$('[data-runeman]', invCol).forEach((btn) => (btn.onclick = () => { const it = find(btn.dataset.runeman); if (it) openRuneManager({ db, it, level: ch.level, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { update(false); drawInv(); } }); }));
+      $$('[data-runeman]', invCol).forEach((btn) => (btn.onclick = () => { const it = find(btn.dataset.runeman); if (it) openRuneManager({ db, it, inventory: build.inventory, level: ch.level, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { update(false); drawInv(); } }); }));
       $$('[data-sell]', invCol).forEach((b) => (b.onclick = () => { build.inventory = build.inventory.filter((x) => x.id !== b.dataset.sell); redraw(); }));
       $$('[data-show]', invCol).forEach((el) => (el.onclick = () => showRef(db, el.dataset.show)));
       const af = $('#addFormula', invCol);
@@ -957,14 +957,17 @@ RENDER.gear = (root) => {
     const canEquip = ['weapon', 'armor', 'shield'].includes(r.type) && !(r.traits || []).includes('consumable');
     // Runes and special material: badges, and a Runes button that opens the same window as on the sheet.
     const b = (t, cls = '') => `<span class="badge ${cls}">${esc(t)}</span>`;
+    // An upgrade installed in another item: that item's name.
+    const upHost = (x) => { const h = x.in && build.inventory.find((y) => y.id === x.in); return h ? (db.get(h.ref)?.name || '') : ''; };
     const graded = runeKind(r) === 'grade', g = graded ? gradeOf(it, r) : null;
-    const runes = graded ? `<span class="rune-sum">${g !== 'commercial' ? b(g, 'grade-badge') : ''}</span><button type="button" class="btn small" data-runeman="${esc(it.id)}">Grade</button>`
+    const nUp = graded ? build.inventory.filter((x) => x.in === it.id).length : 0;
+    const runes = graded ? `<span class="rune-sum">${g && g !== 'commercial' ? b(g, 'grade-badge') : ''}${nUp ? b(nUp + (nUp === 1 ? ' upgrade' : ' upgrades'), 'grade-badge') : ''}</span><button type="button" class="btn small" data-runeman="${esc(it.id)}">${r.grade ? 'Grade' : 'Upgrades'}</button>`
       : runeKind(r) ? `<span class="rune-sum">${[it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
       it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '', ...itemRunes(db, it).filter((x) => x.fits).map((x) => b(x.name, 'rune-badge')),
       it.material && it.material.type ? b(materialLabel(db, it.material), 'mat-badge') : ''].filter(Boolean).join(' ')}</span>
         <button type="button" class="btn small" data-runeman="${esc(it.id)}">Runes</button>` : '';
     const sp = it.spell ? db.findSlug(it.spell, ['spells']) : null;
-    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(it.staff?.name || holderName(r, sp))}</span> <span class="muted small">${esc(formatPrice(r.price + (graded ? gradeExtraCp(r, g) : 0), r))} · ${esc(formatBulk(r.bulk))}</span>
+    return `<div class="entry"><div class="grow"><span class="name" data-show="${esc(sp ? refOf(sp) : it.ref)}">${esc(it.staff?.name || holderName(r, sp))}</span>${upHost(it) ? ` <span class="badge grade-badge">in ${esc(upHost(it))}</span>` : ''} <span class="muted small">${esc(formatPrice(r.price + (graded ? gradeExtraCp(r, g) : 0), r))} · ${esc(formatBulk(r.bulk))}</span>
       <div class="row small" style="margin-top:4px">
         <input type="number" class="num" min="0" value="${it.qty || 1}" data-qty="${esc(it.id)}" aria-label="Quantity">
         ${canEquip ? `<label class="check"><input type="checkbox" data-equip="${esc(it.id)}" ${it.equipped ? 'checked' : ''}> ${r.type === 'weapon' ? 'held' : 'worn'}</label>` : ''}
