@@ -1,5 +1,5 @@
 {
-    "builtAt": "2026-12-19T23:57:50+00:00",
+    "builtAt": "2026-12-20T11:22:18+00:00",
     "foundryCommit": "0a508ab9",
     "counts": {
         "ancestries": 60,
@@ -17,7 +17,9 @@
         "spell-effects": 59,
         "equipment-effects": 16,
         "deities": 35,
-        "item-actions": 369
+        "item-actions": 369,
+        "creatures": 458,
+        "creatureBooks": 7
     },
     "textBuckets": {
         "creatures": 256,

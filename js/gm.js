@@ -245,14 +245,21 @@ function hbDelete(id) {
 window.addEventListener('online', () => { if (store.user) hbPush(); });
 
 const statblocks = {};
+// A creature this page doesn't know (a Starfinder one in a saved encounter): load Starfinder's data and look again.
+async function knowCreatures(slugs) {
+  if (!db.sf && slugs.some((s) => s && !isHb(s) && !db.get('@creatures/' + s))) { try { await db.useStarfinder(); } catch (e) { /* offline */ } }
+}
 async function statblock(slug) {
   if (isHb(slug)) {
     const it = hb.items[slug.slice(HB.length)];
     return it && !it.deleted && it.data ? Object.assign({ src: 'My creatures' }, it.data, { slug }) : null;
   }
   if (!statblocks[slug]) {
-    const n = db.meta?.textBuckets?.creatures || 16;
-    const m = await db.fetchJson('text/creatures/' + bucketOf(slug, n) + '.json').catch(() => ({}));
+    await knowCreatures([slug]);
+    // Starfinder creatures' statblocks are in data/sf/text/creatures.
+    const sf = db.get('@creatures/' + slug)?.sys === 'sf';
+    const n = (sf ? db.sf : db.meta)?.textBuckets?.creatures || 16;
+    const m = await db.fetchJson((sf ? 'sf/' : '') + 'text/creatures/' + bucketOf(slug, n) + '.json').catch(() => ({}));
     Object.assign(statblocks, m);
   }
   return statblocks[slug] || null;
@@ -925,9 +932,12 @@ function applyHp(c, mode, n) {
 // ------------------------------------------------------------------ bestiary picker
 // Filters stay set between searches (and visits).
 const BF_KEY = 'pf2e.gm.bestiary';
-const bf = Object.assign({ q: '', min: null, max: null, traits: [], rarity: [], size: [], book: '', reprints: false, sort: 'level' }, readJson(BF_KEY) || {});
+const bf = Object.assign({ q: '', min: null, max: null, traits: [], rarity: [], size: [], book: '', reprints: false, sort: 'level', game: 'pf' }, readJson(BF_KEY) || {});
 const ALIGN = ['good', 'evil', 'lawful', 'chaotic'];
-const BOOK_GROUPS = [['core', 'Remaster core books'], ['lo', 'Lost Omens & Paizo blog'], ['ap', 'Adventure Paths & adventures'], ['pfs', 'Pathfinder Society'], ['legacy', 'Legacy (pre-remaster)']];
+const BOOK_GROUPS = [['core', 'Remaster core books'], ['lo', 'Lost Omens & Paizo blog'], ['ap', 'Adventure Paths & adventures'], ['pfs', 'Pathfinder Society'], ['legacy', 'Legacy (pre-remaster)'], ['sf', 'Starfinder']];
+// Which game's creatures the bestiary lists: Pathfinder's, Starfinder's or both (your own creatures are always there).
+const BEST_GAMES = [['pf', 'Pathfinder'], ['sf', 'Starfinder'], ['both', 'Both']];
+const inBestGame = (c) => c.book === 'mine' || bf.game === 'both' || (bf.game === 'sf' ? c.sys === 'sf' : c.sys !== 'sf');
 // ------------------------------------------------------------------ creature editor (homebrew)
 async function spellLookup() {
   await db.load(['spells']);
@@ -968,9 +978,13 @@ function editCreature({ id = null, sb, copy = false, after, label }) {
   });
 }
 
-function openBestiary() {
-  let all = [...hbList(), ...db.list('creatures')];
-  const books = db.list('creatureBooks');
+async function openBestiary() {
+  // The party's game, when its GM set one, decides which creatures show; otherwise the last choice here.
+  if (partyMeta && GAMES[partyMeta.game]) bf.game = partyMeta.game;
+  if (!BEST_GAMES.some(([g]) => g === bf.game)) bf.game = 'pf';
+  if (bf.game !== 'pf') { try { await db.useStarfinder(); } catch (e) { bf.game = 'pf'; toast('Starfinder creatures need a connection the first time.', 'error'); } }
+  let all = [...hbList(), ...db.listAll('creatures')];
+  let books = db.listAll('creatureBooks');
   const bookName = Object.fromEntries(books.map((b) => [b.id, b.name]));
   bookName.mine = 'My creatures';
   const bookGroup = Object.fromEntries(books.map((b) => [b.id, b.group]));
@@ -981,6 +995,7 @@ function openBestiary() {
   m.body.innerHTML = `
     <div class="filters best-f">
       <input type="search" class="best-q" placeholder="Search by name…" aria-label="Search creatures" value="${esc(bf.q)}">
+      <div class="inv-chips best-game" role="group" aria-label="Game">${BEST_GAMES.map(([g, l]) => `<button type="button" class="chip-btn ${bf.game === g ? 'on' : ''}" data-bgame="${g}">${l}</button>`).join('')}</div>
       <label class="small best-lv">Level <select data-f="min">${lvOpts(bf.min)}</select> to <select data-f="max">${lvOpts(bf.max)}</select></label>
       <button type="button" class="btn" data-newcr>+ New creature</button>
     </div>
@@ -992,8 +1007,7 @@ function openBestiary() {
       <div class="best-grid">
         <div><span class="label">Rarity</span><div class="inv-chips">${['common', 'uncommon', 'rare', 'unique'].map((r) => `<button type="button" class="chip-btn" data-rar="${r}">${titleCase(r)}</button>`).join('')}</div></div>
         <div><span class="label">Size</span><div class="inv-chips">${Object.entries(SIZES).map(([k, v]) => `<button type="button" class="chip-btn" data-size="${k}">${v}</button>`).join('')}</div></div>
-        <div><span class="label">Book</span><select data-f="book" aria-label="Book"><option value="">All books</option><option value="mine">My creatures</option>
-          ${BOOK_GROUPS.map(([g, label]) => `<optgroup label="${esc(label)}"><option value="g:${g}">All: ${esc(label)}</option>${books.filter((b) => b.group === g).map((b) => `<option value="${esc(b.id)}">${esc(b.name)} (${b.count})</option>`).join('')}</optgroup>`).join('')}</select></div>
+        <div><span class="label">Book</span><select data-f="book" aria-label="Book"></select></div>
         <div><span class="label">Sort</span><select data-f="sort" aria-label="Sort"><option value="level">Level, low to high</option><option value="level-desc">Level, high to low</option><option value="name">Name</option><option value="hp">HP, high to low</option></select>
           <label class="best-chk small" title="The same creature printed again in another book"><input type="checkbox" data-f="reprints"> Show reprints (same creature, other books)</label></div>
       </div>
@@ -1001,11 +1015,20 @@ function openBestiary() {
     </details>
     <div class="best-count muted small"></div>
     <div class="best-list"></div>`;
-  $('[data-f="book"]', m.body).value = bf.book;
+  // Books of the game(s) shown.
+  const bookOpts = () => {
+    const sel = $('[data-f="book"]', m.body);
+    const groups = BOOK_GROUPS.filter(([g]) => (bf.game === 'both' || (g === 'sf') === (bf.game === 'sf')) && books.some((b) => b.group === g));
+    sel.innerHTML = `<option value="">All books</option><option value="mine">My creatures</option>${groups.map(([g, label]) => `<optgroup label="${esc(label)}"><option value="g:${g}">All: ${esc(label)}</option>${books.filter((b) => b.group === g).map((b) => `<option value="${esc(b.id)}">${esc(b.name)} (${b.count})</option>`).join('')}</optgroup>`).join('')}`;
+    if (bf.book && bf.book !== 'mine' && !books.some((b) => (bf.book === 'g:' + b.group || bf.book === b.id) && groups.some(([g]) => g === b.group))) bf.book = '';
+    sel.value = bf.book;
+  };
+  bookOpts();
   $('[data-f="sort"]', m.body).value = bf.sort;
   $('[data-f="reprints"]', m.body).checked = bf.reprints;
   const keep = () => writeJson(BF_KEY, Object.assign({}, bf, { q: '' }));
   const pass = (c, withTraits) => {
+    if (!inBestGame(c)) return false;
     if (c.level < bf.min || c.level > bf.max) return false;
     if (bf.rarity.length && !bf.rarity.includes(c.rarity)) return false;
     if (bf.size.length && !bf.size.includes(c.size)) return false;
@@ -1055,7 +1078,7 @@ function openBestiary() {
       const xp = d < -4 ? 0 : XP_BY_DIFF[Math.max(-4, Math.min(4, d))];
       return `<div class="best-row ${peek === c.slug ? 'open' : ''}">
         <span class="gm-lvl">${c.level}</span>
-        <button type="button" class="best-main" data-peek="${esc(c.slug)}" aria-expanded="${peek === c.slug}"><span><b>${esc(c.name)}</b>${c.rarity !== 'common' ? ` <span class="badge ${esc(c.rarity)}">${esc(c.rarity)}</span>` : ''}${c.dup ? ' <span class="badge">reprint</span>' : ''}${c.book === 'mine' ? ' <span class="badge accent">mine</span>' : ''}</span>
+        <button type="button" class="best-main" data-peek="${esc(c.slug)}" aria-expanded="${peek === c.slug}"><span><b>${esc(c.name)}</b>${c.rarity !== 'common' ? ` <span class="badge ${esc(c.rarity)}">${esc(c.rarity)}</span>` : ''}${c.dup ? ' <span class="badge">reprint</span>' : ''}${c.book === 'mine' ? ' <span class="badge accent">mine</span>' : ''}${c.sys === 'sf' && bf.game === 'both' ? ' <span class="badge sf">Starfinder</span>' : ''}</span>
           <span class="muted small">${esc((c.traits || []).filter((t) => !ALIGN.includes(t)).slice(0, 5).map(traitName).join(', '))} · HP ${c.hp} · AC ${c.ac} · ${xp} XP · ${esc(bookName[c.book] || '')}</span></button>
         ${n ? `<span class="best-n">×${n}</span>` : ''}<button type="button" class="btn small primary" data-add="${esc(c.slug)}">Add</button>
       </div>${peek === c.slug ? '<div class="best-peek"><p class="muted small">Loading…</p></div>' : ''}`;
@@ -1077,7 +1100,14 @@ function openBestiary() {
     drawSugg(all.filter((c) => pass(c, true)));
   };
   const changed = () => { limit = 60; keep(); drawChips(); drawList(); };
-  const refresh = () => { all = [...hbList(), ...db.list('creatures')]; changed(); };
+  const refresh = () => { all = [...hbList(), ...db.listAll('creatures')]; books = db.listAll('creatureBooks'); Object.assign(bookName, Object.fromEntries(books.map((b) => [b.id, b.name]))); Object.assign(bookGroup, Object.fromEntries(books.map((b) => [b.id, b.group]))); bookOpts(); changed(); };
+  $$('[data-bgame]', m.body).forEach((b) => (b.onclick = async () => {
+    const g = b.dataset.bgame;
+    if (g !== 'pf') { try { await db.useStarfinder(); } catch (e) { toast('Starfinder creatures need a connection the first time.', 'error'); return; } }
+    bf.game = g;
+    $$('[data-bgame]', m.body).forEach((x) => x.classList.toggle('on', x === b));
+    refresh();
+  }));
   const qi = $('.best-q', m.body);
   // After saving a new one: show it, opened, under My creatures.
   const showMine = (id, d) => {
@@ -1233,6 +1263,7 @@ function wireParty() {
 const colScroll = () => $$('.gm-col').map((el) => el.scrollTop);
 const stacked = () => !window.matchMedia('(min-width: 1000px)').matches;
 async function render() {
+  await knowCreatures(enc.list.map((x) => x.slug));
   const c = enc.list.find((x) => x.id === enc.sel) || (enc.combat ? null : enc.list[0]) || enc.list[0] || null;
   if (c) enc.sel = c.id;
   const sb = c ? await statblock(c.slug) : null;

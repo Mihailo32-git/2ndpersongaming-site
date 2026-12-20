@@ -353,9 +353,13 @@ export class Engine {
     if ((build.inventory || []).some((it) => it.equipped && db.get(it.ref)?.type === 'shield')) o.add('self:shield:equipped');
     if (ch.class) o.add('class:' + ch.class.slug);
     if (ch.ancestry) { o.add('ancestry:' + ch.ancestry.slug); ch.ancestryTraits.add(ch.ancestry.slug); for (const t of ch.ancestry.traits) { ch.traits.add(t); o.add('self:trait:' + t); } }
+    // Starfinder's version of a Pathfinder ancestry (android-sf): its feats and rules use the ancestry's own trait (android).
+    if (ch.ancestry && ch.ancestry.sys === 'sf' && /-sf$/.test(ch.ancestry.slug)) { const base = ch.ancestry.slug.slice(0, -3); o.add('ancestry:' + base); o.add('self:ancestry:' + base); ch.ancestryTraits.add(base); }
     if (ch.ancestry?.vision === 'low-light-vision') o.add('self:low-light-vision:from-ancestry');
     if (ch.ancestry) o.add('self:ancestry:' + ch.ancestry.slug);
     if (ch.heritage) { o.add('heritage:' + ch.heritage.slug); o.add('self:heritage:' + ch.heritage.slug); for (const t of ch.heritage.traits) { ch.ancestryTraits.add(t); ch.traits.add(t); o.add('self:trait:' + t); } }
+    // A versatile heritage that isn't tied to an ancestry (Starfinder's Xenometric Android): its own feats carry its slug as a trait.
+    if (ch.heritage && !ch.heritage.ancestry && ch.heritage.sys === 'sf') ch.ancestryTraits.add(ch.heritage.slug);
     if (ch.background) o.add('background:' + ch.background.slug);
 
     if (ch.ancestry) {
