@@ -513,7 +513,7 @@ function TABS() {
     { id: 'skills', label: 'Skills', phone: true }, // phones only: the Skills column sits beside the tabs on wider screens
     ...(hasAlchemy(ch) ? [{ id: 'alchemy', label: 'Alchemy' }] : []),
     ...(ch.spellcasting.any ? [{ id: 'spells', label: 'Spells' }] : []),
-    { id: 'feats', label: 'Feats' },
+    { id: 'feats', label: 'Feats & features' },
     { id: 'equipment', label: 'Equipment' },
     { id: 'inventory', label: 'Inventory' },
     { id: 'companions', label: 'Companions' },
@@ -789,16 +789,72 @@ function wireFeatFavs(el) {
   }));
 }
 
+// ---- Class, subclass, ancestry and background features: what the character has, by level, with a line on each, and
+// what the class brings next.
+const FEATURE_KIND = { classfeatures: 'Class feature', ancestryfeatures: 'Ancestry feature', heritages: 'Heritage', ancestries: 'Ancestry', backgrounds: 'Background', deities: 'Deity' };
+const featLvl = (i) => (typeof i.lvl === 'number' ? i.lvl : i.rec.level || 0);
+const byFeatLvl = (a, b) => featLvl(a) - featLvl(b) || a.rec.name.localeCompare(b.rec.name);
+const featureRow = (i, depth = 0, kind = '') => `<div class="entry cf-row ${depth ? 'cf-child' : ''}" style="${depth > 1 ? `margin-left:${(depth - 1) * 18}px` : ''}"><span class="lvl">${featLvl(i) || ''}</span><div class="grow">
+  <span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span>${kind ? ` <span class="muted tiny">${esc(kind)}</span>` : ''}${featSelText(i.key)}
+  <div class="cf-sum muted small" data-sum="${esc(i.ref)}"></div></div></div>`;
+function featuresHtml() {
+  const items = ch.items.filter((i) => FEATURE_KIND[i.pack]);
+  const cfs = items.filter((i) => i.pack === 'classfeatures');
+  // Features the class gives directly ("cf:conscious-mind"), each with what its choice brought under it (the mind, gate,
+  // bloodline… and what those grant in turn).
+  const roots = cfs.filter((i) => i.key.startsWith('cf:') && !i.key.includes('>')).sort(byFeatLvl);
+  const tree = (root) => {
+    const kids = cfs.filter((i) => i.key.startsWith(root.key + '>')).sort(byFeatLvl);
+    return featureRow(root) + kids.map((k) => featureRow(k, k.key.split('>').length - 1)).join('');
+  };
+  const other = cfs.filter((i) => !(i.key.startsWith('cf:'))).sort(byFeatLvl);
+  const anc = items.filter((i) => i.pack !== 'classfeatures').sort((a, b) => Object.keys(FEATURE_KIND).indexOf(b.pack) - Object.keys(FEATURE_KIND).indexOf(a.pack) || byFeatLvl(a, b));
+  // Coming up: the class's features at the next two levels that have any.
+  const later = (ch.class?.items || []).filter((x) => x.level > ch.level);
+  const lvls = [...new Set(later.map((x) => x.level))].sort((a, b) => a - b).slice(0, 2);
+  const next = later.filter((x) => lvls.includes(x.level)).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  return `<h3 class="sub-head">Class features${ch.class ? ` <span class="muted small">${esc(ch.class.name)}</span>` : ''}</h3>
+    ${roots.map(tree).join('') || '<p class="muted small">Choose a class in the builder.</p>'}
+    ${next.length ? `<h3 class="sub-head">Coming up</h3>${next.map((x) => `<div class="entry cf-row cf-next"><span class="lvl">${x.level}</span><div class="grow"><span class="name" data-show="${esc(x.ref)}">${esc(x.name)}</span>
+      <div class="cf-sum muted small" data-sum="${esc(x.ref)}"></div></div></div>`).join('')}` : ''}
+    ${other.length ? `<h3 class="sub-head">From feats &amp; archetypes</h3>${other.map((i) => featureRow(i, 0, i.source ? 'from ' + i.source : '')).join('')}` : ''}
+    <h3 class="sub-head">Ancestry &amp; background</h3>${anc.map((i) => featureRow(i, 0, FEATURE_KIND[i.pack])).join('')}`;
+}
+/** A line on each feature: the first sentence of its text (loaded after the tab draws). */
+function fillFeatureSummaries(el) {
+  for (const n of $$('[data-sum]', el)) {
+    db.text(n.dataset.sum).then((html) => {
+      // A feature several classes share (Expert Spellcaster, Weapon Expertise) has a paragraph per class, led by the class
+      // names in bold: use this character's.
+      let h = String(html || '');
+      const cls = ch.class?.name;
+      if (cls) {
+        const mine = [...h.matchAll(/<p>\s*<strong>([^<]+)<\/strong>([\s\S]*?)<\/p>/g)].find((m) => m[1].split(/,\s*|\s+and\s+/).map((x) => x.trim()).includes(cls));
+        if (mine) h = mine[2];
+        else if (/^\s*<p>\s*<strong>[A-Z][a-z]+(?:,\s*[A-Z][a-z]+)*<\/strong>/.test(h)) h = h.replace(/^\s*<p>\s*<strong>[^<]+<\/strong>/, '<p>');
+      }
+      // Tables (a gate's junction options) aren't a summary: the text around them is, if there is any.
+      const plain = (x) => x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      let t = plain(h.replace(/<table[\s\S]*?<\/table>/g, ' '));
+      if (t.length < 20) t = plain(h.replace(/<th[\s\S]*?<\/th>/g, ' '));
+      const first = (t.match(/^.{20,}?[.!?](?=\s|$)/) || [t])[0];
+      n.textContent = first.length > 170 ? first.slice(0, 165).replace(/\s+\S*$/, '') + '…' : first;
+    }).catch(() => {});
+  }
+}
+
 TAB_RENDER.feats = (el) => {
   const group = (f) => (!f.slot ? 'Other feats' : { ancestry: 'Ancestry feats', class: 'Class feats', archetype: 'Archetype feats', skill: 'Skill feats', general: 'General feats' }[f.slot.type]);
   const groups = {};
   for (const f of ch.feats) (groups[group(f)] = groups[group(f)] || []).push(f);
   const order = ['Ancestry feats', 'Class feats', 'Archetype feats', 'Skill feats', 'General feats', 'Other feats'];
   const feats = order.filter((g) => groups[g]).map((g) => `<h3 class="sub-head">${g}</h3>${groups[g].sort(featBySlot).map(featEntry).join('')}`).join('');
-  const feats2 = ch.items.filter((i) => ['classfeatures', 'ancestryfeatures', 'heritages', 'ancestries', 'backgrounds', 'deities'].includes(i.pack));
-  el.innerHTML = `<div class="grid2"><div>${feats || '<p class="muted">No feats yet.</p>'}</div>
-    <div><h3 class="sub-head">Ancestry, background &amp; class features</h3>${feats2.map((i) => `<div class="entry"><span class="lvl">${i.rec.level || ''}</span><div class="grow"><span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span> <span class="muted tiny">${esc({ classfeatures: 'Class feature', ancestryfeatures: 'Ancestry feature', heritages: 'Heritage', ancestries: 'Ancestry', backgrounds: 'Background', deities: 'Deity' }[i.pack])}</span>${featSelText(i.key)}</div></div>`).join('')}</div></div>`;
+  el.innerHTML = `<div class="feat-jump no-print"><button type="button" class="chip-btn" data-jump="feat-col">Feats</button><button type="button" class="chip-btn" data-jump="cf-col">Class features</button></div>
+    <div class="grid2"><div id="feat-col">${feats || '<p class="muted">No feats yet.</p>'}</div>
+    <div id="cf-col">${featuresHtml()}</div></div>`;
   wireFeatFavs(el);
+  $$('[data-jump]', el).forEach((b) => (b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+  fillFeatureSummaries(el);
 };
 
 // ------------------------------------------------------------------ spells

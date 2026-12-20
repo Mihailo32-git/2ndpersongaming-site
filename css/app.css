@@ -2229,3 +2229,10 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .upg-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--glass-line); border-radius: 10px; background: rgba(var(--ov), .03); }
 .upg-row .grow { flex: 1; min-width: 0; }
 .upg-choice { margin: 6px 0 0; max-width: 260px; }
+.cf-row .cf-sum { margin-top: 2px; line-height: 1.35; }
+.cf-row .cf-sum:empty { display: none; }
+.cf-child { border-left: 2px solid var(--accent); padding-left: 10px; margin-left: 4px; }
+.cf-next { opacity: .6; }
+.feat-jump { display: none; gap: 6px; margin-bottom: 10px; }
+@media (max-width: 900px) { .feat-jump { display: flex; } }
+#cf-col, #feat-col { scroll-margin-top: 80px; }
