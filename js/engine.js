@@ -9,7 +9,7 @@ import { ATTRS, SAVES, skillsFor, gameOf, ownedSlugsOf, rankBonus, stackMods, ca
 import { test, itemOptions } from './predicate.js';
 import { evaluate } from './expr.js';
 import { checkAll } from './prereq.js';
-import { refOf } from './data.js';
+import { refOf, kineticGear } from './data.js';
 import { CASTERS, buildSpellcasting } from './casting.js';
 import { runeSlots, runeKind, runeRef } from './runes.js';
 
@@ -93,6 +93,8 @@ class UnionSet {
 // Rules a worn item may add to the character (no choices, nothing that changes proficiency).
 const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness'];
 // Conditions whose numbers the engine works out itself (_conditionMods).
+// Kineticist impulses that make armor: the feat, and the armor it makes (data.js SYNTH, kineticGear for its level).
+const KINETIC_ARMOR = [{ feat: 'metal-carapace', ref: '@equipment/kinetic-metal-carapace' }, { feat: 'armor-in-earth', ref: '@equipment/kinetic-armor-in-earth' }];
 const SHEET_CONDITIONS = ['frightened', 'sickened', 'clumsy', 'enfeebled', 'drained', 'stupefied', 'off-guard', 'fatigued', 'prone', 'encumbered'];
 // Conditions that bring others with them (their GrantItem rules; used if the conditions data isn't loaded).
 const IMPLIED_CONDITIONS = { paralyzed: ['off-guard'], grabbed: ['off-guard', 'immobilized'], restrained: ['off-guard', 'immobilized'], prone: ['off-guard'],
@@ -1233,8 +1235,20 @@ export class Engine {
     // Starfinder gear at a grade: its tracking, extra dice, armor bonus or resilient bonus go in the rune fields.
     const inv = (ch.build.inventory || []).map((it) => { const rec = db.get(it.ref); return { ...it, rec, ...(isGraded(rec) ? gradeStats(it, rec) : null) }; }).filter((x) => x.rec);
     ch.inventory = inv;
-    const armor = inv.find((x) => x.rec.type === 'armor' && x.equipped) || null;
-    const shield = inv.find((x) => x.rec.type === 'shield' && x.equipped) || null;
+    let armor = inv.find((x) => x.rec.type === 'armor' && x.equipped) || null;
+    let shield = inv.find((x) => x.rec.type === 'shield' && x.equipped) || null;
+    // Kineticist impulses that make armor (Metal Carapace, Armor in Earth): worn from the sheet (state.kineticArmor) in
+    // place of your armor, whose potency and resilient runes carry over; Metal Carapace's rusty shield (state.kineticShield).
+    ch.kineticArmor = KINETIC_ARMOR.filter((k) => ch.options.has('feat:' + k.feat)).map((k) => ({ ...k, rec: kineticGear(db.get(k.ref), L) })).filter((k) => k.rec);
+    const kWorn = state.kineticArmor && ch.kineticArmor.find((k) => k.feat === state.kineticArmor);
+    if (kWorn) {
+      armor = { id: 'kinetic:' + kWorn.feat, ref: kWorn.ref, qty: 1, equipped: true, kinetic: true, rec: kWorn.rec, suppressed: armor,
+        potency: armor ? (armor.potency || armor.rec.runes?.potency || 0) : 0, resilient: armor ? (armor.resilient || armor.rec.runes?.resilient || 0) : 0, resilientLabel: armor?.resilientLabel };
+      if (kWorn.feat === 'metal-carapace' && state.kineticShield) {
+        const sr = kineticGear(db.get('@equipment/kinetic-rusty-shield'), L);
+        if (sr) shield = { id: 'kinetic:rusty-shield', ref: '@equipment/kinetic-rusty-shield', qty: 1, equipped: true, kinetic: true, rec: sr };
+      }
+    }
     ch.armor = armor; ch.shield = shield;
     const armorStrOk = !armor || A.str >= (armor.rec.str || 0);
 
@@ -1248,7 +1262,8 @@ export class Engine {
     // AC
     {
       const cat = armor ? armor.rec.cat : 'unarmored';
-      const rank = R.defenses[cat] || 0;
+      // Impulse armor uses your highest armor proficiency.
+      const rank = armor?.kinetic ? Math.max(...['unarmored', 'light', 'medium', 'heavy'].map((k) => R.defenses[k] || 0)) : R.defenses[cat] || 0;
       let dexCap = armor?.rec.dexCap ?? 99;
       for (const { r, inst } of ch.rules) {
         if (r.key !== 'DexterityModifierCap' || (r.predicate && !test(this._subst(r.predicate, ch, inst), new Set([...ch.options, ...(ch.stateOptions || [])])))) continue;
@@ -1438,6 +1453,8 @@ export class Engine {
       }).filter(Boolean)
       // The same resistance (or weakness) twice doesn't stack: only the highest counts (Mental Buffer: half your
       // level, or your level while your psyche is unleashed).
+      // Armor in Earth grants its armor specialization effect: plate, resistance to slashing of 1 + its potency.
+      .concat(armor?.kinetic && armor.rec.slug === 'kinetic-armor-in-earth' ? [{ kind: 'Resistance', type: 'slashing', value: 1 + (armor.potency || 0), source: 'Armor in Earth (plate specialization)', except: [] }] : [])
       .filter((d, i, all) => !all.some((o, j) => j !== i && o.kind === d.kind && o.type === d.type && ((Number(o.value) || 0) > (Number(d.value) || 0) || ((Number(o.value) || 0) === (Number(d.value) || 0) && j < i))));
     // Languages
     const langs = new Set([...(ch.ancestry?.languages || []), ...ch.grantedLanguages]);
@@ -1471,6 +1488,7 @@ export class Engine {
     // Bulk
     let bulk = 0;
     for (const it of inv) bulk += (Number(it.rec.bulk) || 0) * (it.qty || 1) / (it.rec.per > 1 ? it.rec.per : 1);
+    if (armor?.kinetic) bulk += Number(armor.rec.bulk) || 0; // impulse armor you're wearing
     ch.bulk = { total: Math.round(bulk * 10) / 10, encumbered: 5 + A.str, max: 10 + A.str };
     // Items for display
     ch.features = ch.items.filter((i) => i.pack === 'classfeatures' || i.pack === 'ancestryfeatures');
@@ -1486,7 +1504,7 @@ export class Engine {
       const rec = db.get('@feats/' + slug);
       if (rec && n > (rec.max ?? 1)) ch.warnings.push(`${rec.name} is taken ${n} times (allowed ${rec.max ?? 1})`);
     }
-    if (armor && !(R.defenses[armor.rec.cat] > 0)) ch.warnings.push(`Not trained in ${armor.rec.cat} armor — no proficiency bonus to AC while wearing ${armor.rec.name}`);
+    if (armor && !armor.kinetic && !(R.defenses[armor.rec.cat] > 0)) ch.warnings.push(`Not trained in ${armor.rec.cat} armor — no proficiency bonus to AC while wearing ${armor.rec.name}`);
     // Dedications taken too soon after the last one (an import, or one picked before an earlier level was filled in).
     const inBuild = Object.fromEntries(Object.entries(ch.build.feats || {}).filter(([id]) => Number(id.split('-').pop()) <= L));
     ch.dedicationProblems = this._dedicationIssues(inBuild).map((i) => ({ ...i, text: `${i.name} (level ${i.level}): take two more ${i.prevName} feats first — you have ${i.have}` }));

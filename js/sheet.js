@@ -1650,6 +1650,22 @@ TAB_RENDER.equipment = (el) => {
   const armorSlot = armor.length
     ? armor.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('armor')}<span>No armor. ${gear.some((x) => x.k.slot === 'armor') ? 'Wear one from your gear.' : 'Unarmored.'}</span></div>`;
+  // Kineticist impulse armor (Metal Carapace, Armor in Earth): worn in place of your armor while the impulse lasts.
+  const kWorn = ch.armor?.kinetic ? ch.armor : null;
+  const kinRows = (ch.kineticArmor || []).map((k) => {
+    const on = state.kineticArmor === k.feat, r = k.rec;
+    const stats = [titleCase(r.cat), `AC +${r.ac}${on && kWorn.potency ? ` (+${kWorn.potency} rune)` : ''}`, `Dex cap ${r.dexCap}`, r.checkPen ? `check ${r.checkPen}` : '', r.speedPen ? `speed ${r.speedPen} ft` : '', `Str ${r.str}`, (r.traits || []).join(', '), 'your best armor proficiency'].filter(Boolean).join(' · ');
+    let row = `<div class="inv-item kin-item ${on ? 'on' : ''}" data-row-show="${esc(k.ref)}">${invIcon('armor')}<div class="inv-main"><div class="inv-name">${esc(r.name)} <span class="badge">impulse</span>${on ? ' <span class="badge accent">worn</span>' : ''}</div><div class="inv-sub">${esc(stats)}</div></div>
+      <div class="inv-acts no-print">${readOnly ? '' : eqBtn('data-kinwear', k.feat, on ? 'Dismiss' : 'Wear', on ? '' : 'primary')}</div></div>`;
+    if (on && k.feat === 'metal-carapace') {
+      const sh = ch.shield?.kinetic ? ch.shield.rec : null;
+      const hard = sh ? sh.hardness : 5 + Math.max(0, Math.floor((ch.level - 1) / 3)), hp = sh ? sh.hp : 20 + 4 * Math.max(0, Math.floor((ch.level - 1) / 3));
+      row += `<div class="inv-item kin-item ${sh ? 'on' : ''}" data-row-show="@equipment/kinetic-rusty-shield">${invIcon('weapon')}<div class="inv-main"><div class="inv-name">Rusty Steel Shield <span class="badge">impulse</span>${sh ? ' <span class="badge accent">in hand</span>' : ''}</div>
+        <div class="inv-sub">+2 AC raised · Hardness ${hard} · HP ${hp} (BT ${Math.floor(hp / 2)}) · Shield Block without the feat · its hand stays free for impulses</div></div>
+        <div class="inv-acts no-print">${readOnly ? '' : eqBtn('data-kinshield', 'rusty', sh ? 'Drop' : 'Make shield', sh ? '' : 'primary')}</div></div>`;
+    }
+    return row;
+  }).join('');
   const heldRows = held.length
     ? held.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('weapon')}<span>Empty hands. Wield a weapon, shield or staff from your gear.</span></div>`;
@@ -1686,7 +1702,8 @@ TAB_RENDER.equipment = (el) => {
       : `<div class="notice warn-note row between"><span>Over your Bulk limit (${ch.bulk.encumbered}): you're Encumbered.</span>${readOnly ? '' : '<button type="button" class="btn small no-print" id="addEncumbered">Apply Encumbered</button>'}</div>`) : ''}
     <div class="inv-grid">
       <section class="inv-eq" aria-label="Equipped">
-        <h3 class="inv-h">Armor</h3>${armorSlot}
+        <h3 class="inv-h">Armor</h3>${kWorn && kWorn.suppressed ? `<p class="muted small kin-note">Suppressed while you wear ${esc(kWorn.rec.name)}: its potency and resilient runes carry over to it.</p>` : ''}${armorSlot}
+        ${kinRows ? `<h3 class="inv-h">Impulse armor</h3>${kinRows}` : ''}
         <h3 class="inv-h">Wielded <span class="inv-hands" aria-label="${hands} of 2 hands used">${[1, 2].map((i) => `<i class="${hands >= i ? 'on' : ''} ${hands > 2 ? 'over' : ''}"></i>`).join('')}</span></h3>${heldRows}
         ${hands > 2 ? '<p class="bad small">You only have two hands: stow something.</p>' : ''}
         <h3 class="inv-h">Worn</h3>${wornRows}
@@ -1710,6 +1727,21 @@ TAB_RENDER.equipment = (el) => {
 function wireItems(el) {
   wireItemFavs(el);
   if (readOnly) return;
+  // Impulse armor: wear or dismiss it; Metal Carapace's rusty shield, made in a free hand or dropped.
+  $$('[data-kinwear]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const f = b.dataset.kinwear, on = state.kineticArmor === f;
+    state.kineticArmor = on ? null : f;
+    if (state.kineticShield) { state.kineticShield = false; state.shieldRaised = false; }
+    change();
+    toast(on ? 'Impulse armor dismissed' : `Wearing ${ch.armor?.rec?.name || 'impulse armor'}`, 'ok');
+  }));
+  $$('[data-kinshield]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    state.kineticShield = !state.kineticShield;
+    if (!state.kineticShield) state.shieldRaised = false;
+    change();
+  }));
   const find = (id) => build.inventory.find((x) => x.id === id);
   const commit = () => { saveBuild(); change(); };
   const held = ch.inventory.map((it) => ({ it, k: invKind(it.rec) })).filter((x) => x.k.slot === 'hands' && x.it.equipped);

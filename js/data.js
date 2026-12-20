@@ -182,8 +182,25 @@ export class DB {
 const SYNTH = {
   equipment: [{ slug: 'personal-relic', name: 'Personal Relic', type: 'equipment', level: 1, price: null, bulk: 'L', rarity: 'unique', traits: ['magical', 'relic'],
     usage: 'held-in-one-hand', _synth: true, src: '2nd Person Gaming', lic: '',
-    html: '<p>A relic of your own: an heirloom, a holy symbol, a blade from a fallen friend. It grows with you, gaining gifts from up to two aspects as you level: a minor gift at 1st and 5th level, a major gift at 9th and 13th, and a grand gift at 17th.</p><p>Name it and choose its gifts with <b>Edit relic</b> in your Equipment. Gifts you activate appear among your Items actions.</p>' }],
+    html: '<p>A relic of your own: an heirloom, a holy symbol, a blade from a fallen friend. It grows with you, gaining gifts from up to two aspects as you level: a minor gift at 1st and 5th level, a major gift at 9th and 13th, and a grand gift at 17th.</p><p>Name it and choose its gifts with <b>Edit relic</b> in your Equipment. Gifts you activate appear among your Items actions.</p>' },
+    // Armor a kineticist's impulse makes (kinetic: the feat). Never sold: worn from the sheet's Equipment while the impulse lasts.
+    { slug: 'kinetic-metal-carapace', name: 'Metal Carapace', type: 'armor', kinetic: 'metal-carapace', level: 1, price: null, bulk: 2, cat: 'medium', group: 'plate',
+      runes: { potency: 0, property: [], resilient: 0 }, ac: 3, dexCap: 2, str: 2, checkPen: -2, speedPen: -5, traits: ['noisy'], rarity: 'common', _synth: true, src: 'Metal Carapace impulse', lic: '',
+      html: '<p>Armor made by the <b>Metal Carapace</b> impulse: medium armor that uses your highest armor proficiency. Your own armor\'s bonuses and magic are suppressed; its potency and resilient runes carry over to the carapace.</p><p>It lasts 10 minutes, and shatters if a critical hit damages you. Wear it, and take its rusty steel shield, from <b>Impulse armor</b> in your Equipment.</p>' },
+    { slug: 'kinetic-armor-in-earth', name: 'Armor in Earth', type: 'armor', kinetic: 'armor-in-earth', level: 1, price: null, bulk: 1, cat: 'medium', group: 'plate',
+      runes: { potency: 0, property: [], resilient: 0 }, ac: 4, dexCap: 1, str: 3, checkPen: -2, speedPen: -10, traits: [], rarity: 'common', _synth: true, src: 'Armor in Earth impulse', lic: '',
+      html: '<p>Stone armor made by the <b>Armor in Earth</b> impulse: medium armor that uses your highest armor proficiency, with its armor specialization effect (plate: resistance to slashing). From 3rd level it is heavy armor with AC +5 and the bulwark trait.</p><p>Your own armor\'s bonuses and magic are suppressed; its potency and resilient runes carry over. It lasts 10 minutes. Wear it from <b>Impulse armor</b> in your Equipment.</p>' },
+    { slug: 'kinetic-rusty-shield', name: 'Rusty Steel Shield', type: 'shield', kinetic: 'metal-carapace', level: 1, price: null, bulk: 0, ac: 2, shieldAc: 2, hardness: 5, hp: 20,
+      runes: { reinforcing: 0 }, traits: [], rarity: 'common', _synth: true, src: 'Metal Carapace impulse', lic: '',
+      html: '<p>The steel shield <b>Metal Carapace</b> can make in a free hand. You can Shield Block with it even without the feat, and its hand still counts as free for impulses. It crumbles if it breaks or leaves your grasp. Every 3 levels after 1st its Hardness rises by 1 and its HP by 4.</p>' }],
 };
+/** A kineticist impulse's armor or shield at a character level (Armor in Earth turns heavy at 3rd; the rusty shield toughens every 3 levels). */
+export function kineticGear(rec, level) {
+  if (!rec || !rec.kinetic) return rec;
+  if (rec.slug === 'kinetic-armor-in-earth' && level >= 3) return { ...rec, cat: 'heavy', ac: 5, traits: ['bulwark'] };
+  if (rec.slug === 'kinetic-rusty-shield') { const n = Math.max(0, Math.floor((level - 1) / 3)); return { ...rec, hardness: 5 + n, hp: 20 + 4 * n }; }
+  return rec;
+}
 
 export function refOf(rec) {
   return rec ? '@' + rec._pack + '/' + rec.slug : null;

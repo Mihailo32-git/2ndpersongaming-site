@@ -2222,3 +2222,5 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .gm-cchip.implied { border-style: dashed; background: transparent; opacity: .85; }
 .gm-cchip.implied .gm-cchip-via { color: var(--muted); font-size: 11px; margin-left: 4px; }
 .game-opt:disabled { opacity: .45; cursor: default; } .game-opt:disabled:hover { border-color: var(--glass-line); }
+.kin-item.on { box-shadow: inset 3px 0 0 var(--accent); }
+.kin-note { margin: 0 0 6px; }
