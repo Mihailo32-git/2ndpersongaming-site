@@ -1808,6 +1808,9 @@ export class Engine {
       const extras = {};
       for (const m of ds.used) {
         if (m.damageType && dmgType && m.damageType !== dmgType) extras[m.damageType] = (extras[m.damageType] || 0) + m.value;
+        // Precision damage shows on its own (Slinger's Precision: "+ 2 precision"), like precision dice do, since some
+        // creatures ignore it.
+        else if (m.category === 'precision' && m.value > 0) { extras.precision = (extras.precision || 0) + m.value; if (m.label && !dmgParts.includes(m.label)) dmgParts.push(m.label); }
         else { dmgMod += m.value; if (m.label && !dmgParts.includes(m.label)) dmgParts.push(m.label); }
       }
       const splashBonus = stackMods(dm.mods.filter((m) => m.category === 'splash')).total;
