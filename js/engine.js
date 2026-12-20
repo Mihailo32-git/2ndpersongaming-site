@@ -585,7 +585,9 @@ export class Engine {
       const isEffect = inst.key.startsWith('effect:');
       // An effect from an item you used offers the choice for that item ("parent:origin:item:slug:bravos-brew-greater").
       const origin = isEffect ? ch.effectOrigin?.[inst.key] : null;
-      const tmp = origin ? ['parent:origin:item', 'parent:origin:item:slug:' + origin].filter((o) => !ch.options.has(o)) : [];
+      // The level the choosing item came at, as Foundry's filters ask for it ({lte: ["item:level", "parent:granter:level"]}: a
+      // kineticist gate's impulse feat is one of the gate's level or lower; a gate opened at 5th offers up to 5th-level ones).
+      const tmp = [...(origin ? ['parent:origin:item', 'parent:origin:item:slug:' + origin] : []), 'parent:level:' + inst.lvl, 'parent:granter:level:' + inst.lvl].filter((o) => !ch.options.has(o));
       tmp.forEach((o) => ch.options.add(o));
       const opts = this._choiceOptions(ch, r, inst);
       tmp.forEach((o) => ch.options.delete(o));
