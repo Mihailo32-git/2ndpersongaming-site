@@ -1239,6 +1239,16 @@ export class Engine {
         if (on) ch.stateOptions.push(OG);
       }
     }
+    // A Bipod installed in a weapon you wield: "deployed" is a switch above the Strikes (no kickback penalty while it is).
+    for (const it of ch.build.inventory || []) {
+      const rec = it.in && db.get(it.ref);
+      if (!rec || !/^bipod/.test(rec.slug)) continue;
+      const host = (ch.build.inventory || []).find((h) => h.id === it.in);
+      if (!host || !host.equipped) continue;
+      const opt = `${host.id}-bipod`, on = !!(state.toggles || {})[opt];
+      ch.toggles.push({ option: opt, label: `Bipod deployed (${db.get(host.ref)?.name || 'weapon'})`, source: rec.name, subs: [], on });
+      if (on) ch.stateOptions.push(opt);
+    }
     const cond = this._conditionMods(condAll);
     // Situational modifiers the player ticked on the sheet (state.situational[stat] = [note ids]) count as applied.
     const ticked = state.situational || {};
@@ -1525,6 +1535,11 @@ export class Engine {
     // Items for display
     ch.features = ch.items.filter((i) => i.pack === 'classfeatures' || i.pack === 'ancestryfeatures');
     ch.actions = ch.items.filter((i) => i.pack === 'actions');
+    // Metal Carapace's rusty shield: you can Shield Block with it even without the feat.
+    if (ch.shield?.kinetic && !ch.items.some((i) => i.rec?.slug === 'shield-block')) {
+      const sb = this.db.get('@feats/shield-block');
+      if (sb) ch.actions.push({ rec: sb, source: 'Metal Carapace', pack: 'feats' });
+    }
     ch.itemActions = this._itemActions(ch);
     ch.pending = ch.choices.filter((c) => c.value === null && !c.key.startsWith('effect:'));
     ch.ownedSlugs = ownedSlugsOf(ch.items);
@@ -1734,6 +1749,16 @@ export class Engine {
       const notes = am.notes.filter((n) => !onlyItem(n));
       if (potency) mods.push({ label: item?.potencyLabel || 'Potency rune', value: potency, type: 'item' });
       if (rec.bonusAtk) mods.push({ label: 'Item bonus', value: rec.bonusAtk, type: 'item' }); // alchemical bombs (+1 moderate, +2 greater…)
+      // Kickback: a –2 circumstance penalty to hit unless your Strength modifier is +2 or more (a deployed Bipod switches
+      // it off), and 1 more damage (below).
+      const kickback = traits.includes('kickback');
+      if (kickback && A.str < 2) {
+        const kOpts = new Set([...ch.options, ...(ch.stateOptions || []), ...wOpts]);
+        const off = ch.rules.some(({ r: a, inst }) => a.key === 'AdjustModifier' && a.slug === 'kickback' && a.suppress
+          && [].concat(this._subst(a.selector, ch, inst) || [], a.selectors || []).some((x) => atkSel.includes(x))
+          && (!a.predicate || test(this._subst(a.predicate, ch, inst), kOpts)));
+        if (!off) mods.push({ label: 'Kickback', value: -2, type: 'circumstance', slug: 'kickback' });
+      }
       const s = profAdjust(stackMods(mods), rankBonus(rank, L));
       const attack = A[attr] + rankBonus(rank, L) + s.total;
       const agile = traits.includes('agile');
@@ -1743,6 +1768,7 @@ export class Engine {
       if (!ranged || (thrown && !traits.includes('bomb'))) { if (A.str) { dmgMod += A.str; dmgParts.push('Str'); } }
       else if (traits.includes('propulsive') && A.str > 0) { dmgMod += Math.floor(A.str / 2); dmgParts.push('½ Str'); }
       if (spec[rank] && !traits.includes('bomb')) { dmgMod += spec[rank]; dmgParts.push('Weapon spec.'); }
+      if (kickback) { dmgMod += 1; dmgParts.push('Kickback'); }
       const isAlchBomb = traits.includes('bomb') && traits.includes('alchemical');
       const uwd = traits.includes('unarmed') ? 'unarmed' : 'weapon';
       const dSel = [item?.id && `${item.id}-damage`, item?.id && `${item.id}-${mr}-damage`, `${rec.slug}-damage`, `${rec.slug}-${mr}-damage`,

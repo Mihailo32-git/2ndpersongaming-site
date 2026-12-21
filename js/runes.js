@@ -18,6 +18,8 @@ export function runeKind(rec) {
   if (!rec) return null;
   // Starfinder gear (tech and analog weapons and armor) takes a grade, not runes; its Grade window opens instead.
   if ((rec.grade || rec.sys === 'sf') && (rec.type === 'weapon' || rec.type === 'armor' || rec.type === 'shield')) return 'grade';
+  // A datapad takes upgrades (Consecrated Keycaps): the same window, for its upgrades.
+  if (rec.sys === 'sf' && /^datapad/.test(rec.slug || '')) return 'grade';
   if (rec.type === 'weapon' && !(rec.traits || []).includes('consumable') && rec.group !== 'bomb') return 'weapon';
   if (rec.type === 'armor') return 'armor';
   return null;

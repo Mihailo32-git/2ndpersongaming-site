@@ -53,8 +53,10 @@ export const gradeLevel = (rec, grade) => Math.max(rec?.level || 0, gradeTable(r
 export function gradeSummary(rec, grade) {
   const t = gradeTable(rec), g = t && t[grade];
   if (!g) return '';
-  if (rec.type === 'weapon') return [g.tracking ? `+${g.tracking} tracking` : '', g.dice > 1 ? `${g.dice} damage dice` : ''].filter(Boolean).join(', ') || 'no bonus';
-  if (rec.type === 'armor') return [g.bonus ? `+${g.bonus} AC` : '', g.resilient ? `+${g.resilient} saves` : ''].filter(Boolean).join(', ') || 'no bonus';
+  const sb = SLOT_BONUS[rec.type] ? SLOT_BONUS[rec.type][GRADES.indexOf(grade)] - SLOT_BONUS[rec.type][Math.max(0, GRADES.indexOf(rec.grade || 'commercial'))] : 0;
+  const slot = sb > 0 ? `+${sb} upgrade slot${sb > 1 ? 's' : ''}` : '';
+  if (rec.type === 'weapon') return [g.tracking ? `+${g.tracking} tracking` : '', g.dice > 1 ? `${g.dice} damage dice` : '', slot].filter(Boolean).join(', ') || 'no bonus';
+  if (rec.type === 'armor') return [g.bonus ? `+${g.bonus} AC` : '', g.resilient ? `+${g.resilient} saves` : '', slot].filter(Boolean).join(', ') || 'no bonus';
   return g.hardness ? `+${g.hardness} Hardness, +${g.hp} HP` : 'no bonus';
 }
 /** The stats an owned item gets from its grade, in the engine's rune fields: potency (to hit / AC), striking (extra
@@ -79,10 +81,11 @@ export function gradeStats(it, rec) {
 // ---------------------------------------------------------------- upgrades
 // Starfinder upgrades (usage "installed-in-a-weapon", "installed-in-armor"…) go into one weapon, armor or shield you own:
 // the upgrade stays in your inventory with in: <that item's id>, and works while that item is equipped.
-/** What an upgrade goes into: 'weapon', 'armor' or 'shield' (null if it isn't an upgrade, or goes elsewhere). */
+/** What an upgrade goes into: 'weapon', 'armor', 'shield' or 'datapad' (null if it isn't an upgrade, or goes elsewhere). */
 export function upgradeHostType(rec) {
   const u = String(rec?.usage || '');
   if (!/^installed/.test(u)) return null;
+  if (/datapad/.test(u)) return 'datapad';
   if (/armor/.test(u)) return 'armor';
   if (/shield/.test(u)) return 'shield';
   if (/weapon|launcher/.test(u)) return 'weapon';
@@ -92,8 +95,30 @@ export function upgradeHostType(rec) {
 export const upgradeNeeds = (rec) => String(rec?.usage || '').replace(/^installed-(?:in|on)-/, '').replace(/-/g, ' ');
 /** The same, but only when it asks more than "a weapon" or "armor" (a weapon sight, a two-handed weapon…). */
 export const upgradeNeedsMore = (rec) => { const n = upgradeNeeds(rec); return /^(a weapon|armor|a shield)$/.test(n) ? '' : n; };
-/** Whether an owned item (weapon, armor, shield) can take upgrades: Starfinder gear does. */
-export const takesUpgrades = (rec) => !!(rec && rec.sys === 'sf' && ['weapon', 'armor', 'shield'].includes(rec.type));
+/** Whether an owned item can take upgrades: Starfinder weapons and armor do (a shield can't, Player Core), and a datapad. */
+export const takesUpgrades = (rec) => !!(rec && rec.sys === 'sf' && (['weapon', 'armor'].includes(rec.type) || hostKind(rec) === 'datapad'));
+/** What kind of host an owned item is for upgrades: its type, or 'datapad'. */
+export const hostKind = (rec) => (rec && /^datapad/.test(rec.slug || '') ? 'datapad' : rec?.type);
+// Upgrade slots: the item's own (its "Upgrades" entry) plus what its grade adds (Player Core: Weapon and Armor Improvements).
+const SLOT_BONUS = { weapon: [0, 0, 1, 1, 2, 2, 3], armor: [0, 1, 1, 2, 2, 3, 3] };
+/** How many upgrades fit in an owned weapon or armor at its grade (null when the item doesn't say). */
+export function upgradeSlots(it, rec) {
+  if (!rec || rec.slots == null || !SLOT_BONUS[rec.type]) return null;
+  const g = GRADES.indexOf(gradeOf(it, rec) || 'commercial');
+  return rec.slots + SLOT_BONUS[rec.type][Math.max(0, g)] - SLOT_BONUS[rec.type][Math.max(0, GRADES.indexOf(rec.grade || 'commercial'))];
+}
+/** Why an upgrade can't go into an item ('' if it can): it needs a kickback weapon, a two-handed weapon… */
+export function upgradeMisfit(rec, hrec) {
+  const u = String(rec?.usage || ''), t = hrec?.traits || [];
+  if (upgradeHostType(rec) !== hostKind(hrec)) return `goes in ${upgradeNeeds(rec)}`;
+  if (/kickback/.test(u) && !t.includes('kickback')) return 'needs a weapon with the kickback trait';
+  if (/two-handed/.test(u) && !/grenade-launcher/.test(u) && !/two-hands/.test(hrec.usage || '')) return 'needs a two-handed weapon';
+  if (/one-handed/.test(u) && /two-hands/.test(hrec.usage || '')) return 'needs a one-handed weapon';
+  if (/uses-projectiles/.test(u) && hrec.ammo?.type !== 'projectile-ammo') return 'needs a weapon that uses projectiles';
+  if (/ranged-weapon/.test(u) && !hrec.range) return 'needs a ranged weapon';
+  if (/exposed/.test(u) && !t.includes('exposed')) return 'needs armor with the exposed trait';
+  return '';
+}
 /** The choices an upgrade asks for (Energy Shielding: which resistance). */
 export const upgradeChoices = (rec) => (rec?.rules || []).filter((r) => r.key === 'ChoiceSet' && Array.isArray(r.choices) && r.flag)
   .map((r) => ({ flag: r.flag, prompt: r.prompt || 'Choose', choices: r.choices.map((c) => ({ value: c.value, label: c.label })) }));
@@ -108,5 +133,6 @@ export function upgradeRules(it, rec, hostId) {
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]));
     return v;
   };
-  return (rec.rules || []).filter((r) => r.key !== 'ChoiceSet' && r.key !== 'AdjustModifier').map(fill).filter((r) => !JSON.stringify(r).includes('{item|'));
+  // AdjustModifier is kept only when it switches a modifier off (a Bipod: no kickback penalty while it's deployed).
+  return (rec.rules || []).filter((r) => r.key !== 'ChoiceSet' && (r.key !== 'AdjustModifier' || r.suppress)).map(fill).filter((r) => !JSON.stringify(r).includes('{item|'));
 }

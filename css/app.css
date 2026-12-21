@@ -2236,3 +2236,18 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .feat-jump { display: none; gap: 6px; margin-bottom: 10px; }
 @media (max-width: 900px) { .feat-jump { display: flex; } }
 #cf-col, #feat-col { scroll-margin-top: 80px; }
+/* Starfinder ammunition: the magazine under a ranged Strike */
+.strike .s-ammo { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.s-ammo .am-what { color: var(--ink2); font-weight: 600; }
+.s-ammo .am-bar { flex: 1 1 60px; max-width: 160px; height: 6px; border-radius: 3px; background: rgba(var(--ov), .1); overflow: hidden; }
+.s-ammo .am-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.s-ammo.empty .am-bar i { background: var(--warn); }
+.s-ammo .am-n { font-family: var(--mono); }
+.s-ammo .am-n b { color: var(--ink); }
+.s-ammo.empty .am-n b { color: var(--warn); }
+.s-ammo .am-acts { display: flex; gap: 6px; margin-left: auto; }
+/* Hazards and vehicles in the GM bestiary and encounter */
+.badge.kind-hazard { background: rgba(240, 180, 76, .16); color: var(--warn); }
+.badge.kind-vehicle { background: var(--accent-soft); color: var(--accent); }
+.best-kind[hidden] { display: none; }
+.sb-hz-desc { margin: 6px 0; }

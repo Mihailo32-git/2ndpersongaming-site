@@ -481,7 +481,13 @@ function openPc(p) {
 }
 
 // ------------------------------------------------------------------ encounter
-function xpOf(c, e = enc) { const pl = partyLevel(e); const lvl = adjLevel(c.level, c.adj); const d = Math.max(-4, Math.min(4, lvl - pl)); return lvl - pl < -4 ? 0 : XP_BY_DIFF[d]; }
+// XP: a simple hazard is worth a fifth of a creature of its level, a complex hazard the same; a vehicle isn't a threat.
+function xpOf(c, e = enc) {
+  if (c.kind === 'vehicle') return 0;
+  const pl = partyLevel(e); const lvl = c.kind ? c.level : adjLevel(c.level, c.adj); const d = Math.max(-4, Math.min(4, lvl - pl));
+  const xp = lvl - pl < -4 ? 0 : XP_BY_DIFF[d];
+  return c.kind === 'hazard' && !c.complex ? xp / 5 : xp;
+}
 function threat(e = enc) {
   const xp = e.list.reduce((a, c) => a + xpOf(c, e), 0);
   const extra = partySize(e) - 4;
@@ -502,9 +508,11 @@ function nextLabel(slug) {
 function addCreature(rec) {
   const tag = nextLabel(rec.slug);
   const c = { id: uid(), slug: rec.slug, name: rec.name, level: rec.level, tag, adj: 'normal', max: rec.hp, hp: rec.hp, temp: 0, ac: rec.ac, per: rec.per ?? 0, conditions: [] };
+  if (rec.kind) { c.kind = rec.kind; if (rec.complex) c.complex = 1; }
   enc.list.push(c); enc.sel = c.id;
-  // Mid-fight: roll its initiative and slot it into the order.
-  if (enc.combat) {
+  // Mid-fight: roll its initiative and slot it into the order (a complex hazard rolls Stealth; simple hazards and
+  // vehicles don't take turns).
+  if (enc.combat && actsInCombat(c)) {
     const r = d20(); const v = r + c.per;
     enc.combat.init[c.id] = v; placeInOrder(c.id);
     toast(`${c.name} ${c.tag} rolled ${v} for initiative (${r} ${signed(c.per)})`);
@@ -545,7 +553,9 @@ function who(key) {
   const c = enc.list.find((x) => x.id === key);
   return c ? { key, cr: c, name: `${c.name} ${c.tag}`, mod: crPer(c) } : null;
 }
-const everyone = () => [...party.map(pcKey), ...enc.list.map((c) => c.id)];
+/** Whether it takes turns: creatures and complex hazards do; simple hazards (they just trigger) and vehicles don't. */
+const actsInCombat = (c) => !(c.kind === 'vehicle' || (c.kind === 'hazard' && !c.complex));
+const everyone = () => [...party.map(pcKey), ...enc.list.filter(actsInCombat).map((c) => c.id)];
 // Ties: the adversary goes first (Player Core), then the higher modifier.
 function before(a, b) {
   const init = enc.combat.init;
@@ -630,11 +640,11 @@ async function openInitiative() {
   const draw = () => {
     const list = everyone().map(who).filter(Boolean);
     m.body.innerHTML = `
-      <p class="muted small" style="margin-top:0">Players roll their own and tell you the result. Creatures roll here: Perception, or Stealth if they were sneaking.</p>
+      <p class="muted small" style="margin-top:0">Players roll their own and tell you the result. Creatures roll here: Perception, or Stealth if they were sneaking. Complex hazards roll Stealth; simple hazards and vehicles don't take turns.</p>
       <div class="row init-tools"><button type="button" class="btn" data-all="cr">🎲 Roll for creatures</button><button type="button" class="btn ghost" data-all="pc">🎲 Roll for the party too</button><button type="button" class="btn ghost" data-clear>Clear</button></div>
       <div class="init-list">${list.map((x) => `<div class="init-row ${x.pc ? 'pc' : ''}">
-        <span class="init-who"><b>${esc(x.name)}</b><span class="muted small">${x.pc ? 'Player character' : 'Creature'}</span></span>
-        ${x.cr && stealthOf(x.cr) != null ? `<select data-how="${esc(x.key)}" aria-label="Initiative skill"><option value="per">Perception ${signed(x.mod)}</option><option value="stealth" ${how[x.key] === 'stealth' ? 'selected' : ''}>Stealth ${signed(stealthOf(x.cr))}</option></select>` : `<span class="init-mod muted small">Perception ${signed(x.mod)}</span>`}
+        <span class="init-who"><b>${esc(x.name)}</b><span class="muted small">${x.pc ? 'Player character' : x.cr.kind ? kindWord(x.cr) : 'Creature'}</span></span>
+        ${x.cr && stealthOf(x.cr) != null ? `<select data-how="${esc(x.key)}" aria-label="Initiative skill"><option value="per">Perception ${signed(x.mod)}</option><option value="stealth" ${how[x.key] === 'stealth' ? 'selected' : ''}>Stealth ${signed(stealthOf(x.cr))}</option></select>` : `<span class="init-mod muted small">${x.cr?.kind === 'hazard' ? 'Stealth' : 'Perception'} ${signed(x.mod)}</span>`}
         <input type="number" inputmode="numeric" class="init-in" data-k="${esc(x.key)}" value="${vals[x.key] ?? ''}" placeholder="–" aria-label="Initiative for ${esc(x.name)}">
         <button type="button" class="btn small" data-roll="${esc(x.key)}" title="Roll d20 ${signed(modOf(x))}">🎲</button>
         <span class="init-res muted small" data-res="${esc(x.key)}"></span>
@@ -742,13 +752,13 @@ function crRow(c) {
   const cb = enc.combat;
   const acR = crStat(crCondMods(c), D_AC), ac = c.ac + adjMod(c.adj) + acR.total;
   const turn = cb && cb.turn === c.id;
-  return `<div class="gm-cr ${enc.sel === c.id ? 'sel' : ''} ${c.hp <= 0 ? 'down' : ''} ${turn ? 'turn' : ''}" data-cr="${c.id}">
+  return `<div class="gm-cr ${enc.sel === c.id ? 'sel' : ''} ${c.max && c.hp <= 0 ? 'down' : ''} ${turn ? 'turn' : ''}" data-cr="${c.id}">
     ${cb ? `<button type="button" class="gm-init" data-init="${esc(c.id)}" title="Initiative (tap to change)">${cb.init[c.id] ?? '–'}</button>` : ''}
     <span class="gm-lvl" title="Level">${adjLevel(c.level, c.adj)}</span>
-    <div class="gm-cr-main"><div class="gm-cr-name">${turn ? '<span class="gm-now">▶</span> ' : ''}<b>${esc(c.name)}</b> <span class="gm-tag">${esc(c.tag)}</span>${c.adj !== 'normal' ? `<span class="badge ${c.adj === 'elite' ? 'elite' : 'weak'}">${c.adj}</span>` : ''}</div>
-      ${bar(c.hp, maxOf(c), c.temp)}
-      <div class="gm-cr-sub"><span class="mono"><b>${c.hp}</b>/${maxOf(c)}${c.temp ? ` <span class="gm-temp">+${c.temp}</span>` : ''}</span><span>AC <b class="${acR.total ? 'cn-low' : ''}" ${acR.total ? `title="${esc(`${ac - acR.total} without conditions · ${acR.used.map((m) => m.label + ': ' + signed(m.value)).join(' · ')}`)}"` : ''}>${ac}</b></span>${condChips(c.conditions)}${c.hp <= 0 ? '<span class="gm-cond bad">Defeated</span>' : ''}</div></div>
-    <div class="gm-cr-acts"><button type="button" class="btn small danger" data-hp="dmg" aria-label="Damage">−</button><button type="button" class="btn small" data-hp="heal" aria-label="Heal">+</button></div>
+    <div class="gm-cr-main"><div class="gm-cr-name">${turn ? '<span class="gm-now">▶</span> ' : ''}<b>${esc(c.name)}</b> <span class="gm-tag">${esc(c.tag)}</span>${c.adj !== 'normal' ? `<span class="badge ${c.adj === 'elite' ? 'elite' : 'weak'}">${c.adj}</span>` : ''}${c.kind ? ` <span class="badge kind-${esc(c.kind)}">${esc(kindWord(c).toLowerCase())}</span>` : ''}</div>
+      ${c.max ? bar(c.hp, maxOf(c), c.temp) : ''}
+      <div class="gm-cr-sub">${c.max ? `<span class="mono"><b>${c.hp}</b>/${maxOf(c)}${c.temp ? ` <span class="gm-temp">+${c.temp}</span>` : ''}</span>` : '<span class="muted">no HP</span>'}${c.ac ? `<span>AC <b class="${acR.total ? 'cn-low' : ''}" ${acR.total ? `title="${esc(`${ac - acR.total} without conditions · ${acR.used.map((m) => m.label + ': ' + signed(m.value)).join(' · ')}`)}"` : ''}>${ac}</b></span>` : ''}${condChips(c.conditions)}${c.max && c.hp <= 0 ? '<span class="gm-cond bad">Defeated</span>' : ''}</div></div>
+    <div class="gm-cr-acts">${c.max ? '<button type="button" class="btn small danger" data-hp="dmg" aria-label="Damage">−</button><button type="button" class="btn small" data-hp="heal" aria-label="Heal">+</button>' : ''}</div>
   </div>`;
 }
 function pcRow(p) {
@@ -869,8 +879,53 @@ function condNum(v, base, r, fmt = signed) {
 
 // ------------------------------------------------------------------ statblock
 const glyph = (a) => (a.type === 'reaction' ? '⟲' : a.type === 'free' ? '◇' : a.type === 'action' ? '◆'.repeat(a.actions || 1) : '');
+/** The HP box at the top of a statblock in the encounter: HP, Damage/Heal/Temp, conditions. */
+function sbHpBlock(c) {
+  return `<div class="sb-hp">
+      ${c.max ? `<div class="gm-big"><b>${c.hp}</b><span>/ ${maxOf(c)} HP</span>${c.temp ? `<span class="gm-temp">+${c.temp} temp</span>` : ''}</div>${bar(c.hp, maxOf(c), c.temp)}` : '<p class="muted small" style="margin:0 0 6px">No Hit Points: it can\'t be damaged that way.</p>'}
+      <div class="row sb-hp-btns">${c.max ? '<button type="button" class="btn danger" data-hp="dmg">Damage</button><button type="button" class="btn" data-hp="heal">Heal</button><button type="button" class="btn" data-hp="temp">Temp</button>' : ''}<button type="button" class="btn ghost" data-addcond>+ Condition</button></div>
+      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x) => condChip(x)).join('')}${crImplied(c).map((x) => `<span class="gm-cchip implied" title="Comes with ${esc(condName(x.via))}"><span class="gm-cchip-n">${esc(condName(x.slug))}</span><span class="gm-cchip-via">· ${esc(condName(x.via).toLowerCase())}</span></span>`).join('')}</div>` : ''}
+    </div>`;
+}
+/** What a bestiary entry is, in words: "Creature 3", "Hazard 3", "Complex hazard 3", "Vehicle 0". */
+const kindWord = (x) => (x.kind === 'hazard' ? (x.complex ? 'Complex hazard' : 'Hazard') : x.kind === 'vehicle' ? 'Vehicle' : 'Creature');
+/** A hazard's or vehicle's statblock (Starfinder GM Core and adventures): no attributes or skills; Stealth and Disable,
+ *  or crew, piloting and collision instead. */
+function hazardHtml(sb, c, preview) {
+  const line = (label, v) => (v ? `<p><b>${label}</b> ${v}</p>` : '');
+  const defs = (list) => (list || []).map((x) => esc(titleCase(x.type)) + (x.value ? ' ' + x.value : '') + (x.except?.length ? ` (except ${esc(x.except.join(', '))})` : '')).join(', ');
+  const abil = (a) => `<div class="sb-abil"><b>${esc(a.name)}</b> ${glyph(a) ? `<span class="glyph">${glyph(a)}</span>` : ''}${a.traits?.length ? ` <span class="muted small">(${esc(a.traits.join(', '))})</span>` : ''}<div class="sb-desc">${a.desc || ''}</div></div>`;
+  const cm = preview ? [] : crCondMods(c);
+  const acR = crStat(cm, D_AC);
+  const saves = Object.entries(sb.saves || {}).map(([k, v]) => `<b>${({ fortitude: 'Fort', reflex: 'Ref', will: 'Will' })[k]}</b> ${signed(v + crStat(cm, saveDomains(k)).total)}`).join(', ');
+  const defLine = [sb.ac ? `<b>AC</b> ${sb.ac + acR.total}` : '', saves].filter(Boolean).join('; ');
+  const hpLine = [sb.hardness != null ? `<b>Hardness</b> ${sb.hardness}` : '', sb.hp ? `<b>HP</b> ${sb.hp}${sb.hpNote ? ' ' + esc(sb.hpNote) : ''}` : '',
+    sb.immunities?.length ? `<b>Immunities</b> ${defs(sb.immunities)}` : '', sb.weaknesses?.length ? `<b>Weaknesses</b> ${defs(sb.weaknesses)}` : '', sb.resistances?.length ? `<b>Resistances</b> ${defs(sb.resistances)}` : ''].filter(Boolean).join('; ');
+  const credits = db.get('@creatures/' + sb.slug)?.sys === 'sf';
+  return `
+    <div class="sb-head"><h2>${esc(sb.name)}${c.tag ? ` <span class="gm-tag">${esc(c.tag)}</span>` : ''}</h2><span class="sb-type">${kindWord(sb)} ${sb.level}</span></div>
+    <div class="sb-traits">${traitChips([SIZES[sb.size] && sb.kind === 'vehicle' ? sb.size : null, ...(sb.traits || [])].filter(Boolean).map((t) => (SIZES[t] ? SIZES[t].toLowerCase() : t)), sb.rarity)}</div>
+    ${preview ? '' : sbHpBlock(c)}
+    <div class="sb-body">
+      ${sb.kind === 'vehicle' ? [line('Price', sb.price != null ? `${sb.price} ${credits ? 'credits' : 'gp'}` : ''), line('Space', esc(sb.space || '')), line('Crew', esc(sb.crew || '')),
+        line('Passengers', esc(sb.passengers || '')), line('Piloting Check', esc(sb.piloting || ''))].join('')
+        : line('Stealth', sb.stealth != null ? `${signed(sb.stealth)} (DC ${sb.stealth + 10})${sb.stealthNote ? ' ' + esc(sb.stealthNote) : ''}${sb.complex ? ' · rolls initiative with Stealth' : ''}` : '')}
+      ${sb.desc ? `<div class="sb-desc sb-hz-desc">${sb.desc}</div>` : ''}
+      ${sb.kind === 'hazard' && sb.disable ? `<div class="sb-abil"><b>Disable</b><div class="sb-desc">${sb.disable}</div></div>` : ''}
+      ${defLine || hpLine ? '<hr>' : ''}${defLine ? `<p>${defLine}</p>` : ''}${hpLine ? `<p>${hpLine}</p>` : ''}
+      ${(sb.abilities || []).filter((a) => a.cat !== 'offensive').map(abil).join('')}
+      ${sb.kind === 'vehicle' ? `<hr>${line('Speed', esc(sb.speedText || ''))}${sb.collision ? `<p><b>Collision</b> ${esc(sb.collision)}${sb.collisionDC ? ` (DC ${sb.collisionDC})` : ''}</p>` : ''}` : ''}
+      ${(sb.strikes || []).length || (sb.abilities || []).some((a) => a.cat === 'offensive') ? '<hr>' : ''}
+      ${(sb.strikes || []).map((s) => `<p class="sb-strike"><b>${s.ranged ? 'Ranged' : 'Melee'}</b> <span class="glyph">◆</span> ${esc(s.name)} ${signed(s.bonus)}${s.traits?.length ? ` <span class="muted small">(${esc(s.traits.join(', '))})</span>` : ''}, <b>Damage</b> ${esc(s.damage || '')}</p>`).join('')}
+      ${(sb.abilities || []).filter((a) => a.cat === 'offensive').map(abil).join('')}
+      ${sb.routine ? `<div class="sb-abil"><b>Routine</b><div class="sb-desc">${sb.routine}</div></div>` : ''}
+      ${sb.reset ? `<div class="sb-abil"><b>Reset</b><div class="sb-desc">${sb.reset}</div></div>` : ''}
+      <p class="muted small">${esc(sb.src || '')}</p>
+    </div>`;
+}
 // preview: from the bestiary, before the creature is in the encounter (no HP tracking or adjustments).
 function statblockHtml(sb, c, preview = false) {
+  if (sb.kind === 'hazard' || sb.kind === 'vehicle') return hazardHtml(sb, c, preview);
   const k = adjMod(c.adj);
   const lvl = adjLevel(sb.level, c.adj);
   const traits = sb.traits || [];
@@ -895,11 +950,7 @@ function statblockHtml(sb, c, preview = false) {
     ${preview ? '' : `<div class="sb-adj" role="group" aria-label="Adjustment">${['weak', 'normal', 'elite'].map((a) => `<button type="button" class="chip-btn ${c.adj === a ? 'on' : ''}" data-adj="${a}">${titleCase(a)}</button>`).join('')}<span class="spacer"></span><button type="button" class="btn small ghost" data-editcr>${isHb(c.slug) ? '✎ Edit' : '✎ Customize'}</button><button type="button" class="btn small ghost sb-remove" data-remove>✕ Remove</button></div>`}
     <div class="sb-traits">${traitChips([SIZES[sb.size] ? sb.size : null, ...traits].filter(Boolean).map((t) => (SIZES[t] ? SIZES[t].toLowerCase() : t)), sb.rarity)}</div>
     <div class="sb-rk"><span>Recall Knowledge</span><b>DC ${rk}</b><span class="muted">${esc(rkSkills)}</span></div>
-    ${preview ? '' : `<div class="sb-hp">
-      <div class="gm-big"><b>${c.hp}</b><span>/ ${maxOf(c)} HP</span>${c.temp ? `<span class="gm-temp">+${c.temp} temp</span>` : ''}</div>${bar(c.hp, maxOf(c), c.temp)}
-      <div class="row sb-hp-btns"><button type="button" class="btn danger" data-hp="dmg">Damage</button><button type="button" class="btn" data-hp="heal">Heal</button><button type="button" class="btn" data-hp="temp">Temp</button><button type="button" class="btn ghost" data-addcond>+ Condition</button></div>
-      ${c.conditions.length ? `<div class="gm-conds">${c.conditions.map((x) => condChip(x)).join('')}${crImplied(c).map((x) => `<span class="gm-cchip implied" title="Comes with ${esc(condName(x.via))}"><span class="gm-cchip-n">${esc(condName(x.slug))}</span><span class="gm-cchip-via">· ${esc(condName(x.via).toLowerCase())}</span></span>`).join('')}</div>` : ''}
-    </div>`}
+    ${preview ? '' : sbHpBlock(c)}
     <div class="sb-body">
       ${line('Perception', `${N(sb.perception, D_PER)}${sb.senses?.length ? '; ' + esc(sb.senses.join(', ')) : ''}${sb.perceptionNote ? ' (' + esc(sb.perceptionNote) + ')' : ''}`)}
       ${line('Languages', esc((sb.languages || []).join(', ')) + (sb.languageNote ? '; ' + esc(sb.languageNote) : ''))}
@@ -932,7 +983,9 @@ function applyHp(c, mode, n) {
 // ------------------------------------------------------------------ bestiary picker
 // Filters stay set between searches (and visits).
 const BF_KEY = 'pf2e.gm.bestiary';
-const bf = Object.assign({ q: '', min: null, max: null, traits: [], rarity: [], size: [], book: '', reprints: false, sort: 'level', game: 'pf' }, readJson(BF_KEY) || {});
+const bf = Object.assign({ q: '', min: null, max: null, traits: [], rarity: [], size: [], book: '', reprints: false, sort: 'level', game: 'pf', kind: '' }, readJson(BF_KEY) || {});
+// Creatures, hazards (traps and the like) and vehicles: Starfinder's bestiary has all three.
+const BEST_KINDS = [['', 'All'], ['creature', 'Creatures'], ['hazard', 'Hazards'], ['vehicle', 'Vehicles']];
 const ALIGN = ['good', 'evil', 'lawful', 'chaotic'];
 const BOOK_GROUPS = [['core', 'Remaster core books'], ['lo', 'Lost Omens & Paizo blog'], ['ap', 'Adventure Paths & adventures'], ['pfs', 'Pathfinder Society'], ['legacy', 'Legacy (pre-remaster)'], ['sf', 'Starfinder']];
 // Which game's creatures the bestiary lists: Pathfinder's, Starfinder's or both (your own creatures are always there).
@@ -996,6 +1049,7 @@ async function openBestiary() {
     <div class="filters best-f">
       <input type="search" class="best-q" placeholder="Search by name…" aria-label="Search creatures" value="${esc(bf.q)}">
       <div class="inv-chips best-game" role="group" aria-label="Game">${BEST_GAMES.map(([g, l]) => `<button type="button" class="chip-btn ${bf.game === g ? 'on' : ''}" data-bgame="${g}">${l}</button>`).join('')}</div>
+      <div class="inv-chips best-kind" role="group" aria-label="Kind"></div>
       <label class="small best-lv">Level <select data-f="min">${lvOpts(bf.min)}</select> to <select data-f="max">${lvOpts(bf.max)}</select></label>
       <button type="button" class="btn" data-newcr>+ New creature</button>
     </div>
@@ -1029,6 +1083,7 @@ async function openBestiary() {
   const keep = () => writeJson(BF_KEY, Object.assign({}, bf, { q: '' }));
   const pass = (c, withTraits) => {
     if (!inBestGame(c)) return false;
+    if (bf.kind && (c.kind || 'creature') !== bf.kind) return false;
     if (c.level < bf.min || c.level > bf.max) return false;
     if (bf.rarity.length && !bf.rarity.includes(c.rarity)) return false;
     if (bf.size.length && !bf.size.includes(c.size)) return false;
@@ -1069,17 +1124,27 @@ async function openBestiary() {
       : `<span class="muted small">${q ? `No trait matching “${esc(tq)}” among these creatures.` : ''}</span>`;
     $$('[data-addt]', m.body).forEach((b) => (b.onclick = () => addTrait(b.dataset.addt)));
   };
+  // Kind chips, when the game shown has hazards or vehicles.
+  const drawKinds = () => {
+    const el = $('.best-kind', m.body);
+    const has = all.some((c) => c.kind && inBestGame(c));
+    if (!has && bf.kind) bf.kind = '';
+    el.hidden = !has;
+    el.innerHTML = has ? BEST_KINDS.map(([k, l]) => `<button type="button" class="chip-btn ${bf.kind === k ? 'on' : ''}" data-bkind="${k}">${l}</button>`).join('') : '';
+    $$('[data-bkind]', el).forEach((b) => (b.onclick = () => { bf.kind = b.dataset.bkind; drawKinds(); changed(); }));
+  };
+  drawKinds();
   const drawList = () => {
     const shown = all.filter((c) => pass(c, true)).sort(sorters[bf.sort] || sorters.level);
-    $('.best-count', m.body).textContent = `${shown.length} creature${shown.length === 1 ? '' : 's'}${bf.traits.length ? ' with ' + bf.traits.map((t) => (t.not ? 'not ' : '') + traitName(t.t)).join(' + ') : ''}`;
+    const word = { creature: 'creature', hazard: 'hazard', vehicle: 'vehicle' }[bf.kind] || (all.some((c) => c.kind && inBestGame(c)) ? 'result' : 'creature');
+    $('.best-count', m.body).textContent = `${shown.length} ${word}${shown.length === 1 ? '' : 's'}${bf.traits.length ? ' with ' + bf.traits.map((t) => (t.not ? 'not ' : '') + traitName(t.t)).join(' + ') : ''}`;
     $('.best-list', m.body).innerHTML = shown.slice(0, limit).map((c) => {
       const n = enc.list.filter((x) => x.slug === c.slug).length;
-      const d = c.level - partyLevel();
-      const xp = d < -4 ? 0 : XP_BY_DIFF[Math.max(-4, Math.min(4, d))];
+      const xp = xpOf({ level: c.level, adj: 'normal', kind: c.kind, complex: c.complex });
       return `<div class="best-row ${peek === c.slug ? 'open' : ''}">
         <span class="gm-lvl">${c.level}</span>
         <button type="button" class="best-main" data-peek="${esc(c.slug)}" aria-expanded="${peek === c.slug}"><span><b>${esc(c.name)}</b>${c.rarity !== 'common' ? ` <span class="badge ${esc(c.rarity)}">${esc(c.rarity)}</span>` : ''}${c.dup ? ' <span class="badge">reprint</span>' : ''}${c.book === 'mine' ? ' <span class="badge accent">mine</span>' : ''}${c.sys === 'sf' && bf.game === 'both' ? ' <span class="badge sf">Starfinder</span>' : ''}</span>
-          <span class="muted small">${esc((c.traits || []).filter((t) => !ALIGN.includes(t)).slice(0, 5).map(traitName).join(', '))} · HP ${c.hp} · AC ${c.ac} · ${xp} XP · ${esc(bookName[c.book] || '')}</span></button>
+          <span class="muted small">${c.kind ? esc(kindWord(c)) + ' · ' : ''}${esc((c.traits || []).filter((t) => !ALIGN.includes(t)).slice(0, 5).map(traitName).join(', '))}${c.hp ? ` · HP ${c.hp}` : c.kind ? ' · no HP' : ` · HP ${c.hp}`}${c.ac ? ` · AC ${c.ac}` : ''} · ${c.kind === 'vehicle' ? 'no XP' : xp + ' XP'} · ${esc(bookName[c.book] || '')}</span></button>
         ${n ? `<span class="best-n">×${n}</span>` : ''}<button type="button" class="btn small primary" data-add="${esc(c.slug)}">Add</button>
       </div>${peek === c.slug ? '<div class="best-peek"><p class="muted small">Loading…</p></div>' : ''}`;
     }).join('') + (shown.length > limit ? `<div class="best-more-row"><button type="button" class="btn" data-moreres>Show more (${shown.length - limit} left)</button></div>` : '') || '<p class="muted small">Nothing matches. Try removing a trait or widening the levels.</p>';
@@ -1090,7 +1155,7 @@ async function openBestiary() {
     if (pk) statblock(peek).then((sb) => {
       if (!pk.isConnected) return;
       const mine = isHb(peek);
-      pk.innerHTML = sb ? `<div class="row best-peek-acts"><button type="button" class="btn small" data-edit>${mine ? '✎ Edit' : '✎ Copy &amp; edit'}</button></div>${statblockHtml(sb, { adj: 'normal', tag: '', conditions: [] }, true)}` : '<p class="muted small">Statblock not available.</p>';
+      pk.innerHTML = sb ? `${sb.kind ? '' : `<div class="row best-peek-acts"><button type="button" class="btn small" data-edit>${mine ? '✎ Edit' : '✎ Copy &amp; edit'}</button></div>`}${statblockHtml(sb, { adj: 'normal', tag: '', conditions: [] }, true)}` : '<p class="muted small">Statblock not available.</p>';
       wireRefs(db, pk);
       const ed = $('[data-edit]', pk);
       if (ed) ed.onclick = () => editCreature(mine
@@ -1106,7 +1171,7 @@ async function openBestiary() {
     if (g !== 'pf') { try { await db.useStarfinder(); } catch (e) { toast('Starfinder creatures need a connection the first time.', 'error'); return; } }
     bf.game = g;
     $$('[data-bgame]', m.body).forEach((x) => x.classList.toggle('on', x === b));
-    refresh();
+    refresh(); drawKinds();
   }));
   const qi = $('.best-q', m.body);
   // After saving a new one: show it, opened, under My creatures.

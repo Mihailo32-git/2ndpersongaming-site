@@ -20,7 +20,8 @@ import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, lim
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
-import { gradeOf } from './grades.js';
+import { gradeOf, upgradeHostType } from './grades.js';
+import { ammoKind, isPower, rechargeable, chargesOf, chargesMax, magazine, fire, reloadChoices, tooStrong, reload, unload, recharge, drained } from './ammo.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
 (async () => {
@@ -710,6 +711,85 @@ function wireActList(list, redraw) {
   });
 }
 
+// ---- Starfinder ammunition: a gun's magazine, or the battery or chem tank in it (ammo.js keeps the rules).
+const invItem = (id) => (id ? build.inventory.find((x) => x.id === id) : null);
+const hostName = (id) => { const h = invItem(id); return h ? itemName({ ...h, rec: db.get(h.ref) || {} }) : ''; };
+/** The magazine bar under a ranged Strike (and its Fire and Reload buttons). */
+function ammoLine(item) {
+  const it = invItem(item && item.id), m = it && magazine(build.inventory, it, db);
+  if (!m) return '';
+  const rec = db.get(it.ref);
+  const what = m.power ? (m.source ? esc(m.sourceRec.name) : `No ${m.type === 'chem-tank' ? 'chem tank' : 'battery'}`) : 'Magazine';
+  const pct = m.max ? Math.round((m.n / m.max) * 100) : 0;
+  const low = m.n < m.expend;
+  const rl = rec.reload != null && rec.reload !== '' && rec.reload !== '-' ? Number(rec.reload) : null;
+  return `<div class="s-ammo ${low ? 'empty' : ''}"><span class="am-what">${what}</span><span class="am-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    <span class="am-n">${m.power && !m.source ? '' : `<b>${m.n}</b>/${m.max} ${esc(m.unit)}`}${m.expend > 1 ? `${m.power && !m.source ? '' : ' · '}${m.expend} a shot` : ''}</span>
+    ${readOnly ? '' : `<span class="am-acts no-print"><button type="button" class="btn small ${low ? '' : 'primary'}" data-fire="${esc(it.id)}" ${low ? 'disabled' : ''} title="Spend ${m.expend} ${esc(m.unit)}">Fire</button><button type="button" class="btn small ${low ? 'primary' : ''}" data-reload="${esc(it.id)}" title="${rl != null ? `Reload ${rl}: ${rl === 1 ? 'one Interact action' : rl + ' Interact actions'}` : 'Reload'}">Reload${rl ? ' · ' + rl : ''}</button></span>`}</div>`;
+}
+function wireAmmo(el) {
+  if (readOnly) return;
+  $$('[data-fire]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const it = invItem(b.dataset.fire); if (!it) return;
+    const before = JSON.stringify(build.inventory);
+    const r = fire(build.inventory, it, db);
+    if (!r.ok) { toast(r.msg, 'error', { action: 'Reload', onAction: () => openReload(it.id) }); return; }
+    build.inventory = r.inv;
+    saveBuild(); change();
+    const name = itemName({ ...it, rec: db.get(it.ref) });
+    // One "shots left" message at a time, so firing several times doesn't stack them up.
+    document.querySelectorAll('#toasts .toast.ammo-left').forEach((t) => t.remove());
+    toast(`${name}: ${r.n}/${r.max} ${r.unit} left${r.usedUp ? ' · chem tank used up' : ''}`, 'info ammo-left', {
+      action: 'Undo', onAction: () => { build.inventory = JSON.parse(before); saveBuild(); change(); },
+    });
+  }));
+  $$('[data-reload]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openReload(b.dataset.reload); }));
+  $$('[data-recharge]', el).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const id = b.dataset.recharge === 'all' ? null : b.dataset.recharge;
+    const before = JSON.stringify(build.inventory);
+    const r = recharge(build.inventory, db, id);
+    build.inventory = r.inv; saveBuild(); change();
+    toast(id ? 'Battery recharged' : `${r.n} ${r.n === 1 ? 'battery' : 'batteries'} recharged`, 'ok', { action: 'Undo', onAction: () => { build.inventory = JSON.parse(before); saveBuild(); change(); } });
+  }));
+}
+/** Reload a gun: pick the rounds, battery or chem tank to load (or take out what's in it). */
+function openReload(id) {
+  const it = invItem(id); if (!it) return;
+  const rec = db.get(it.ref), m = magazine(build.inventory, it, db);
+  if (!m) return;
+  const name = itemName({ ...it, rec });
+  const md = modal('Reload ' + name);
+  const draw = () => {
+    const cur = magazine(build.inventory, it, db);
+    const ch0 = reloadChoices(build.inventory, it, db), strong = tooStrong(build.inventory, it, db);
+    const kindName = cur.type === 'battery' ? 'batteries' : cur.type === 'chem-tank' ? 'chem tanks' : 'projectile ammo';
+    const rl = rec.reload != null && rec.reload !== '' && rec.reload !== '-' ? Number(rec.reload) : null;
+    const now = cur.power ? (cur.source ? `${esc(cur.sourceRec.name)}: <b>${cur.n}</b>/${cur.max} ${cur.unit}` : `No ${cur.type === 'chem-tank' ? 'chem tank' : 'battery'} loaded`) : `Magazine: <b>${cur.n}</b>/${cur.max} rounds`;
+    md.body.innerHTML = `<p class="small" style="margin-top:0">${now}${cur.expend > 1 ? ` · each shot spends ${cur.expend}` : ''}${rl != null ? `<br><span class="muted">Reload ${rl}: ${rl === 0 ? 'part of firing' : rl === 1 ? 'one Interact action' : rl + ' Interact actions'}, with a free hand.</span>` : ''}</p>
+      ${ch0.length ? `<div class="upg-list">${ch0.map((c) => {
+        const fill = cur.power ? `${c.n}/${c.max} ${cur.unit}` : `${c.n} rounds · loads ${Math.min(cur.max - cur.n, c.n)}`;
+        const can = cur.power || cur.n < cur.max;
+        return `<div class="upg-row" style="align-items:center"><div class="grow"><b>${esc(c.rec.name)}</b>${c.x.qty > 1 && cur.power ? ` <span class="muted small">×${c.x.qty}</span>` : ''}<div class="muted small">${esc(fill)}</div></div>
+          <button type="button" class="btn small ${can ? 'primary' : ''}" data-load="${esc(c.x.id)}" ${can ? '' : 'disabled'}>${cur.power ? (cur.source ? 'Swap in' : 'Load') : 'Load'}</button></div>`;
+      }).join('')}</div>` : `<p class="muted small">You have no ${kindName}${cur.power ? ` this weapon can use (up to ${esc(gradeOf(it, rec) || 'commercial')} grade)` : ''}.</p>`}
+      ${strong.length ? `<p class="muted small">${esc([...new Set(strong.map((r) => r.name))].join(', '))}: above this weapon's grade (${esc(gradeOf(it, rec) || 'commercial')}).</p>` : ''}
+      <div class="row end" style="gap:8px;margin-top:10px">${(cur.power ? cur.source : cur.n) ? `<button type="button" class="btn" data-unload>${cur.power ? 'Take it out' : 'Unload'}</button>` : ''}<button type="button" class="btn" data-shopnow>Shop</button></div>`;
+    $$('[data-load]', md.body).forEach((b) => (b.onclick = () => {
+      const before = JSON.stringify(build.inventory);
+      const r = reload(build.inventory, it, b.dataset.load, db);
+      build.inventory = r.inv; saveBuild(); change();
+      toast(r.msg, 'ok', { action: 'Undo', onAction: () => { build.inventory = JSON.parse(before); saveBuild(); change(); } });
+      md.close();
+    }));
+    const un = $('[data-unload]', md.body);
+    if (un) un.onclick = () => { build.inventory = unload(build.inventory, it, db); saveBuild(); change(); draw(); };
+    $('[data-shopnow]', md.body).onclick = () => { md.close(); openShop(); };
+  };
+  draw();
+}
+
 TAB_RENDER.actions = (el) => {
   el.innerHTML = `<h3 class="sub-head">Strikes</h3>${(ch.toggles || []).length ? `<div class="strike-toggles" role="group" aria-label="Strike options">${ch.toggles.map((t) => (t.subs.length
     ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
@@ -719,6 +799,7 @@ TAB_RENDER.actions = (el) => {
       ${(s.runes || []).length || s.material ? `<div class="s-runes">${(s.runes || []).map((r) => { const ref = runeRef(db, db.runeData?.weapon?.[r.slug]); return `<span class="badge rune-badge" ${ref ? `data-show="${esc(ref)}" role="button"` : ''}>${esc(r.name)}</span>`; }).join(' ')}${s.material ? ` <span class="badge mat-badge">${esc(materialLabel(db, s.material))}</span>` : ''}</div>` : ''}</div>
       <div class="atk" aria-label="Attack bonuses"><span>${signed(s.attack)}</span><span>${signed(s.map[0])}</span><span>${signed(s.map[1])}</span></div>
       <div class="dmg">${esc(s.damage)}${s.persistent ? `<div class="tiny muted">${esc(s.persistent)}</div>` : ''}${s.splash ? `<div class="tiny muted">${s.splash} splash</div>` : ''}</div>
+      ${s.ranged ? ammoLine(s.item) : ''}
       ${s.notes.length || s.dmgNotes.length ? `<div class="s-notes">${[...s.notes, ...s.dmgNotes].map((n) => `${signed(n.value)} ${esc(n.label)} (situational)`).join(' · ')}</div>` : ''}
       ${(s.runeNotes || []).length ? `<div class="s-notes s-rune-notes">${s.runeNotes.map((n) => `<div><b>${esc(n.label)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`).join('')}
     <div class="act-tools">
@@ -732,6 +813,7 @@ TAB_RENDER.actions = (el) => {
       <button type="button" class="chipbtn usable ${actF.usable ? 'on' : ''}" data-usable aria-pressed="${actF.usable}" ${actF.tab === 'skill' ? '' : 'hidden'}>Hide untrained</button>
     </div>
     <div class="act-list" aria-live="polite"></div>`;
+  wireAmmo(el);
   const groups = actionGroups();
   const list = $('.act-list', el);
   const q = () => actF.q.trim().toLowerCase();
@@ -1531,7 +1613,7 @@ function runeBadges(it) {
   const b = (t, cls = '') => `<span class="badge ${cls}">${esc(t)}</span>`;
   const rec = it.rec || db.get(it.ref);
   if (runeKind(rec) === 'grade') {
-    const g = gradeOf(it, rec), n = (build.inventory || []).filter((x) => x.in === it.id).length;
+    const g = gradeOf(it, rec), n = (build.inventory || []).filter((x) => x.in === it.id && upgradeHostType(db.get(x.ref))).length;
     return (g && g !== 'commercial' ? b(g, 'grade-badge') : '') + (n ? ' ' + b(n + (n === 1 ? ' upgrade' : ' upgrades'), 'grade-badge') : '');
   }
   return [it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
@@ -1546,6 +1628,7 @@ function wireRunesShop(el) {
     openRuneManager({ db, it, inventory: build.inventory, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { saveBuild(); change(); } });
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
+  wireAmmo(el);
   if (!readOnly) $$('[data-money]', el).forEach((b) => (b.onclick = openMoney));
   if (!readOnly) $$('[data-pstaffnew]', el).forEach((b) => (b.onclick = () => openStaffEditor()));
   if (!readOnly) $$('[data-pstaff]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openStaffEditor(b.dataset.pstaff); }));
@@ -1680,12 +1763,22 @@ const eqConsActs = (x) => {
       ? `<button type="button" class="btn small ${used ? '' : 'primary'}" data-wcast="${esc(x.it.id)}" aria-pressed="${!!used}" title="${used ? 'Used today: tap to undo. Casting again today overcharges it (DC 10 flat check: broken on a success, destroyed on a failure).' : 'Cast the spell (once a day)'}">${used ? 'Used' : 'Cast'}</button>`
       : eqBtn('data-use', x.it.id, 'Cast', 'primary'));
 };
+// Starfinder ammunition in the inventory: rounds are loaded from the gun's Reload; a battery shows its charges.
+const ammoSub = ({ it }) => {
+  const r = it.rec;
+  if (!isPower(r)) return [`${it.qty || 1} rounds`, 'load them with your gun’s Reload', r.level ? 'Level ' + r.level : ''].filter(Boolean).join(' · ');
+  const n = chargesOf(it, r), max = chargesMax(r);
+  return [it.in ? `In ${esc(hostName(it.in))}` : '', `${n}/${max} ${r.base === 'chem-tank' ? 'chem' : 'charges'}${(it.qty || 1) > 1 ? ' each' : ''}`, n < max && !rechargeable(r) ? "can't be recharged" : '', eqBulk(r)].filter(Boolean).join(' · ');
+};
+const magText = (it) => { const m = it.rec?.ammo && magazine(build.inventory, invItem(it.id) || it, db); return m ? (m.power && !m.source ? `no ${m.type === 'chem-tank' ? 'chem tank' : 'battery'}` : `${m.n}/${m.max} ${m.unit}`) : ''; };
+const ammoActs = ({ it }) => (rechargeable(it.rec) && chargesOf(it, it.rec) < chargesMax(it.rec) ? eqBtn('data-recharge', it.id, 'Recharge') : '');
 /** One item's row with the buttons that fit where it is: worn armor, in your hands, worn, a consumable, treasure or gear. */
 function itemRow(x) {
   const { it, k } = x;
   if (it.equipped && k.slot === 'armor') return eqRow(x, `AC +${x.it.rec.ac || 0}${x.it.potency ? ` (+${x.it.potency} rune)` : ''} · Dex cap ${x.it.rec.dexCap ?? '—'}${x.it.rec.checkPen ? ` · check ${x.it.rec.checkPen}` : ''}${x.it.rec.speedPen ? ` · speed ${x.it.rec.speedPen} ft` : ''}`, eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Take off')));
-  if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
+  if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', magText(it), x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
   if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
+  if (ammoKind(it.rec)) return eqRow(x, ammoSub(x), readOnly ? '' : ammoActs(x));
   if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
   if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1), it.rec)].join(' · '), '');
   const act = x.k.slot === 'armor' ? eqBtn('data-equip', x.it.id, 'Wear') : x.k.slot === 'hands' ? eqBtn('data-equip', x.it.id, 'Wield') : x.k.slot === 'worn' ? eqBtn('data-equip', x.it.id, 'Wear') : '';
@@ -1736,6 +1829,7 @@ TAB_RENDER.equipment = (el) => {
   let pack = '';
   if (invF.tab === 'cons') {
     pack = `<div class="inv-chips" role="group" aria-label="Kind of consumable">${CONS_TABS.filter((t) => t.id === 'all' || consCount(t.id)).map((t) => `<button type="button" class="chip-btn ${invF.cons === t.id ? 'on' : ''}" data-cons="${t.id}">${t.label} <span class="n">${consCount(t.id)}</span></button>`).join('')}</div>
+      ${!readOnly && drained(build.inventory, db).length ? `<div class="row" style="margin:2px 0 8px"><button type="button" class="btn small" data-recharge="all">Recharge all batteries (${drained(build.inventory, db).length})</button></div>` : ''}
       ${consShown.map(itemRow).join('') || '<p class="muted small">No consumables here.</p>'}`;
   } else if (invF.tab === 'gear') {
     pack = gear.map(itemRow).join('') || '<p class="muted small">Everything you own is equipped.</p>';
@@ -1879,7 +1973,7 @@ TAB_RENDER.inventory = (el) => {
   const per = (r) => (r.per > 1 ? r.per : 1);
   const rows = ch.inventory.map((it) => {
     const k = invKind(it.rec);
-    const where = it.equipped ? (k.slot === 'armor' ? 'Armor' : k.slot === 'hands' ? 'Wielded' : it.invested ? 'Invested' : 'Worn') : 'Pack';
+    const where = it.in && invItem(it.in) ? 'In ' + hostName(it.in) : it.equipped ? (k.slot === 'armor' ? 'Armor' : k.slot === 'hands' ? 'Wielded' : it.invested ? 'Invested' : 'Worn') : 'Pack';
     return { it, k, kind: listKind(it.rec, k), where, bulk: (Number(it.rec.bulk) || 0) * (it.qty || 1) / per(it.rec), value: (it.rec.price || 0) * (it.qty || 1) / per(it.rec) };
   });
   const count = (id) => (id === 'all' ? rows.length : rows.filter((r) => r.kind === id).length);
