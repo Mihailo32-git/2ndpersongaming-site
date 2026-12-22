@@ -2251,3 +2251,8 @@ html[data-theme="light"] .wl-row.on { background: rgba(79, 184, 232, .14); }
 .badge.kind-vehicle { background: var(--accent-soft); color: var(--accent); }
 .best-kind[hidden] { display: none; }
 .sb-hz-desc { margin: 6px 0; }
+/* Starfinder: Area Fire on a Strike, the mystic's vitality network */
+.strike .s-area { flex-basis: 100%; font-size: 12.5px; color: var(--ink2); }
+.s-area-dc { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+.vn-row { flex-wrap: wrap; }
+.vn-acts { display: inline-flex; gap: 6px; }

@@ -94,6 +94,7 @@ class UnionSet {
 const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness'];
 // Conditions whose numbers the engine works out itself (_conditionMods).
 // Kineticist impulses that make armor: the feat, and the armor it makes (data.js SYNTH, kineticGear for its level).
+const SOLAR_CRYSTAL = /^(?:[123]-weapon-potency|striking|gluon|graviton|photon|quasar|cycling)-crystal/;
 const KINETIC_ARMOR = [{ feat: 'metal-carapace', ref: '@equipment/kinetic-metal-carapace' }, { feat: 'armor-in-earth', ref: '@equipment/kinetic-armor-in-earth' }];
 const SHEET_CONDITIONS = ['frightened', 'sickened', 'clumsy', 'enfeebled', 'drained', 'stupefied', 'off-guard', 'fatigued', 'prone', 'encumbered'];
 // Conditions that bring others with them (their GrantItem rules; used if the conditions data isn't loaded).
@@ -174,7 +175,8 @@ export class Engine {
       if (cls.skillFeatLevels.includes(l)) {
         // Investigator's Skillful Lessons (odd levels from 3rd): a feat for an Intelligence-, Wisdom- or Charisma-based skill.
         const lessons = cls.slug === 'investigator' && l >= 3 && l % 2 === 1;
-        slots.push({ id: 'skill-' + l, type: 'skill', level: l, label: lessons ? 'Skill feat (Skillful Lessons)' : 'Skill feat', ...(lessons ? { mentalSkill: true } : {}) });
+        const ingenuity = cls.slug === 'mechanic' && l % 2 === 1;
+        slots.push({ id: 'skill-' + l, type: 'skill', level: l, label: lessons ? 'Skill feat (Skillful Lessons)' : ingenuity ? 'Skill feat (Computers or Crafting)' : 'Skill feat', ...(lessons ? { mentalSkill: true } : {}) });
       }
       if (cls.generalFeatLevels.includes(l)) slots.push({ id: 'general-' + l, type: 'general', level: l, label: 'General feat' });
     }
@@ -512,15 +514,19 @@ export class Engine {
     return this.db.findSlug(ref, [...FEAT_PACKS, 'spells', 'actions', 'equipment', 'conditions']);
   }
 
-  _item(ch, rec, key, sourceName, depth, slot = null) {
+  _item(ch, rec, key, sourceName, depth, slot = null, preset = null) {
     if (depth > 6 || ch.seen.has(key)) return null;
     ch.seen.add(key);
     const pack = rec._pack;
     // lvl: the character level it came at (feat slot, class feature level; granted items share their parent's).
     const inst = { key, rec, pack, ref: refOf(rec), source: sourceName, sel: {}, selLabel: {}, slot, lvl: slot ? slot.level : ch._lvl === undefined ? 1 : ch._lvl };
+    if (preset) inst.preset = preset;
     ch.items.push(inst);
-    if (pack === 'feats' || pack === 'classfeatures' || pack === 'ancestryfeatures') ch.options.add('feat:' + rec.slug);
-    if (pack === 'classfeatures') ch.options.add('feature:' + rec.slug);
+    // Starfinder's "-sf" slugs (same name as a Pathfinder one): rules ask for them by their plain name.
+    for (const slug of rec.sys === 'sf' && /-sf$/.test(rec.slug) ? [rec.slug, rec.slug.slice(0, -3)] : [rec.slug]) {
+      if (pack === 'feats' || pack === 'classfeatures' || pack === 'ancestryfeatures') ch.options.add('feat:' + slug);
+      if (pack === 'classfeatures') ch.options.add('feature:' + slug);
+    }
     if (pack === 'deities' && !ch.deity) {
       ch.deity = rec; ch.deityInst = inst;
       const o = ch.options;
@@ -618,6 +624,8 @@ export class Engine {
       tmp.forEach((o) => ch.options.delete(o));
       if (!opts) return;
       let saved = isEffect ? ch.effectSel?.[inst.key]?.[flag] : build.choices?.[inst.key]?.[flag];
+      // The feature that grants it already made the choice (From the Shadows: Assurance in Stealth).
+      if (saved === undefined && inst.preset && inst.preset[flag] !== undefined && opts.some((x) => sameValue(x.value, inst.preset[flag]))) saved = inst.preset[flag];
       // Only one option fits this character (Sprite's Spark follows your heritage): it's chosen for you.
       const avail = opts.filter((x) => x.available !== false);
       if (saved === undefined && Array.isArray(r.choices) && avail.length === 1 && opts.length > 1) saved = avail[0].value;
@@ -647,7 +655,7 @@ export class Engine {
         this._item(ch, { ...child, rules: [] }, inst.key + '>' + child.slug, inst.rec.name, depth + 1);
         return;
       }
-      if (child) this._item(ch, child, inst.key + '>' + child.slug, inst.rec.name, depth + 1);
+      if (child) this._item(ch, child, inst.key + '>' + child.slug + (r.keySuffix ? ':' + r.keySuffix : ''), inst.rec.name, depth + 1, null, inst.rec.sys === 'sf' ? r.preselectChoices : null);
       return;
     }
     if (r.key === 'ActorTraits') {
@@ -1022,17 +1030,18 @@ export class Engine {
       if (R.skills[u.skill] !== undefined) { if (u.steps) for (const x of u.steps) log('skill:' + u.skill, x.rank, x.lvl, u.lsrc); else log('skill:' + u.skill, u.rank, u.lvl, u.lsrc || u.src); R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank); }
     }
     // Skill increases, in level order, with level limits (master at 7, legendary at 15).
-    ch.increaseLevels = (cls?.skillIncreaseLevels || []).filter((l) => l <= L);
+    // Mechanic's Ingenuity: a second increase at 3rd, 7th and 15th, for Computers or Crafting (kept as 3.5, 7.5 and 15.5).
+    ch.increaseLevels = [...(cls?.skillIncreaseLevels || []), ...(cls?.slug === 'mechanic' ? [3.5, 7.5, 15.5] : [])].sort((a, b) => a - b).filter((l) => Math.floor(l) <= L);
     for (const lv of ch.increaseLevels) {
       const s = build.skills?.inc?.[lv];
-      if (!s) { ch.warnings.push(`Level ${lv}: skill increase not chosen`); continue; }
+      if (!s) { ch.warnings.push(`Level ${Math.floor(lv)}: ${lv % 1 ? 'Mechanic\u2019s Ingenuity' : 'skill'} increase not chosen`); continue; }
       const isLore = s.startsWith('lore:');
       const cur = isLore ? (R.lores[loreName(s.slice(5))] || 0) : (R.skills[s] ?? 0);
       const next = cur + 1;
       const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
-      if (next > limit) { ch.warnings.push(`Level ${lv}: ${titleCase(isLore ? s.slice(5) : s)} can't go above ${['', 'trained', 'expert', 'master', 'legendary'][limit]} yet`); continue; }
+      if (next > limit) { ch.warnings.push(`Level ${Math.floor(lv)}: ${titleCase(isLore ? s.slice(5) : s)} can't go above ${['', 'trained', 'expert', 'master', 'legendary'][limit]} yet`); continue; }
       if (isLore) R.lores[loreName(s.slice(5))] = next; else R.skills[s] = next;
-      log(isLore ? 'lore:' + loreName(s.slice(5)) : 'skill:' + s, next, lv, 'Skill increase');
+      log(isLore ? 'lore:' + loreName(s.slice(5)) : 'skill:' + s, next, Math.floor(lv), lv % 1 ? 'Mechanic\u2019s Ingenuity' : 'Skill increase');
     }
     for (const u of skillUps) {
       if (R.skills[u.skill] !== undefined) R.skills[u.skill] = Math.max(R.skills[u.skill], u.rank);
@@ -1063,13 +1072,20 @@ export class Engine {
     // Remaining ActiveEffectLike rules
     ch.focusMax = 0;
     ch.ancestryHp = null;
+    // A weapon group of the class's own (Operative: simple and martial guns): its rank starts at the rule's, then goes up.
+    for (const { r, inst } of ch.rules) {
+      if (r.key !== 'MartialProficiency' || !r.slug || r.sameAs || typeof r.value !== 'number' || !aels.some((x) => x.r.path === `system.proficiencies.attacks.${r.slug}.rank`)) continue;
+      if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
+      R.attacks[r.slug] = Math.max(R.attacks[r.slug] || 0, r.value);
+    }
     ch.familiarAbilities = 0; // abilities a familiar gets each day (Enhanced Familiar, witch's familiar…)
     const resMods = [];
     for (const { r, inst } of aels) {
       const path = this._subst(r.path || '', ch, inst);
       if (/^system\.skills\./.test(path)) continue;
       const val = r.value;
-      const num = () => this._value(ch, inst, val);
+      // "Whenever light armor goes up, medium does too" (sameAs: the rank another category has).
+      const num = () => (r.sameAs ? R.defenses[r.sameAs] ?? R.attacks[r.sameAs] ?? 0 : this._value(ch, inst, val));
       const up = (cur) => {
         const v = num();
         switch (r.mode) {
@@ -1132,6 +1148,11 @@ export class Engine {
       if (!prev || max > prev.max) ch.resources[key] = { slug: r.slug, key, label, max, itemLevel: r.level != null ? Number(ev(r.level)) || 1 : null, source: inst.rec.name };
     }
     for (const { key, up } of resMods) if (ch.resources[key]) ch.resources[key].max = Math.max(0, up(ch.resources[key].max));
+    if (ch.resources.vitalityNetwork) {
+      const v = ch.resources.vitalityNetwork, big = ch.items.some((i) => i.rec.slug === 'enlightenment');
+      if (big) v.max = 200; // Enlightenment
+      Object.assign(v, { regain: big ? 20 : R.spellcasting >= 4 ? 8 : R.spellcasting >= 3 ? 6 : 4, transfer: 10 * (1 + Math.floor(ch.level / 5)) });
+    }
     // Roll options for ranks (used by predicates on the second pass).
     for (const [s, r] of Object.entries(R.skills)) ch.options.add(`skill:${s}:rank:${r}`);
     for (const [d, r] of Object.entries(R.defenses)) ch.options.add(`defense:${d}:rank:${r}`);
@@ -1185,6 +1206,7 @@ export class Engine {
       if (adjType) mod.damageType = adjType;
       if (r.damageCategory) mod.category = r.damageCategory;
       if (r.slug) mod.slug = r.slug;
+      if (r.critical === true) mod.critical = true;
       if (r.predicate && r.predicate.length) {
         if (test(this._subst(r.predicate, ch, inst), opts)) out.push(mod);
         else notes.push({ ...mod, conditional: true, pred: r.predicate });
@@ -1239,6 +1261,28 @@ export class Engine {
         if (on) ch.stateOptions.push(OG);
       }
     }
+    {
+      const has = (slug) => ch.items.some((i) => i.rec.slug === slug);
+      const sw = (option, label, source, subs = []) => {
+        const v = (state.toggles || {})[option], on = subs.length ? (subs.some((x) => x.value === v) ? v : null) : !!v;
+        ch.toggles.push({ option, label, source, subs, on });
+        if (on) { ch.stateOptions.push(option); if (typeof on === 'string') ch.stateOptions.push(`${option}:${on}`); }
+      };
+      if (has('aim')) sw('target:mark:aim', 'Aimed at the target', `Aim: extra precision damage against your mark, within ${['your first', 'your first', 'two', 'three', 'four'][ch.flags['operative.aim.rangeIncrement'] || 1] || 'your first'} range increment${(ch.flags['operative.aim.rangeIncrement'] || 1) > 1 ? 's' : ''}`);
+      if (has('get-em')) sw('target:mark:get-em', 'Get \u2019Em! target', 'Get \u2019Em!: +1 status bonus to attacks; led by example (2 actions), also to damage', [{ value: 'attack', label: '1 action' }, { value: 'lead', label: '2 actions' }]);
+      if (has('overwhelming-assault')) sw('target:condition:suppressed', 'Target is suppressed', 'Overwhelming Assault: a smaller multiple attack penalty');
+      if (has('dps') && has('overclock-gear')) sw('overclock-weapon', 'Overclock Weapon', 'The pulse\u2019s Strike with an overclocked tech weapon: +1 status to hit, half your level to damage');
+      // Solarian crystals you carry: each works on one manifestation.
+      if (has('solar-manifestations')) for (const it of ch.build.inventory || []) {
+        const rec = db.get(it.ref);
+        if (!rec || !SOLAR_CRYSTAL.test(rec.slug)) continue;
+        for (let n = 0; n < Math.min(3, it.qty || 1); n++) {
+          const option = `crystal:${it.id}${n ? ':' + n : ''}`, subs = [{ value: 'solar-weapon', label: 'Solar weapon' }, { value: 'solar-flare', label: 'Solar flare' }, ...(has('twin-weapons') ? [{ value: 'twin-solar-weapon', label: 'Second solar weapon' }] : [])];
+          const v = (state.toggles || {})[option];
+          ch.toggles.push({ option, label: rec.name, source: 'The manifestation this crystal is on', subs, on: v === undefined ? (['solar-weapon', 'solar-flare', 'twin-solar-weapon'][n]) : v || null, crystal: rec.slug });
+        }
+      }
+    }
     // A Bipod installed in a weapon you wield: "deployed" is a switch above the Strikes (no kickback penalty while it is).
     for (const it of ch.build.inventory || []) {
       const rec = it.in && db.get(it.ref);
@@ -1255,6 +1299,11 @@ export class Engine {
     const statMods = (stat, attr, extraSel = []) => {
       const sel = [stat, ...extraSel, 'all', attr ? attr + '-based' : null].filter(Boolean);
       const { mods, notes } = this._mods(ch, sel, state);
+      // "Use Constitution instead of Charisma to Demoralize" (Fearsome Bulwark): the difference, as a situational bonus.
+      if (attr && ch.skillTable[stat]) for (const { r, inst } of ch.rules) {
+        if (r.key !== 'FlatModifier' || r.type !== 'ability' || inst.rec.sys !== 'sf' || !(A[r.ability] > A[attr]) || !r.predicate?.length || ![].concat(r.selector || []).includes(stat)) continue;
+        notes.push({ label: `${inst.rec.name} (${titleCase(r.ability)} instead of ${titleCase(attr)})`, value: A[r.ability] - A[attr], type: 'untyped', source: inst.rec.name, conditional: true, pred: r.predicate });
+      }
       const out = [...mods, ...cond(stat, attr, extraSel)];
       const on = ticked[stat] || [];
       for (const n of notes) {
@@ -1282,8 +1331,14 @@ export class Engine {
         if (sr) shield = { id: 'kinetic:rusty-shield', ref: '@equipment/kinetic-rusty-shield', qty: 1, equipped: true, kinetic: true, rec: sr };
       }
     }
+    // Solarian's Solar Shield: takes no hand, so it's there whenever no real shield is held.
+    if (!shield && ch.options.has('feat:solar-shield')) {
+      const sr = kineticGear(db.get('@equipment/kinetic-solar-shield'), L);
+      if (sr) shield = { id: 'kinetic:solar-shield', ref: '@equipment/kinetic-solar-shield', qty: 1, equipped: true, kinetic: true, rec: sr };
+    }
     ch.armor = armor; ch.shield = shield;
-    const armorStrOk = !armor || A.str >= (armor.rec.str || 0);
+    const walking = ch.items.some((i) => i.rec.slug === 'walking-armory');
+    const armorStrOk = !armor || Math.max(A.str, walking ? A.con : -9) >= (armor.rec.str || 0);
 
     // HP
     const hpMods = this._mods(ch, ['hp'], state).mods;
@@ -1408,7 +1463,8 @@ export class Engine {
       const s = stackMods(mods);
       ch.speed = { total: Math.max(5, (ch.ancestry?.speed || 25) + s.total), mods: s.used, notes, other: [] };
       for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'BaseSpeed')) {
-        if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
+        // Defy Gravity flies only while graviton-attuned.
+        if (r.predicate && !test(this._subst(r.predicate, ch, inst), inst.rec?.sys === 'sf' ? new Set([...ch.options, ...(ch.stateOptions || [])]) : ch.options)) continue;
         const v = typeof r.value === 'number' ? r.value : this._value(ch, inst, r.value);
         if (r.selector && v) ch.speed.other.push({ type: String(r.selector).replace(/-speed$/, ''), value: v });
       }
@@ -1521,6 +1577,12 @@ export class Engine {
     // Bulk
     let bulk = 0;
     for (const it of inv) bulk += (Number(it.rec.bulk) || 0) * (it.qty || 1) / (it.rec.per > 1 ? it.rec.per : 1);
+    // Walking Armory (when you're strong enough for it already) and Solar Rampart: worn armor is 1 Bulk lighter, minimum 1.
+    if (armor && !armor.kinetic) {
+      const ab = Number(armor.rec.bulk) || 0;
+      const less = (walking && A.str >= (armor.rec.str || 0) ? 1 : 0) + (ab >= 2 && ch.items.some((i) => i.rec.slug === 'solar-rampart') ? 1 : 0);
+      if (ab > 1) bulk -= Math.min(less, ab - 1);
+    }
     if (armor?.kinetic) bulk += Number(armor.rec.bulk) || 0; // impulse armor you're wearing
     // More Bulk before you're encumbered, or in all (a Load Lifter upgrade, Hefty Hauler).
     let encAdd = 0, maxAdd = 0;
@@ -1620,7 +1682,7 @@ export class Engine {
 
   _strikes(ch, inv, state, statMods) {
     const L = ch.level, A = ch.attrs, R = ch.ranks;
-    const feats = ch.ownedSlugs || new Set(ch.items.map((i) => i.rec.slug));
+    const feats = ch.ownedSlugs || ownedSlugsOf(ch.items);
     const spec = feats.has('greater-weapon-specialization') || feats.has('greater-weapon-specialization-barbarian') ? [0, 0, 4, 6, 8]
       : (feats.has('weapon-specialization') || feats.has('psychic-weapon-specialization')) ? [0, 0, 2, 3, 4] : [0, 0, 0, 0, 0];
     const weapons = [];
@@ -1667,7 +1729,21 @@ export class Engine {
       const dtype = this._subst(base.damageType || 'bludgeoning', ch, inst);
       const name = label || inst.rec.name;
       weapons.push({ rec: { name, srcSlug: inst.rec.slug, slug: r.slug || sluggify(name), cat: r.category || 'unarmed', group: r.group || 'brawling',
-        damage: { dice: base.dice || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, traits: this._subst(r.traits || [], ch, inst), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name });
+        damage: { dice: base.dice || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, tags: r.tags, traits: (this._subst(r.traits || [], ch, inst) || []).filter((t) => !String(t).includes('{')), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name });
+    }
+    // Solarian crystals on a manifestation: potency and striking like runes; the others add dice.
+    const crystals = (ch.toggles || []).filter((t) => t.crystal && t.on);
+    for (const w of weapons) {
+      if (!(w.rec.tags || []).some((t) => t === 'solar-weapon' || t === 'solar-flare')) continue;
+      const mine = crystals.filter((t) => t.on === w.rec.slug).map((t) => t.crystal);
+      const pot = Math.max(0, ...mine.map((c) => Number((/^([123])-weapon-potency/.exec(c) || [])[1]) || 0));
+      const str = Math.max(0, ...mine.map((c) => (/^striking/.test(c) ? (/advanced/.test(c) ? 3 : /tactical/.test(c) ? 2 : 1) : 0)));
+      if (w.rec.slug === 'solar-flare' && w.rec.range) {
+        if (feats.has('distant-flare')) w.rec.range += 15;
+        if (feats.has('homing-mote')) w.rec.range *= 3;
+      }
+      w.item = { potency: pot, striking: str, potencyLabel: 'Potency crystal' };
+      w.crystals = mine.filter((c) => /^(gluon|graviton|photon|quasar)/.test(c));
     }
     // Weapon familiarity and similar: "for proficiency, these weapons count as simple/martial" (MartialProficiency rules).
     const familiar = [];
@@ -1675,7 +1751,7 @@ export class Engine {
       if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
       const def = this._subst(r.definition || [], ch, inst);
       if (/\{(item|actor)\|/.test(JSON.stringify(def))) continue;
-      familiar.push({ def, sameAs: r.sameAs, value: typeof r.value === 'number' ? r.value : null, slug: r.slug });
+      familiar.push({ def, sameAs: r.sameAs, value: typeof r.value === 'number' ? r.value : typeof r.value === 'string' ? Number(this._value(ch, inst, r.value)) || 0 : null, slug: r.slug });
     }
     // ranged: the Strike's own reading (thrown weapons are melee). Mauler Dedication asks for "item:melee" and
     // "item:usage:hands:2" (melee weapons that need two hands), Aristocratic Arms for one-handed weapons and shields.
@@ -1687,16 +1763,18 @@ export class Engine {
       if (rec.usage) o.add('item:usage:hands:' + (/two-hands/.test(rec.usage) ? 2 : 1));
       if (rec.base) o.add('item:base:' + rec.base);
       if (rec.group) o.add('item:group:' + rec.group);
+      for (const t of rec.tags || []) o.add('item:tag:' + t);
       if (gunAsFirearm(rec, ch.build)) o.add('item:group:firearm');
       if (!rec.base && rec.slug) o.add('item:base:' + rec.slug);
       let best = 0;
       for (const f of familiar) {
         if (!test(f.def, o)) continue;
-        best = Math.max(best, f.sameAs ? (R.attacks[f.sameAs] || 0) : (f.value || 0), f.slug ? (R.attacks[f.slug] || 0) : 0);
+        // A group with its own tracked rank uses that (a Striker's martial guns stay trained); others the rule's value.
+        best = Math.max(best, f.slug && R.attacks[f.slug] !== undefined ? R.attacks[f.slug] : f.sameAs ? (R.attacks[f.sameAs] || 0) : (f.value || 0));
       }
       return best;
     };
-    return weapons.map(({ rec: rec0, item, source }) => {
+    return weapons.map(({ rec: rec0, item, source, crystals: cryst }) => {
       const rec = rec0;
       const traits = rec.traits || [];
       // Thrown weapons of the dart group (javelin, dart, shuriken) are ranged attacks; a dagger is a melee weapon you can throw.
@@ -1752,6 +1830,11 @@ export class Engine {
       // Kickback: a –2 circumstance penalty to hit unless your Strength modifier is +2 or more (a deployed Bipod switches
       // it off), and 1 more damage (below).
       const kickback = traits.includes('kickback');
+      const swOn = (o) => (ch.toggles || []).find((t) => t.option === o)?.on || null;
+      const getEm = swOn('target:mark:get-em');
+      if (getEm) mods.push({ label: 'Get \u2019Em!', value: 1, type: 'status' });
+      const overclocked = swOn('overclock-weapon') && uw === 'weapon' && traits.includes('tech');
+      if (overclocked) mods.push({ label: 'Overclock Weapon', value: 1, type: 'status' });
       if (kickback && A.str < 2) {
         const kOpts = new Set([...ch.options, ...(ch.stateOptions || []), ...wOpts]);
         const off = ch.rules.some(({ r: a, inst }) => a.key === 'AdjustModifier' && a.slug === 'kickback' && a.suppress
@@ -1778,6 +1861,10 @@ export class Engine {
       if (isAlchBomb) dSel.push('alchemical-bomb-damage');
       if (rec.srcSlug) dSel.push('{item|_id}-damage');
       const dm = this._mods(ch, dSel, state, wOpts, ['weapon-specialization']); // specialization is added above, by rank
+      if (getEm === 'lead') dm.mods.push({ label: 'Get \u2019Em!', value: 1 + Math.floor(L / 5), type: 'status' });
+      if (overclocked) dm.mods.push({ label: 'Overclock Weapon', value: Math.ceil(L / 2), type: 'status' });
+      const critFlat = dm.mods.filter((m) => m.critical);
+      if (critFlat.length) dm.mods = dm.mods.filter((m) => !m.critical);
       // Extra damage dice (Strategic Strike: +3d6 precision while Devising a Stratagem). Only ones whose conditions
       // are all known here; ones that depend on the target (sneak attack) stay out, as before.
       const extraDice = [], diceNotes = [];
@@ -1825,7 +1912,7 @@ export class Engine {
           const what = `${n}${r.dieSize} ${dType || (r.category === 'precision' ? 'precision' : rec.damage?.type || '')}`.trim();
           const src = inst.rec.name.replace(/^(Spell )?Effect: /, '');
           if (tgt.length) diceNotes.push({ label: src, text: `+${what} against ${against(tgt)}.` });
-          else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${what}.`, crit: true });
+          else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${r.category === 'persistent' && inst.rec.sys === 'sf' ? what.replace(' ', ' persistent ') : what}.`, crit: true });
           else extraDice.push({ text: ` + ${what}`, source: src });
         }
         // Notes for stratagem Strikes (Certain Stratagem: on a miss, half your strategic strike damage).
@@ -1842,6 +1929,21 @@ export class Engine {
       }
       this._weaponCtx = null;
       const dmgType = rec.damage?.type || '';
+      for (const m of critFlat) diceNotes.push({ label: m.label, text: `Critical hit: also ${m.value} ${m.damageType ? (m.damageType === 'bleed' ? 'persistent bleed' : m.damageType) : dmgType}.`, crit: true });
+      const areaTrait = traits.find((t) => /^area-/.test(t));
+      // Aim (operative): precision damage against the mark, with a ranged weapon that isn't an area weapon; a Striker's with
+      // one-handed agile or finesse melee weapons and unarmed attacks too.
+      const lightMelee = !ranged && (traits.includes('agile') || traits.includes('finesse')) && !/two-hands/.test(rec.usage || '');
+      const aimed = swOn('target:mark:aim') && ((ranged && !areaTrait && !traits.includes('bomb')) || (lightMelee && feats.has('striker')));
+      const plainDice = extraDice.slice();
+      if (aimed) extraDice.push({ text: ` + ${ch.flags['operative.aim.diceNumber'] || 1}d${ch.flags['operative.aim.dieSize'] || 4} precision`, source: 'Aim' });
+      for (const c of cryst || []) {
+        const att = swOn('stellar-attunement');
+        if (/^gluon/.test(c)) extraDice.push({ text: ` + 1${/superior/.test(c) ? 'd10' : /advanced/.test(c) ? 'd8' : /tactical/.test(c) ? 'd6' : 'd4'} persistent bleed`, source: 'Gluon crystal' });
+        else if (/^graviton/.test(c) && att === 'graviton') extraDice.push({ text: ` + 1d6 ${dmgType}`, source: 'Graviton crystal' });
+        else if (/^photon/.test(c) && att === 'photon') extraDice.push({ text: ' + 1d6 fire', source: 'Photon crystal' });
+        else if (/^quasar/.test(c)) diceNotes.push({ label: 'Quasar crystal', text: 'A 19 on the die is a critical hit if it\u2019s a success.' });
+      }
       // Persistent and splash bonuses (Burn It!: +1 persistent fire) don't add to the hit itself.
       const ds = stackMods(dm.mods.filter((m) => !m.category || m.category === 'precision'));
       const extras = {};
@@ -1927,9 +2029,26 @@ export class Engine {
       let die = rec.damage ? (rec.damage.die || '') : 'd4';
       if (die && dieSet) die = dieSet;
       if (die && dieUp && DIES.includes(die)) die = DIES[Math.min(DIES.length - 1, DIES.indexOf(die) + dieUp)];
+      // Multiple attack penalty: smaller against an operative's mark (Tactical Barrage) and suppressed targets (Overwhelming Assault).
+      let mapBy = agile ? 4 : 5;
+      if (swOn('target:condition:suppressed') && feats.has('overwhelming-assault')) mapBy = Math.min(mapBy, agile ? 3 : 4);
+      if (swOn('target:mark:aim') && feats.has('tactical-barrage')) mapBy = Math.min(mapBy, agile ? 2 : 3);
+      const map = [attack - mapBy, attack - 2 * mapBy];
+      const hitDmg = `${die ? `${dice}${die}${dmgMod ? (dmgMod > 0 ? '+' : '') + dmgMod : ''}` : Math.max(1, dice + dmgMod)} ${dmgType}`.trim()
+          + Object.entries(extras).map(([t, v]) => ` + ${v} ${t}`).join('') + runeDice.join('');
+      // Area Fire and Auto-Fire: no attack roll, a basic Reflex save against your class DC + tracking, for the weapon's damage.
+      let area = null;
+      const twoH = /two-hands/.test(rec.usage || '');
+      if (ch.classDC && item && !traits.includes('bomb')) {
+        const rng = rec.range || 0, five = (n) => Math.max(5, Math.floor(n / 5) * 5);
+        const m = areaTrait && /^area-(burst|cone|line)(?:-(\d+))?$/.exec(areaTrait);
+        if (m) area = { kind: 'Area Fire', shape: m[1] === 'burst' ? `${m[2] || 5}-foot burst within ${rng} ft` : `${m[2] || rng}-foot ${m[1]}` };
+        else if (traits.includes('automatic')) area = { kind: 'Auto-Fire', shape: `${five(feats.has('action-hero') ? rng : rng / 2)}-foot cone` };
+        else if (!ranged && twoH && rec.cat !== 'unarmed' && feats.has('whirling-swipe')) area = { kind: 'Whirling Swipe', shape: `${traits.includes('reach') ? 10 : 5}-foot burst around you`, dc: traits.includes('sweep') || traits.includes('backswing') ? 1 : 0 };
+        if (area) area = { ...area, dc: ch.classDC.total + potency + (area.dc || 0), damage: hitDmg + plainDice.map((x) => x.text).join('') };
+      }
       return {
-        name: rec.name, rec, item, source, attack, rank, attr, traits, ranged,
-        map: agile ? [attack - 4, attack - 8] : [attack - 5, attack - 10],
+        name: rec.name, rec, item, source, attack, rank, attr, traits, ranged, map, area,
         damage: `${die ? `${dice}${die}${dmgMod ? (dmgMod > 0 ? '+' : '') + dmgMod : ''}` : Math.max(1, dice + dmgMod)} ${dmgType}`.trim()
           + Object.entries(extras).map(([t, v]) => ` + ${v} ${t}`).join('') + runeDice.join('') + extraDice.map((x) => x.text).join(''),
         stratagem: wOpts.has('check:substitution:devise-a-stratagem'), extraDice,

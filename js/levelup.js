@@ -123,16 +123,16 @@ function choiceList() {
     list.push({ id: 'int', kind: 'Intelligence increase · new trained skill' + (n > 1 ? 's' : ''), done: cur.length >= n, value: cur.length ? cur.map(titleCase).join(', ') : null, hint: `Your Intelligence went up: train ${n} more skill${n > 1 ? 's' : ''}.`,
       sub: `<div class="row">${avail.map((s) => `<label class="check small" style="padding:2px 6px 2px 0"><input type="checkbox" data-int="${s}" ${cur.includes(s) ? 'checked' : ''} ${!cur.includes(s) && cur.length >= n ? 'disabled' : ''}> ${esc(titleCase(s))}</label>`).join('')}</div>` });
   }
-  if (after.increaseLevels.includes(L1)) {
-    const cur = draft.skills.inc[L1] || '';
+  for (const lv of [L1, L1 + 0.5]) if (after.increaseLevels.includes(lv)) {
+    const cur = draft.skills.inc[lv] || '', ingenuity = lv % 1 > 0;
     const limit = L1 >= 15 ? 4 : L1 >= 7 ? 3 : 2;
     const rankOf = (s) => (s.startsWith('lore:') ? (after.ranks.lores[loreName(s.slice(5))] || 0) : after.ranks.skills[s]) - (cur === s ? 1 : 0);
-    const opts = [...Object.keys(SKILLS), ...Object.keys(after.ranks.lores).map((l) => 'lore:' + l)].map((s) => {
+    const opts = (ingenuity ? ['computers', 'crafting'] : [...Object.keys(SKILLS), ...Object.keys(after.ranks.lores).map((l) => 'lore:' + l)]).map((s) => {
       const b = rankOf(s);
       return `<option value="${esc(s)}" ${cur === s ? 'selected' : ''} ${b + 1 > limit && cur !== s ? 'disabled' : ''}>${esc(titleCase(s.replace(/^lore:/, '')))} — ${RANKS[b]} → ${RANKS[Math.min(4, b + 1)]}</option>`;
     }).join('');
-    list.push({ id: 'inc', kind: `Skill increase · level ${L1}`, done: !!cur, value: cur ? titleCase(cur.replace(/^lore:/, '')) : null, hint: limit >= 3 ? `You can now raise a skill to ${RANKS[limit].toLowerCase()}.` : '',
-      sub: `<select data-inc aria-label="Skill increase" class="${cur ? '' : 'needs'}"><option value="">— choose a skill —</option>${opts}</select>` });
+    list.push({ id: ingenuity ? 'inc2' : 'inc', kind: `${ingenuity ? 'Mechanic’s Ingenuity' : 'Skill increase'} · level ${L1}`, done: !!cur, value: cur ? titleCase(cur.replace(/^lore:/, '')) : null, hint: limit >= 3 ? `You can now raise a skill to ${RANKS[limit].toLowerCase()}.` : '',
+      sub: `<select data-inc="${lv}" aria-label="Skill increase" class="${cur ? '' : 'needs'}"><option value="">— choose a skill —</option>${opts}</select>` });
   }
   const sw = spellWarn(after);
   if (sw > baseSpellWarn || (after.spellcasting.entries.length && gains().some((g) => /repertoire|spellbook|familiar|dirge|known/i.test(g.text)))) {
@@ -225,7 +225,7 @@ function render() {
     draft.skills.int[L1] = arr;
     recompute();
   }));
-  $$('[data-inc]', main).forEach((s) => (s.onchange = () => { if (s.value) draft.skills.inc[L1] = s.value; else delete draft.skills.inc[L1]; recompute(); }));
+  $$('[data-inc]', main).forEach((s) => (s.onchange = () => { if (s.value) draft.skills.inc[s.dataset.inc] = s.value; else delete draft.skills.inc[s.dataset.inc]; recompute(); }));
   const fin = $('#finish');
   if (fin) fin.onclick = finish;
 }

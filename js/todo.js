@@ -39,6 +39,7 @@ export function todosAt(ch, build, n) {
   for (const s of boostSlotsAt(ch, n)) if (!boostDone(build, s)) t.push(s.label);
   if (intLeft(ch, build, n)) t.push('Intelligence skills');
   if (ch.increaseLevels.includes(n) && !build.skills.inc[n]) t.push('Skill increase');
+  if (ch.increaseLevels.includes(n + 0.5) && !build.skills.inc[n + 0.5]) t.push('Mechanic\u2019s Ingenuity increase');
   for (const s of ch.slots.filter((x) => x.level === n)) if (!build.feats[s.id]) t.push(s.label);
   for (const c of ch.pending) if (keyLevel(ch, c.key) === n) t.push(c.prompt);
   return t;

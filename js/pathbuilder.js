@@ -391,7 +391,7 @@ export function convertPathbuilder(data, db, engine) {
     const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
     const cands = [...Object.keys(target).map((s) => ({ k: s, need: target[s] - cur[s], next: cur[s] + 1 })),
       ...Object.keys(loreT).map((n) => ({ k: 'lore:' + n, need: loreT[n] - (curLore[n] || 0), next: (curLore[n] || 0) + 1 }))]
-      .filter((x) => x.need > 0 && x.next <= limit)
+      .filter((x) => x.need > 0 && x.next <= limit && (lv % 1 === 0 || x.k === 'computers' || x.k === 'crafting'))
       // Regular skills first: Lore ranks often come from the Lore feat's own increases.
       .sort((a, x) => Number(a.k.startsWith('lore:')) - Number(x.k.startsWith('lore:')) || x.need - a.need);
     const c = cands[0];

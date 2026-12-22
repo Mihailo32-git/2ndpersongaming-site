@@ -192,12 +192,17 @@ const SYNTH = {
       html: '<p>Stone armor made by the <b>Armor in Earth</b> impulse: medium armor that uses your highest armor proficiency, with its armor specialization effect (plate: resistance to slashing). From 3rd level it is heavy armor with AC +5 and the bulwark trait.</p><p>Your own armor\'s bonuses and magic are suppressed; its potency and resilient runes carry over. It lasts 10 minutes. Wear it from <b>Impulse armor</b> in your Equipment.</p>' },
     { slug: 'kinetic-rusty-shield', name: 'Rusty Steel Shield', type: 'shield', kinetic: 'metal-carapace', level: 1, price: null, bulk: 0, ac: 2, shieldAc: 2, hardness: 5, hp: 20,
       runes: { reinforcing: 0 }, traits: [], rarity: 'common', _synth: true, src: 'Metal Carapace impulse', lic: '',
-      html: '<p>The steel shield <b>Metal Carapace</b> can make in a free hand. You can Shield Block with it even without the feat, and its hand still counts as free for impulses. It crumbles if it breaks or leaves your grasp. Every 3 levels after 1st its Hardness rises by 1 and its HP by 4.</p>' }],
+      html: '<p>The steel shield <b>Metal Carapace</b> can make in a free hand. You can Shield Block with it even without the feat, and its hand still counts as free for impulses. It crumbles if it breaks or leaves your grasp. Every 3 levels after 1st its Hardness rises by 1 and its HP by 4.</p>' },
+    // Solarian's Solar Shield feat (Starfinder): there whenever no other shield is held.
+    { slug: 'kinetic-solar-shield', name: 'Solar Shield', type: 'shield', kinetic: 'solar-shield', level: 1, price: null, bulk: 0, ac: 1, shieldAc: 1, hardness: 1, hp: 7,
+      runes: { reinforcing: 0 }, traits: [], rarity: 'common', _synth: true, src: 'Solar Shield feat', lic: '',
+      html: '<p>The small shield of stellar energy from <b>Solar Shield</b>. It needs no hand. Raise it for +1 AC, and Shield Block with it while it is raised.</p><p>Hardness: half your level, rounded up. HP: 5 plus twice your level. It can\'t be broken, but once destroyed you can\'t make a new one for 10 minutes. It vanishes while you are unattuned.</p>' }],
 };
 /** A kineticist impulse's armor or shield at a character level (Armor in Earth turns heavy at 3rd; the rusty shield toughens every 3 levels). */
 export function kineticGear(rec, level) {
   if (!rec || !rec.kinetic) return rec;
   if (rec.slug === 'kinetic-armor-in-earth' && level >= 3) return { ...rec, cat: 'heavy', ac: 5, traits: ['bulwark'] };
+  if (rec.slug === 'kinetic-solar-shield') return { ...rec, hardness: Math.ceil(level / 2), hp: 5 + 2 * level };
   if (rec.slug === 'kinetic-rusty-shield') { const n = Math.max(0, Math.floor((level - 1) / 3)); return { ...rec, hardness: 5 + n, hp: 20 + 4 * n }; }
   return rec;
 }

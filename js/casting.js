@@ -175,7 +175,8 @@ export function buildSpellcasting(engine, ch, statMods) {
     const slots = cfg.slots(L);
     const maxRank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r <= 9));
     // Mind Over Matter (psychic 20th): a second 10th-rank slot.
-    if (slots[10] && owned.has('mind-over-matter')) slots[10] += 1;
+    // Starfinder's Transcended Existence, Root Access and Quantum Research do the same.
+    if (slots[10] && ['mind-over-matter', 'transcended-existence', 'root-access', 'quantum-research'].some((x) => (x === 'mind-over-matter' ? owned.has(x) && !ch.items.some((i) => i.rec.slug === 'mind-over-matter-sf') : owned.has(x)))) slots[10] += 1;
     const e = {
       id: 'class', label: cls.name, source: 'class', classSlug: cls.slug, trad, type: cfg.type, attr, ...stats(attr),
       // Cantrip Expansion: two more cantrips (prepared each day, or in the repertoire).
@@ -186,6 +187,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     if (cfg.psychic && owned.has('conscious-spell-specialization')) {
       for (let r = 1; r <= (L >= 18 ? 5 : 4); r++) if (r <= maxRank) e.bonusSlots.push({ rank: r, key: 'c' + r, count: 1, label: 'Conscious Spell Specialization: only spells your conscious mind grants' });
     }
+    if (owned.has('cache-caster')) e.extraSlots.push({ rank: maxRank, count: 1, kind: 'cache', label: 'Spell cache' });
     if (!trad) e.warnings.push(`Choose ${cfg.trad === 'bloodline' ? 'a bloodline' : cfg.trad === 'patron' ? 'a patron' : cfg.trad === 'subclass' ? 'a ' + cfg.sub : 'an eidolon'} to set your tradition`);
 
     // Spells granted by the subclass (bloodline/mystery granted spells, psychic conscious mind)
@@ -399,6 +401,14 @@ export function buildSpellcasting(engine, ch, statMods) {
     const item = { ...x, source, trad, attr, ...stats(attr), ...extra };
     (isCantrip(x.rec) ? focus.cantrips : focus.spells).push(item);
   };
+  // Another subclass's focus spell: New and Syncretic Epiphany (mystic), Cross-Platform Application (technomancer).
+  for (const it of ch.items) {
+    const tier = { 'new-epiphany': 'initial', 'syncretic-epiphany': 'advanced', 'cross-platform-application': 'initial' }[it.rec.slug];
+    const t = tier && it.sel?.other && db.get(it.sel.other)?.spellGrants?.tiers;
+    if (!t) continue;
+    addFocus(t[tier], it.rec.name, it, { tier });
+    if (it.rec.slug === 'cross-platform-application' && owned.has('advanced-cross-platform-application')) addFocus(t.advanced, 'Advanced Cross-Platform Application', it, { tier: 'advanced' });
+  }
   const innateFromItems = [];
   for (const it of ch.items) {
     const g = it.rec.spellGrants;

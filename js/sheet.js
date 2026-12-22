@@ -454,6 +454,7 @@ function render() {
     <div class="pip-col">
       <div class="pip-row"><span class="pip-label">Hero</span>${[1, 2, 3].map((i) => `<button type="button" class="pip ${state.hero >= i ? 'on' : ''}" data-hero="${i}" aria-label="Hero point ${i}" aria-pressed="${state.hero >= i}"></button>`).join('')}</div>
       ${focusMax ? `<div class="pip-row"><span class="pip-label">Focus</span>${Array.from({ length: focusMax }, (_, i) => `<button type="button" class="pip sq ${state.focus > i ? 'on' : ''}" data-focus="${i + 1}" aria-label="Focus point ${i + 1}" aria-pressed="${state.focus > i}"></button>`).join('')}</div>` : ''}
+      ${ch.resources?.vitalityNetwork ? vitalityRow(ch.resources.vitalityNetwork) : ''}
       <div class="pip-row"><span class="pip-label">Dying</span>${[1, 2, 3, 4].map((i) => `<button type="button" class="pip dy ${state.dying >= i ? 'on' : ''}" data-dying="${i}" aria-label="Dying ${i}" aria-pressed="${state.dying >= i}"></button>`).join('')}</div>
       <div class="pip-row"><span class="pip-label">Wounded</span>${[1, 2, 3].map((i) => `<button type="button" class="pip dy ${state.wounded >= i ? 'on' : ''}" data-wounded="${i}" aria-label="Wounded ${i}" aria-pressed="${state.wounded >= i}"></button>`).join('')}</div>
     </div>
@@ -711,6 +712,32 @@ function wireActList(list, redraw) {
   });
 }
 
+// ---- Mystic's vitality network: Hit Points to give away (Transfer Vitality), some back each turn, all of them on Refocus.
+const vitalityNow = () => { const v = ch.resources.vitalityNetwork; return Math.max(0, Math.min(state.vitality ?? v.max, v.max)); };
+function vitalityRow(v) {
+  const n = vitalityNow(), btn = (a, l, t, off) => `<button type="button" class="btn small" data-vn="${a}" title="${esc(t)}" ${off || readOnly ? 'disabled' : ''}>${l}</button>`;
+  return `<div class="pip-row vn-row"><span class="pip-label" title="Vitality network">Vitality</span><b class="mono">${n}/${v.max}</b>
+    <span class="vn-acts no-print">${btn('transfer', 'Transfer', `Transfer Vitality: up to ${v.transfer} Hit Points to yourself or a bonded creature within 60 feet`, !n)}${btn('turn', '+' + v.regain, `Start of your turn in combat: the network regains ${v.regain}`, n >= v.max)}${btn('full', 'Full', 'Refocus: the network regains all its Hit Points', n >= v.max)}</span></div>`;
+}
+function vitalityAct(a) {
+  const v = ch.resources.vitalityNetwork, n = vitalityNow();
+  if (a === 'turn') { state.vitality = Math.min(v.max, n + v.regain); change(); return; }
+  if (a === 'full') { state.vitality = v.max; change(); return; }
+  const top = Math.min(n, v.transfer);
+  const md = modal('Transfer Vitality');
+  md.body.innerHTML = `<p class="small" style="margin-top:0">Move up to ${top} Hit Points out of your network (${n}/${v.max}).</p>
+    <label class="field"><span>Hit Points</span><input type="number" inputmode="numeric" min="1" max="${top}" value="${top}" data-vnn></label>
+    <div class="row end" style="gap:8px;margin-top:10px"><button type="button" class="btn" data-vnself>Heal myself</button><button type="button" class="btn primary" data-vnally>Heal an ally</button></div>`;
+  const go = (self) => {
+    const k = Math.max(1, Math.min(top, Number($('[data-vnn]', md.body).value) || 0));
+    state.vitality = n - k;
+    if (self) state.hp = Math.min(ch.hp.max, state.hp + k);
+    md.close(); change(); toast(self ? `You regain ${k} HP` : `${k} HP for your ally: tell them`, 'ok');
+  };
+  $('[data-vnself]', md.body).onclick = () => go(true);
+  $('[data-vnally]', md.body).onclick = () => go(false);
+}
+
 // ---- Starfinder ammunition: a gun's magazine, or the battery or chem tank in it (ammo.js keeps the rules).
 const invItem = (id) => (id ? build.inventory.find((x) => x.id === id) : null);
 const hostName = (id) => { const h = invItem(id); return h ? itemName({ ...h, rec: db.get(h.ref) || {} }) : ''; };
@@ -792,13 +819,14 @@ function openReload(id) {
 
 TAB_RENDER.actions = (el) => {
   el.innerHTML = `<h3 class="sub-head">Strikes</h3>${(ch.toggles || []).length ? `<div class="strike-toggles" role="group" aria-label="Strike options">${ch.toggles.map((t) => (t.subs.length
-    ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
+    ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : t.option === 'stellar-attunement' ? 'Unattuned' : t.crystal ? 'Not used' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
     : `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><input type="checkbox" data-tog="${esc(t.option)}" ${t.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}><span>${esc(t.label)}</span></label>`)).join('')}</div>` : ''}${ch.strikes.map((s) => `
     <div class="strike"><div class="s-name" ${s.rec._pack ? `data-show="${esc(refOf(s.rec))}" role="button"` : ''}><b>${esc(s.name)}${s.item && s.item.qty > 1 ? ` <span class="muted small">×${s.item.qty}</span>` : ''}</b>${s.item && s.item.left != null ? ` <span class="badge ${s.item.left ? '' : 'warn'}">${s.item.left} left${s.item.infused ? ' · infused' : ''}</span>` : ''}
       <div class="s-traits">${[esc(s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee'), ...s.traits.filter((t) => t !== 'consumable').map((t) => traitLink(t, true, db.traits))].join(' · ')}</div>
       ${(s.runes || []).length || s.material ? `<div class="s-runes">${(s.runes || []).map((r) => { const ref = runeRef(db, db.runeData?.weapon?.[r.slug]); return `<span class="badge rune-badge" ${ref ? `data-show="${esc(ref)}" role="button"` : ''}>${esc(r.name)}</span>`; }).join(' ')}${s.material ? ` <span class="badge mat-badge">${esc(materialLabel(db, s.material))}</span>` : ''}</div>` : ''}</div>
       <div class="atk" aria-label="Attack bonuses"><span>${signed(s.attack)}</span><span>${signed(s.map[0])}</span><span>${signed(s.map[1])}</span></div>
       <div class="dmg">${esc(s.damage)}${s.persistent ? `<div class="tiny muted">${esc(s.persistent)}</div>` : ''}${s.splash ? `<div class="tiny muted">${s.splash} splash</div>` : ''}</div>
+      ${s.area ? `<div class="s-area"><b>${esc(s.area.kind)}</b> <span class="s-area-dc">DC ${s.area.dc}</span> basic Reflex · ${esc(s.area.damage)} · ${esc(s.area.shape)}</div>` : ''}
       ${s.ranged ? ammoLine(s.item) : ''}
       ${s.notes.length || s.dmgNotes.length ? `<div class="s-notes">${[...s.notes, ...s.dmgNotes].map((n) => `${signed(n.value)} ${esc(n.label)} (situational)`).join(' · ')}</div>` : ''}
       ${(s.runeNotes || []).length ? `<div class="s-notes s-rune-notes">${s.runeNotes.map((n) => `<div><b>${esc(n.label)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`).join('')}
@@ -1811,14 +1839,15 @@ TAB_RENDER.equipment = (el) => {
     let row = `<div class="inv-item kin-item ${on ? 'on' : ''}" data-row-show="${esc(k.ref)}">${invIcon('armor')}<div class="inv-main"><div class="inv-name">${esc(r.name)} <span class="badge">impulse</span>${on ? ' <span class="badge accent">worn</span>' : ''}</div><div class="inv-sub">${esc(stats)}</div></div>
       <div class="inv-acts no-print">${readOnly ? '' : eqBtn('data-kinwear', k.feat, on ? 'Dismiss' : 'Wear', on ? '' : 'primary')}</div></div>`;
     if (on && k.feat === 'metal-carapace') {
-      const sh = ch.shield?.kinetic ? ch.shield.rec : null;
+      const sh = ch.shield?.rec.slug === 'kinetic-rusty-shield' ? ch.shield.rec : null;
       const hard = sh ? sh.hardness : 5 + Math.max(0, Math.floor((ch.level - 1) / 3)), hp = sh ? sh.hp : 20 + 4 * Math.max(0, Math.floor((ch.level - 1) / 3));
       row += `<div class="inv-item kin-item ${sh ? 'on' : ''}" data-row-show="@equipment/kinetic-rusty-shield">${invIcon('weapon')}<div class="inv-main"><div class="inv-name">Rusty Steel Shield <span class="badge">impulse</span>${sh ? ' <span class="badge accent">in hand</span>' : ''}</div>
         <div class="inv-sub">+2 AC raised · Hardness ${hard} · HP ${hp} (BT ${Math.floor(hp / 2)}) · Shield Block without the feat · its hand stays free for impulses</div></div>
         <div class="inv-acts no-print">${readOnly ? '' : eqBtn('data-kinshield', 'rusty', sh ? 'Drop' : 'Make shield', sh ? '' : 'primary')}</div></div>`;
     }
     return row;
-  }).join('');
+  }).join('') + (ch.shield?.rec.slug === 'kinetic-solar-shield' ? `<div class="inv-item kin-item on" data-row-show="@equipment/kinetic-solar-shield">${invIcon('weapon')}<div class="inv-main"><div class="inv-name">Solar Shield <span class="badge">solar</span></div>
+        <div class="inv-sub">+1 AC raised · Hardness ${ch.shield.rec.hardness} · HP ${ch.shield.rec.hp} · can’t be broken · takes no hand · only while attuned</div></div></div>` : '');
   const heldRows = held.length
     ? held.map(itemRow).join('')
     : `<div class="inv-empty">${invIcon('weapon')}<span>Empty hands. Wield a weapon, shield or staff from your gear.</span></div>`;
@@ -1857,7 +1886,7 @@ TAB_RENDER.equipment = (el) => {
     <div class="inv-grid">
       <section class="inv-eq" aria-label="Equipped">
         <h3 class="inv-h">Armor</h3>${kWorn && kWorn.suppressed ? `<p class="muted small kin-note">Suppressed while you wear ${esc(kWorn.rec.name)}: its potency and resilient runes carry over to it.</p>` : ''}${armorSlot}
-        ${kinRows ? `<h3 class="inv-h">Impulse armor</h3>${kinRows}` : ''}
+        ${kinRows ? `<h3 class="inv-h">${(ch.kineticArmor || []).length ? 'Impulse armor' : 'Solar manifestations'}</h3>${kinRows}` : ''}
         <h3 class="inv-h">Wielded <span class="inv-hands" aria-label="${hands} of 2 hands used">${[1, 2].map((i) => `<i class="${hands >= i ? 'on' : ''} ${hands > 2 ? 'over' : ''}"></i>`).join('')}</span></h3>${heldRows}
         ${hands > 2 ? '<p class="bad small">You only have two hands: stow something.</p>' : ''}
         <h3 class="inv-h">Worn</h3>${wornRows}
@@ -2459,6 +2488,7 @@ function wire() {
     hpPad(build.name || 'Character', mode, (n) => (mode === 'dmg' ? takeDamage(n) : mode === 'heal' ? healHp(n) : setTemp(n)));
   }));
   $$('[data-hero]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.hero); state.hero = state.hero >= i ? i - 1 : i; change(); }));
+  $$('[data-vn]', main).forEach((b) => (b.onclick = () => vitalityAct(b.dataset.vn)));
   $$('[data-focus]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.focus); state.focus = state.focus >= i ? i - 1 : i; change(); }));
   $$('[data-dying]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.dying); state.dying = state.dying >= i ? i - 1 : i; change(); }));
   $$('[data-wounded]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.wounded); state.wounded = state.wounded >= i ? i - 1 : i; change(); }));
@@ -2477,7 +2507,7 @@ function wire() {
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   const gb = $('#guideBtn'); if (gb) gb.onclick = () => openClassGuide(db, ch.class.slug, ch.ownedSlugs);
   $('#restBtn').onclick = () => {
-    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false;
+    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.vitality = null; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false;
   const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
     prepareStaff(wieldedStaves()[0] || carriedStaves()[0]);

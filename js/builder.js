@@ -460,6 +460,7 @@ function pickTraining(field, lv) {
 }
 function pickIncrease(lv) {
   const limit = lv >= 15 ? 4 : lv >= 7 ? 3 : 2;
+  const ingenuity = lv % 1 > 0; // Mechanic's Ingenuity (3.5, 7.5, 15.5): Computers or Crafting only
   const get = () => (build.skills.inc[lv] ? [build.skills.inc[lv]] : []);
   // The rank before this increase: today's rank (read fresh, the picker recomputes after each tap) less this and later increases.
   const base = (s) => {
@@ -468,11 +469,11 @@ function pickIncrease(lv) {
     return Math.max(0, (s.startsWith('lore:') ? (R.lores[loreName(s.slice(5))] || 0) : R.skills[s]) - later);
   };
   openSkillList({
-    title: `Skill increase — level ${lv}`, max: 1, single: true, lores: true,
+    title: `${ingenuity ? 'Mechanic’s Ingenuity' : 'Skill increase'} — level ${Math.floor(lv)}`, max: 1, single: true, lores: true,
     intro: limit >= 4 ? 'Raise one skill a step — up to legendary.' : limit >= 3 ? 'Raise one skill a step — up to master.' : 'Train a new skill or raise one to expert.',
     get, set: (arr) => { if (arr[0]) build.skills.inc[lv] = arr[0]; else delete build.skills.inc[lv]; },
     base: (s) => base(s),
-    cap: (s, b) => (b >= 4 ? 'Already legendary' : b + 1 > limit ? `${RANKS[b + 1]} needs level ${b + 1 >= 4 ? 15 : 7}` : ''),
+    cap: (s, b) => (ingenuity && !['computers', 'crafting'].includes(s) ? 'Computers or Crafting only' : b >= 4 ? 'Already legendary' : b + 1 > limit ? `${RANKS[b + 1]} needs level ${b + 1 >= 4 ? 15 : 7}` : ''),
   });
 }
 function pickLanguages() {
@@ -793,15 +794,15 @@ function levelSection(n) {
     slots.sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9));
     rows += slots.map(featRow).join('');
     rows += boostsRow(n);
-    if (ch.increaseLevels.includes(n)) {
-      const cur = build.skills.inc[n];
+    for (const lv of [n, n + 0.5]) if (ch.increaseLevels.includes(lv)) {
+      const cur = build.skills.inc[lv];
       let note = '';
       if (cur) {
-        const later = ch.increaseLevels.filter((l) => l > n && build.skills.inc[l] === cur).length;
+        const later = ch.increaseLevels.filter((l) => l > lv && build.skills.inc[l] === cur).length;
         const r = (cur.startsWith('lore:') ? ch.ranks.lores[loreName(cur.slice(5))] : ch.ranks.skills[cur]) - later;
         note = `${RANKS[Math.max(0, r - 1)]} → <b>${RANKS[r]}</b>`;
       }
-      rows += crow({ label: 'Skill increase', value: cur ? esc(titleCase(cur.replace(/^lore:/, ''))) : 'Choose…', todo: !cur, icon: cur ? '↑' : '!', act: { t: 'inc', lv: n }, note });
+      rows += crow({ label: lv % 1 ? 'Mechanic’s Ingenuity increase' : 'Skill increase', value: cur ? esc(titleCase(cur.replace(/^lore:/, ''))) : 'Choose…', todo: !cur, icon: cur ? '↑' : '!', act: { t: 'inc', lv }, note });
     }
     if (ch.intPicks[n]) {
       const cur = (build.skills.int[n] || []).filter(Boolean);
