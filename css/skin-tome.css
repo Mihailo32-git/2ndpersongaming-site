@@ -1,0 +1,87 @@
+/* The tome theme. Generated from tools/skins.src.css by tools/split-skins.mjs: edit that file instead. */
+@font-face{ font-family: 'Cinzel'; font-style: normal; font-display: swap; font-weight: 400 900; src: url(../fonts/cinzel-latin-wght-normal.woff2) format('woff2'); }
+@font-face{ font-family: 'EB Garamond'; font-style: normal; font-display: swap; font-weight: 400 800; src: url(../fonts/eb-garamond-latin-wght-normal.woff2) format('woff2'); }
+@font-face{ font-family: 'EB Garamond'; font-style: italic; font-display: swap; font-weight: 400 800; src: url(../fonts/eb-garamond-latin-wght-italic.woff2) format('woff2'); }
+html[data-skin]{ --display: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --book: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+html[data-skin] h1, html[data-skin] h2, html[data-skin] h3, html[data-skin] .brand, html[data-skin] .sc-head h3,
+html[data-skin] .hero-id h1, html[data-skin] .page-title h1, html[data-skin] .sub-head, html[data-skin] .modal header h2{ font-family: var(--display); font-weight: 700; letter-spacing: .04em; color: var(--heading); }
+html[data-skin] .hero-id h1{ font-size: 25px; }
+html[data-skin] .label, html[data-skin] h2.label, html[data-skin] h3.label, html[data-skin] .sp-head .sp-col,
+html[data-skin] .ss .k, html[data-skin] .pill-label{ font-family: var(--display); letter-spacing: .08em; }
+html[data-skin] .tile-head, html[data-skin] .rank-head .rk{ font-family: var(--display); letter-spacing: 0; font-size: 10.5px; }
+html[data-skin] .tile-head .label{ font-size: 10px; letter-spacing: 0; }
+html[data-skin] .tabs button{ font-family: var(--display); font-weight: 600; letter-spacing: .05em; }
+html[data-skin] .nav a{ font-family: var(--display); letter-spacing: .05em; font-weight: 600; }
+html[data-skin] .name, html[data-skin] .sk-name, html[data-skin] .identity{ font-family: var(--book); font-size: 16.5px; font-weight: 600; letter-spacing: .01em; }
+html[data-skin] .rules-text{ font-family: var(--book); font-size: 16px; line-height: 1.5; }
+html[data-skin] .spell-line .sub, html[data-skin] .identity{ font-family: var(--book); font-size: 14.5px; }
+html[data-skin] .card, html[data-skin] .hero-card, html[data-skin] .sidepanel, html[data-skin] .sheet-cols > .col-main{
+  border-color: var(--frame); box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), var(--shadow); }
+html[data-skin] .sc-head{ border-bottom: 1px solid var(--frame-inner); padding-bottom: 8px; }
+html[data-skin] .sc-head h3::before, html[data-skin] .sub-head::before{ content: '❧ '; color: var(--accent); font-family: var(--book); font-weight: 400; }
+html[data-skin] .rank-block{ border-top-color: var(--frame-inner); }
+html[data-skin] .tile .tile-value, html[data-skin] .pill-value{ text-shadow: none; }
+html[data-skin] .brand svg{ filter: hue-rotate(var(--brand-hue)) saturate(.8); }
+html[data-skin] .btn.primary, html[data-skin] .boost-grid button.on{ background: linear-gradient(180deg, var(--acc-hi), var(--acc-lo)); border-color: var(--acc-edge);
+  color: var(--accent-ink); box-shadow: 0 3px 12px rgba(var(--acc-rgb), .28), inset 0 1px 0 rgba(255, 255, 255, .22); }
+html[data-skin] .btn.primary:hover{ background: linear-gradient(180deg, var(--acc-hi), var(--acc-hi)); }
+html[data-skin] .btn.outline{ background: rgba(var(--acc-rgb), .06); }
+html[data-skin] .list .item.selected, html[data-skin] .list .item[aria-selected=true], html[data-skin] .dr-item.selected,
+html[data-skin] .multi-grid label.on, html[data-skin] .sk-row.on{ background: rgba(var(--acc-rgb), .13); border-color: rgba(var(--acc-rgb), .45); }
+html[data-skin] .chip.eff{ background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+html[data-skin] .ss.attr .v, html[data-skin] .cond-row.eff .cond-name, html[data-skin] .lvl-badge{ color: var(--accent); }
+html[data-skin] .gain-chip.feature, html[data-skin] .badge.mode, html[data-skin] .where-tag.w-worn{ background: rgba(var(--acc-rgb), .1); border-color: rgba(var(--acc-rgb), .3); color: var(--accent); }
+html[data-skin] .lv-chip[aria-current]{ background: rgba(var(--acc-rgb), .14); box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .15); }
+html[data-skin] .cond-row.eff{ background: rgba(var(--acc-rgb), .07); border-color: rgba(var(--acc-rgb), .25); }
+html[data-skin] .hero-card .tile.ac{ background: linear-gradient(180deg, rgba(var(--acc-rgb), .12), rgba(var(--acc-rgb), .03)); }
+html[data-skin] .inv-eq .inv-item{ background: linear-gradient(180deg, rgba(var(--acc-rgb), .07), rgba(var(--acc-rgb), .02)); border-color: rgba(var(--acc-rgb), .2); }
+html[data-skin] .gm-cr.pc, html[data-skin] .init-row.pc{ background: rgba(var(--acc-rgb), .06); }
+html[data-skin] .lvl-bar{ background: linear-gradient(90deg, rgba(var(--acc-rgb), .14), rgba(var(--acc-rgb), .03) 70%); border-color: rgba(var(--acc-rgb), .22); }
+html[data-skin] .hpbar > div:first-child:not(.low):not(.crit){ background: var(--hp-fill); }
+html[data-skin] input[type=text], html[data-skin] input[type=number], html[data-skin] input[type=email], html[data-skin] input[type=password],
+html[data-skin] input[type=search], html[data-skin] select, html[data-skin] textarea{ background: var(--input-bg); border-color: var(--glass-line2); color: var(--ink); }
+html[data-skin]{ background: var(--bg); }
+html[data-skin] body{ background: transparent; }
+html[data-skin] body::before{ background: var(--backdrop); }
+html[data-skin] .topbar{ background: var(--topbar); border-bottom: 1px solid var(--frame); box-shadow: 0 1px 0 var(--frame-gap), 0 2px 0 var(--frame-inner); }
+html[data-skin] body::after{ content: ''; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; background: var(--corner-art, none); }
+html[data-skin="tome"]{
+  color-scheme: light; --ov: 60, 35, 10;
+  --bg: #e7d8b8; --header: #f4ead2; --panel: #f6eedb; --panel2: #efe3c7; --panel3: #e4d3ae;
+  --line: #d3bd92; --line2: #c0a577; --line3: #e0cfaa;
+  --ink: #2a1b0e; --ink2: #46311d; --muted: #6c573c; --faint: #998263; --heading: #3b1f10;
+  --accent: #8e2420; --accent-ink: #fff4e2; --accent-soft: #f0d8ca; --accent-line: #cc9a86; --link: #8e2420;
+  --acc-rgb: 142, 36, 32; --acc-hi: #ad3a2f; --acc-lo: #7c1b16; --acc-edge: #6d1612;
+  --ok: #3b7434; --ok-soft: #e1ebd0; --hero: #9c6a17; --warn: #946010; --warn-soft: #f3e2bd; --bad: #a3271f; --bad-ink: #8c2019; --bad-soft: #f5dcd2; --bad-line: #dfa596;
+  --r0: #a2927a; --r1: #2f5878; --r2: #3c6d36; --r3: #94650f; --r4: #683582;
+  --glass: rgba(249, 242, 226, .9); --glass-2: rgba(241, 230, 205, .9); --glass-3: rgba(229, 214, 182, .96); --glass-strong: rgba(250, 244, 230, .98);
+  --glass-line: rgba(95, 62, 20, .17); --glass-line2: rgba(95, 62, 20, .3); --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .55);
+  --shadow: 0 4px 14px rgba(80, 50, 12, .13);
+  --frame: #c7ac7c; --frame-gap: #f8f1df; --frame-inner: rgba(150, 110, 50, .28);
+  --input-bg: #fffaf0; --topbar: rgba(246, 236, 212, .95); --hp-fill: linear-gradient(90deg, #4c7d3c, #6b9a48); --brand-hue: 170deg;
+  --backdrop:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .06 0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(1200px 800px at 50% 30%, transparent 55%, rgba(120, 80, 30, .24) 100%),
+    radial-gradient(900px 600px at 10% 0%, rgba(255, 245, 220, .6), transparent 60%),
+    #e7d8b8;
+  --corner-art: url(../img/skins/tome-notes-tl.svg) left 8px top 70px / 380px auto no-repeat, url(../img/skins/tome-notes-br.svg) right 8px bottom 6px / 380px auto no-repeat;
+}
+html[data-skin="tome"] body::after{ opacity: .16; }
+html[data-skin="tome"] .lvl-bar{ background: linear-gradient(90deg, rgba(var(--acc-rgb), .12), rgba(var(--acc-rgb), .03) 70%), var(--glass); }
+html[data-skin="tome"] .card, html[data-skin="tome"] .hero-card, html[data-skin="tome"] .sidepanel, html[data-skin="tome"] .sheet-cols > .col-main{
+  background: url(../img/skins/tome-corner-tl.svg) left 4px top 4px / 18px no-repeat, url(../img/skins/tome-corner-tr.svg) right 4px top 4px / 18px no-repeat,
+    url(../img/skins/tome-corner-bl.svg) left 4px bottom 4px / 18px no-repeat, url(../img/skins/tome-corner-br.svg) right 4px bottom 4px / 18px no-repeat, var(--glass); }
+html[data-skin="tome"] .hero-card{ background: url(../img/skins/tome-notes-card.svg) left 47% bottom 8px / 190px auto no-repeat,
+  url(../img/skins/tome-corner-tl.svg) left 4px top 4px / 18px no-repeat, url(../img/skins/tome-corner-tr.svg) right 4px top 4px / 18px no-repeat,
+  url(../img/skins/tome-corner-bl.svg) left 4px bottom 4px / 18px no-repeat, url(../img/skins/tome-corner-br.svg) right 4px bottom 4px / 18px no-repeat, var(--glass); }
+html[data-skin="tome"] .card.staff-card, html[data-skin="tome"] section.card[style*="background:transparent"]{ background: url(../img/skins/tome-corner-tl.svg) left 5px top 5px / 22px no-repeat, url(../img/skins/tome-corner-br.svg) right 5px bottom 5px / 22px no-repeat, transparent !important; }
+html[data-skin] .sub-head, html[data-skin] .sc-head h3, html[data-skin] .nav a, html[data-skin] .tabs button,
+html[data-skin] .ss .k, html[data-skin] .pill-label, html[data-skin] .tile-head, html[data-skin] .rank-head .rk,
+html[data-skin] .group > .group-title h2, html[data-skin] .modal header h2{ text-transform: uppercase; letter-spacing: .09em; font-weight: 600; }
+html[data-skin] .nav a, html[data-skin] .tabs button{ font-size: 13px; }
+html[data-skin] .sub-head, html[data-skin] .sc-head h3, html[data-skin] .modal header h2{ font-size: 13.5px; }
+html[data-skin] .hero-id h1, html[data-skin] .page-title h1{ font-weight: 700; letter-spacing: .01em; }
+html[data-skin] .name, html[data-skin] .sk-name, html[data-skin] .identity{ font-size: 15px; font-weight: 600; letter-spacing: 0; }
+html[data-skin] .rules-text{ font-size: 15px; line-height: 1.55; }
+html[data-skin] .spell-line .sub, html[data-skin] .identity{ font-size: 13.5px; }
+html[data-skin] .hero-id .identity, html[data-skin] .identity{ font-weight: 500; font-size: 13.5px; }

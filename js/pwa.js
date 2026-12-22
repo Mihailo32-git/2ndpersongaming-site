@@ -144,7 +144,7 @@ export async function openAppPanel() {
       else if (res === 'unsupported') { upd.textContent = 'Reload'; upd.dataset.ready = '1'; updMsg.textContent = 'This browser keeps no offline copy, so reloading the page always gets the newest version.'; }
       else { upd.textContent = 'Try again'; updMsg.textContent = navigator.onLine ? 'Couldn’t get the new version yet (it may still be going up). Try again in a minute.' : 'You’re offline. Connect to the internet and try again.'; }
     };
-    m.body.querySelectorAll('[data-skin-pick]').forEach((b) => (b.onclick = () => { setSkin(b.dataset.skinPick); draw(); }));
+    m.body.querySelectorAll('[data-skin-pick]').forEach((b) => (b.onclick = async () => { if (!(await setSkin(b.dataset.skinPick))) toast('That theme could not be loaded. Check your connection and try again.', 'bad'); draw(); }));
     const inst = m.body.querySelector('#appInstall');
     if (inst) inst.onclick = async () => { const e = installEvent; installEvent = null; e.prompt(); await e.userChoice.catch(() => null); draw(); notify(); };
     m.body.querySelectorAll('[data-dl]').forEach((dl) => (dl.onclick = async () => {

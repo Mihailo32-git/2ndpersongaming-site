@@ -41,11 +41,35 @@ function apply(t) {
     b.textContent = t === 'light' ? '☾' : '☀'; b.title = t === 'light' ? 'Switch to dark mode' : 'Switch to light mode'; b.setAttribute('aria-label', b.title);
   }
 }
-/** Switch theme: '' for the default look, or a skin id. */
-export function setSkin(id) {
+let picks = 0;
+/** Each theme has its own stylesheet (css/skin-<id>.css); only the one that's on is loaded, here or in the page's <head>. */
+function skinCss(id) {
+  const sheets = () => [...document.querySelectorAll('link[href^="css/skin-"]')];
+  const only = (keep) => () => { for (const l of sheets()) if (l !== keep) l.remove(); if (keep) keep.id = 'skinCss'; };
+  if (!id) return Promise.resolve(only(null));
+  const old = document.getElementById('skinCss');
+  const href = `css/skin-${id}.css`;
+  if (old && old.getAttribute('href') === href) return Promise.resolve(only(old));
+  return new Promise((done, fail) => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = href;
+    l.onload = () => done(only(l));
+    l.onerror = () => { l.remove(); fail(new Error('theme not loaded')); };
+    const at = old || document.querySelector('link[href="css/app.css"]');
+    if (at) at.after(l); else document.head.appendChild(l);
+  });
+}
+/** Switch theme: '' for the default look, or a skin id. Resolves once it shows (false: its stylesheet couldn't be loaded, nothing changed). */
+export async function setSkin(id) {
+  const pick = ++picks;
+  let swap;
+  try { swap = await skinCss(id); } catch (e) { return pick !== picks; }
+  if (pick !== picks) return true; // another theme was picked while this one loaded: that one wins
   try { if (id) localStorage.setItem(SKIN_KEY, id); else localStorage.removeItem(SKIN_KEY); } catch (e) { /* ignore */ }
   if (id) document.documentElement.dataset.skin = id; else delete document.documentElement.dataset.skin;
   apply(id ? null : saved() || system());
+  swap(); // the old theme's stylesheet goes only now, so there's no unstyled moment
+  return true;
 }
 function mount() {
   const bar = document.querySelector('.topbar');

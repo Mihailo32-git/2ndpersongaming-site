@@ -763,11 +763,14 @@ export class Engine {
         const cacheKey = type + '|' + (c.slugsAsValues ? 's' : 'r') + '|' + JSON.stringify(filter);
         if (this._choiceCache && this._choiceCache.has(cacheKey)) return this._choiceCache.get(cacheKey);
         const out = [];
+        // Plain facts ("item:trait:impulse") before comparisons ("item:level" at most 5): every one has to hold, so the order
+        // doesn't change the answer, and they rule out nearly all of the 6,000 feats cheaply.
+        const quick = Array.isArray(filter) ? [...filter.filter((x) => typeof x === 'string'), ...filter.filter((x) => typeof x !== 'string')] : filter;
         for (const p of packs) {
           if (!db.has(p)) continue;
           for (const rec of db.list(p)) {
             if (p === 'equipment' && rec.type !== type) continue;
-            if (!test(filter, new UnionSet(itemOptions(rec, p), ch.options))) continue;
+            if (!test(quick, new UnionSet(itemOptions(rec, p), ch.options))) continue;
             out.push({ value: c.slugsAsValues ? rec.slug : refOf(rec), label: rec.name, level: rec.level ?? rec.rank, rarity: rec.rarity, ref: refOf(rec), available: true });
           }
         }

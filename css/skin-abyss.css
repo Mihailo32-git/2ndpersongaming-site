@@ -1,0 +1,321 @@
+/* The abyss theme. Generated from tools/skins.src.css by tools/split-skins.mjs: edit that file instead. */
+@font-face{ font-family: 'Cinzel'; font-style: normal; font-display: swap; font-weight: 400 900; src: url(../fonts/cinzel-latin-wght-normal.woff2) format('woff2'); }
+@font-face{ font-family: 'EB Garamond'; font-style: normal; font-display: swap; font-weight: 400 800; src: url(../fonts/eb-garamond-latin-wght-normal.woff2) format('woff2'); }
+@font-face{ font-family: 'EB Garamond'; font-style: italic; font-display: swap; font-weight: 400 800; src: url(../fonts/eb-garamond-latin-wght-italic.woff2) format('woff2'); }
+html[data-skin]{ --display: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --book: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+html[data-skin] h1, html[data-skin] h2, html[data-skin] h3, html[data-skin] .brand, html[data-skin] .sc-head h3,
+html[data-skin] .hero-id h1, html[data-skin] .page-title h1, html[data-skin] .sub-head, html[data-skin] .modal header h2{ font-family: var(--display); font-weight: 700; letter-spacing: .04em; color: var(--heading); }
+html[data-skin] .hero-id h1{ font-size: 25px; }
+html[data-skin] .label, html[data-skin] h2.label, html[data-skin] h3.label, html[data-skin] .sp-head .sp-col,
+html[data-skin] .ss .k, html[data-skin] .pill-label{ font-family: var(--display); letter-spacing: .08em; }
+html[data-skin] .tile-head, html[data-skin] .rank-head .rk{ font-family: var(--display); letter-spacing: 0; font-size: 10.5px; }
+html[data-skin] .tile-head .label{ font-size: 10px; letter-spacing: 0; }
+html[data-skin] .tabs button{ font-family: var(--display); font-weight: 600; letter-spacing: .05em; }
+html[data-skin] .nav a{ font-family: var(--display); letter-spacing: .05em; font-weight: 600; }
+html[data-skin] .name, html[data-skin] .sk-name, html[data-skin] .identity{ font-family: var(--book); font-size: 16.5px; font-weight: 600; letter-spacing: .01em; }
+html[data-skin] .rules-text{ font-family: var(--book); font-size: 16px; line-height: 1.5; }
+html[data-skin] .spell-line .sub, html[data-skin] .identity{ font-family: var(--book); font-size: 14.5px; }
+html[data-skin] .card, html[data-skin] .hero-card, html[data-skin] .sidepanel, html[data-skin] .sheet-cols > .col-main{
+  border-color: var(--frame); box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), var(--shadow); }
+html[data-skin] .sc-head{ border-bottom: 1px solid var(--frame-inner); padding-bottom: 8px; }
+html[data-skin] .sc-head h3::before, html[data-skin] .sub-head::before{ content: '❧ '; color: var(--accent); font-family: var(--book); font-weight: 400; }
+html[data-skin] .rank-block{ border-top-color: var(--frame-inner); }
+html[data-skin] .tile .tile-value, html[data-skin] .pill-value{ text-shadow: none; }
+html[data-skin] .brand svg{ filter: hue-rotate(var(--brand-hue)) saturate(.8); }
+html[data-skin] .btn.primary, html[data-skin] .boost-grid button.on{ background: linear-gradient(180deg, var(--acc-hi), var(--acc-lo)); border-color: var(--acc-edge);
+  color: var(--accent-ink); box-shadow: 0 3px 12px rgba(var(--acc-rgb), .28), inset 0 1px 0 rgba(255, 255, 255, .22); }
+html[data-skin] .btn.primary:hover{ background: linear-gradient(180deg, var(--acc-hi), var(--acc-hi)); }
+html[data-skin] .btn.outline{ background: rgba(var(--acc-rgb), .06); }
+html[data-skin] .list .item.selected, html[data-skin] .list .item[aria-selected=true], html[data-skin] .dr-item.selected,
+html[data-skin] .multi-grid label.on, html[data-skin] .sk-row.on{ background: rgba(var(--acc-rgb), .13); border-color: rgba(var(--acc-rgb), .45); }
+html[data-skin] .chip.eff{ background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+html[data-skin] .ss.attr .v, html[data-skin] .cond-row.eff .cond-name, html[data-skin] .lvl-badge{ color: var(--accent); }
+html[data-skin] .gain-chip.feature, html[data-skin] .badge.mode, html[data-skin] .where-tag.w-worn{ background: rgba(var(--acc-rgb), .1); border-color: rgba(var(--acc-rgb), .3); color: var(--accent); }
+html[data-skin] .lv-chip[aria-current]{ background: rgba(var(--acc-rgb), .14); box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .15); }
+html[data-skin] .cond-row.eff{ background: rgba(var(--acc-rgb), .07); border-color: rgba(var(--acc-rgb), .25); }
+html[data-skin] .hero-card .tile.ac{ background: linear-gradient(180deg, rgba(var(--acc-rgb), .12), rgba(var(--acc-rgb), .03)); }
+html[data-skin] .inv-eq .inv-item{ background: linear-gradient(180deg, rgba(var(--acc-rgb), .07), rgba(var(--acc-rgb), .02)); border-color: rgba(var(--acc-rgb), .2); }
+html[data-skin] .gm-cr.pc, html[data-skin] .init-row.pc{ background: rgba(var(--acc-rgb), .06); }
+html[data-skin] .lvl-bar{ background: linear-gradient(90deg, rgba(var(--acc-rgb), .14), rgba(var(--acc-rgb), .03) 70%); border-color: rgba(var(--acc-rgb), .22); }
+html[data-skin] .hpbar > div:first-child:not(.low):not(.crit){ background: var(--hp-fill); }
+html[data-skin] input[type=text], html[data-skin] input[type=number], html[data-skin] input[type=email], html[data-skin] input[type=password],
+html[data-skin] input[type=search], html[data-skin] select, html[data-skin] textarea{ background: var(--input-bg); border-color: var(--glass-line2); color: var(--ink); }
+html[data-skin]{ background: var(--bg); }
+html[data-skin] body{ background: transparent; }
+html[data-skin] body::before{ background: var(--backdrop); }
+html[data-skin] .topbar{ background: var(--topbar); border-bottom: 1px solid var(--frame); box-shadow: 0 1px 0 var(--frame-gap), 0 2px 0 var(--frame-inner); }
+html[data-skin] body::after{ content: ''; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; background: var(--corner-art, none); }
+html[data-skin] .sub-head, html[data-skin] .sc-head h3, html[data-skin] .nav a, html[data-skin] .tabs button,
+html[data-skin] .ss .k, html[data-skin] .pill-label, html[data-skin] .tile-head, html[data-skin] .rank-head .rk,
+html[data-skin] .group > .group-title h2, html[data-skin] .modal header h2{ text-transform: uppercase; letter-spacing: .09em; font-weight: 600; }
+html[data-skin] .nav a, html[data-skin] .tabs button{ font-size: 13px; }
+html[data-skin] .sub-head, html[data-skin] .sc-head h3, html[data-skin] .modal header h2{ font-size: 13.5px; }
+html[data-skin] .hero-id h1, html[data-skin] .page-title h1{ font-weight: 700; letter-spacing: .01em; }
+html[data-skin] .name, html[data-skin] .sk-name, html[data-skin] .identity{ font-size: 15px; font-weight: 600; letter-spacing: 0; }
+html[data-skin] .rules-text{ font-size: 15px; line-height: 1.55; }
+html[data-skin] .spell-line .sub, html[data-skin] .identity{ font-size: 13.5px; }
+html[data-skin] .hero-id .identity, html[data-skin] .identity{ font-weight: 500; font-size: 13.5px; }
+html[data-skin="abyss"]{
+  color-scheme: dark; --ov: 200, 235, 255;
+  --bg: #030b14; --header: #051321; --panel: #071a2a; --panel2: #0b2335; --panel3: #102e44;
+  --line: #12304a; --line2: #1a4060; --line3: #0b2236;
+  --ink: #e6f6ff; --ink2: #c4def0; --muted: #8fb2c8; --faint: #587a92; --heading: #c8f4ff;
+  --accent: #4fe0d2; --accent-ink: #02161a; --accent-soft: #0c2e33; --accent-line: #1f6b70; --link: #7ff0e6;
+  --acc-rgb: 79, 224, 210; --acc-hi: #86f2e8; --acc-lo: #2bb3a8; --acc-edge: #4fe0d2;
+  --ok: #5fe0a8; --ok-soft: #0f2a22; --hero: #f2cf6d; --warn: #f0b85a; --warn-soft: #2e2511; --bad: #e0607a; --bad-ink: #ffb0c0; --bad-soft: #2c1220; --bad-line: #66283c;
+  --r0: #2a4258; --r1: #2f6fb0; --r2: #23907e; --r3: #a3812a; --r4: #8a58d0;
+  --glass: rgba(5, 18, 30, .78); --glass-2: rgba(10, 32, 50, .74); --glass-3: rgba(16, 46, 68, .8); --glass-strong: rgba(4, 14, 24, .96);
+  --glass-line: rgba(120, 220, 240, .13); --glass-line2: rgba(120, 220, 240, .26); --glass-hi: inset 0 1px 0 rgba(190, 240, 255, .08);
+  --shadow: 0 10px 30px rgba(0, 0, 8, .55);
+  --frame: rgba(90, 210, 220, .34); --frame-gap: rgba(2, 8, 14, .6); --frame-inner: rgba(200, 120, 255, .13);
+  --input-bg: rgba(2, 8, 14, .6); --topbar: rgba(4, 16, 28, .9); --hp-fill: linear-gradient(90deg, #1f9e94, #6ff0e4); --brand-hue: 160deg;
+  /* the heading mark: a glowing bubble */
+  --mark: radial-gradient(circle at 37% 33%, #fff 0 8%, rgba(255, 255, 255, .4) 13%, transparent 18%),
+    radial-gradient(circle, rgba(120, 230, 255, .12) 0 34%, rgba(170, 245, 255, .95) 39% 44%, rgba(120, 230, 255, .3) 50%, transparent 62%);
+  --backdrop:
+    radial-gradient(1300px 950px at 50% 40%, transparent 40%, rgba(0, 0, 6, .6) 100%),
+    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(220, 110, 255, .16) 0, rgba(220, 110, 255, .3) 55%, rgba(255, 200, 255, .85) 86%, rgba(255, 200, 255, .3) 94%, transparent 100%) calc(80% + 22.2px) calc(50% + -20.0px) / 74px 40px no-repeat,
+    radial-gradient(ellipse 22% 60% at 50% 100%, rgba(255, 250, 255, .55), transparent) calc(80% + 22.2px) calc(50% + -20.0px) / 74px 40px no-repeat,
+    radial-gradient(ellipse 50% 6px at 50% 0, rgba(255, 200, 255, .5), transparent) calc(80% + 22.2px) calc(50% + 3.0px) / 74px 10px no-repeat,
+    radial-gradient(1.3px 168px at 13% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(1.3px 168px at 29% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(0.9px 144px at 33% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(0.9px 182px at 51% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(1.1px 179px at 61% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(0.9px 154px at 76% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(0.9px 139px at 90% 0, rgba(255, 200, 255, .55), rgba(220, 110, 255, .2) 60%, transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(ellipse 4px 152px at 50% 0, rgba(255, 200, 255, .28), transparent) calc(80% + 22.2px) calc(50% + 94.0px) / 74px 190px no-repeat,
+    radial-gradient(circle at 80% calc(50% - 18px), rgba(220, 110, 255, .22) 0, rgba(220, 110, 255, .08) 67px, transparent 148px),
+    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(90, 230, 255, .16) 0, rgba(90, 230, 255, .3) 55%, rgba(200, 250, 255, .85) 86%, rgba(200, 250, 255, .3) 94%, transparent 100%) calc(16% + -18.4px) calc(58% + -12.6px) / 54px 30px no-repeat,
+    radial-gradient(ellipse 22% 60% at 50% 100%, rgba(255, 250, 255, .55), transparent) calc(16% + -18.4px) calc(58% + -12.6px) / 54px 30px no-repeat,
+    radial-gradient(ellipse 50% 6px at 50% 0, rgba(200, 250, 255, .5), transparent) calc(16% + -18.4px) calc(58% + 3.8px) / 54px 10px no-repeat,
+    radial-gradient(0.9px 134px at 16% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(1.3px 87px at 30% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(0.9px 91px at 44% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(0.9px 83px at 62% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(0.9px 94px at 77% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(1.3px 147px at 86% 0, rgba(200, 250, 255, .55), rgba(90, 230, 255, .2) 60%, transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(ellipse 4px 120px at 50% 0, rgba(200, 250, 255, .28), transparent) calc(16% + -18.4px) calc(58% + 86.0px) / 54px 150px no-repeat,
+    radial-gradient(circle at 16% calc(58% - 14px), rgba(90, 230, 255, .22) 0, rgba(90, 230, 255, .08) 49px, transparent 108px),
+    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(140, 160, 255, .16) 0, rgba(140, 160, 255, .3) 55%, rgba(220, 225, 255, .85) 86%, rgba(220, 225, 255, .3) 94%, transparent 100%) calc(62% + 4.3px) calc(72% + -5.6px) / 36px 20px no-repeat,
+    radial-gradient(ellipse 22% 60% at 50% 100%, rgba(255, 250, 255, .55), transparent) calc(62% + 4.3px) calc(72% + -5.6px) / 36px 20px no-repeat,
+    radial-gradient(ellipse 50% 6px at 50% 0, rgba(220, 225, 255, .5), transparent) calc(62% + 4.3px) calc(72% + 5.2px) / 36px 10px no-repeat,
+    radial-gradient(0.9px 83px at 16% 0, rgba(220, 225, 255, .55), rgba(140, 160, 255, .2) 60%, transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(1.1px 86px at 35% 0, rgba(220, 225, 255, .55), rgba(140, 160, 255, .2) 60%, transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(0.9px 71px at 48% 0, rgba(220, 225, 255, .55), rgba(140, 160, 255, .2) 60%, transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(1.1px 67px at 73% 0, rgba(220, 225, 255, .55), rgba(140, 160, 255, .2) 60%, transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(0.9px 82px at 86% 0, rgba(220, 225, 255, .55), rgba(140, 160, 255, .2) 60%, transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(ellipse 4px 80px at 50% 0, rgba(220, 225, 255, .28), transparent) calc(62% + 4.3px) calc(72% + 71.0px) / 36px 100px no-repeat,
+    radial-gradient(circle at 62% calc(72% - 9px), rgba(140, 160, 255, .22) 0, rgba(140, 160, 255, .08) 32px, transparent 72px),
+    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(255, 140, 210, .16) 0, rgba(255, 140, 210, .3) 55%, rgba(255, 214, 240, .85) 86%, rgba(255, 214, 240, .3) 94%, transparent 100%) calc(33% + -4.8px) calc(24% + -11.4px) / 28px 15px no-repeat,
+    radial-gradient(ellipse 22% 60% at 50% 100%, rgba(255, 250, 255, .55), transparent) calc(33% + -4.8px) calc(24% + -11.4px) / 28px 15px no-repeat,
+    radial-gradient(ellipse 50% 6px at 50% 0, rgba(255, 214, 240, .5), transparent) calc(33% + -4.8px) calc(24% + 0.4px) / 28px 10px no-repeat,
+    radial-gradient(0.9px 69px at 13% 0, rgba(255, 214, 240, .55), rgba(255, 140, 210, .2) 60%, transparent) calc(33% + -4.8px) calc(24% + 18.2px) / 28px 80px no-repeat,
+    radial-gradient(1.1px 73px at 35% 0, rgba(255, 214, 240, .55), rgba(255, 140, 210, .2) 60%, transparent) calc(33% + -4.8px) calc(24% + 18.2px) / 28px 80px no-repeat,
+    radial-gradient(1.1px 51px at 65% 0, rgba(255, 214, 240, .55), rgba(255, 140, 210, .2) 60%, transparent) calc(33% + -4.8px) calc(24% + 18.2px) / 28px 80px no-repeat,
+    radial-gradient(0.9px 46px at 90% 0, rgba(255, 214, 240, .55), rgba(255, 140, 210, .2) 60%, transparent) calc(33% + -4.8px) calc(24% + 18.2px) / 28px 80px no-repeat,
+    radial-gradient(ellipse 4px 64px at 50% 0, rgba(255, 214, 240, .28), transparent) calc(33% + -4.8px) calc(24% + 18.2px) / 28px 80px no-repeat,
+    radial-gradient(circle at 33% calc(24% - 7px), rgba(255, 140, 210, .22) 0, rgba(255, 140, 210, .08) 25px, transparent 56px),
+    radial-gradient(circle at calc(7.6% - 1.9px) calc(96.0% - 1.9px), rgba(255, 255, 255, .75) 0 1.0px, transparent 2.2px),
+    radial-gradient(circle at 7.6% 96.0%, rgba(160, 230, 255, .06) 0 4.3px, rgba(190, 240, 255, .55) 5.1px, rgba(190, 240, 255, .18) 6.3px, transparent 7.1px),
+    radial-gradient(circle at calc(8.8% - 1.6px) calc(88.3% - 1.6px), rgba(255, 255, 255, .75) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 8.8% 88.3%, rgba(160, 230, 255, .06) 0 3.3px, rgba(190, 240, 255, .55) 4.1px, rgba(190, 240, 255, .18) 5.3px, transparent 6.1px),
+    radial-gradient(circle at calc(9.0% - 1.6px) calc(80.8% - 1.6px), rgba(255, 255, 255, .75) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 9.0% 80.8%, rgba(160, 230, 255, .06) 0 3.3px, rgba(190, 240, 255, .55) 4.1px, rgba(190, 240, 255, .18) 5.3px, transparent 6.1px),
+    radial-gradient(circle at calc(7.1% - 1.9px) calc(72.8% - 1.9px), rgba(255, 255, 255, .75) 0 1.0px, transparent 2.2px),
+    radial-gradient(circle at 7.1% 72.8%, rgba(160, 230, 255, .06) 0 4.3px, rgba(190, 240, 255, .55) 5.1px, rgba(190, 240, 255, .18) 6.3px, transparent 7.1px),
+    radial-gradient(circle at calc(6.9% - 0.9px) calc(62.0% - 0.9px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.0px),
+    radial-gradient(circle at 6.9% 62.0%, rgba(160, 230, 255, .06) 0 1.3px, rgba(190, 240, 255, .55) 2.1px, rgba(190, 240, 255, .18) 3.3px, transparent 4.1px),
+    radial-gradient(circle at calc(7.6% - 1.2px) calc(55.2% - 1.2px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.4px),
+    radial-gradient(circle at 7.6% 55.2%, rgba(160, 230, 255, .06) 0 2.3px, rgba(190, 240, 255, .55) 3.1px, rgba(190, 240, 255, .18) 4.3px, transparent 5.1px),
+    radial-gradient(circle at calc(7.3% - 1.6px) calc(47.7% - 1.6px), rgba(255, 255, 255, .75) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 7.3% 47.7%, rgba(160, 230, 255, .06) 0 3.3px, rgba(190, 240, 255, .55) 4.1px, rgba(190, 240, 255, .18) 5.3px, transparent 6.1px),
+    radial-gradient(circle at calc(8.7% - 1.6px) calc(39.7% - 1.6px), rgba(255, 255, 255, .75) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 8.7% 39.7%, rgba(160, 230, 255, .06) 0 3.3px, rgba(190, 240, 255, .55) 4.1px, rgba(190, 240, 255, .18) 5.3px, transparent 6.1px),
+    radial-gradient(circle at calc(45.7% - 1.0px) calc(98.0% - 1.0px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 45.7% 98.0%, rgba(160, 230, 255, .06) 0 1.8px, rgba(190, 240, 255, .55) 2.6px, rgba(190, 240, 255, .18) 3.8px, transparent 4.6px),
+    radial-gradient(circle at calc(46.2% - 0.7px) calc(87.3% - 0.7px), rgba(255, 255, 255, .75) 0 0.6px, transparent 0.8px),
+    radial-gradient(circle at 46.2% 87.3%, rgba(160, 230, 255, .06) 0 0.8px, rgba(190, 240, 255, .55) 1.6px, rgba(190, 240, 255, .18) 2.8px, transparent 3.6px),
+    radial-gradient(circle at calc(48.2% - 1.0px) calc(79.0% - 1.0px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 48.2% 79.0%, rgba(160, 230, 255, .06) 0 1.8px, rgba(190, 240, 255, .55) 2.6px, rgba(190, 240, 255, .18) 3.8px, transparent 4.6px),
+    radial-gradient(circle at calc(47.1% - 1.9px) calc(71.6% - 1.9px), rgba(255, 255, 255, .75) 0 1.0px, transparent 2.2px),
+    radial-gradient(circle at 47.1% 71.6%, rgba(160, 230, 255, .06) 0 4.3px, rgba(190, 240, 255, .55) 5.1px, rgba(190, 240, 255, .18) 6.3px, transparent 7.1px),
+    radial-gradient(circle at calc(46.5% - 1.0px) calc(64.4% - 1.0px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 46.5% 64.4%, rgba(160, 230, 255, .06) 0 1.8px, rgba(190, 240, 255, .55) 2.6px, rgba(190, 240, 255, .18) 3.8px, transparent 4.6px),
+    radial-gradient(circle at calc(46.0% - 1.9px) calc(54.5% - 1.9px), rgba(255, 255, 255, .75) 0 1.0px, transparent 2.2px),
+    radial-gradient(circle at 46.0% 54.5%, rgba(160, 230, 255, .06) 0 4.3px, rgba(190, 240, 255, .55) 5.1px, rgba(190, 240, 255, .18) 6.3px, transparent 7.1px),
+    radial-gradient(circle at calc(90.1% - 1.2px) calc(96.0% - 1.2px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.4px),
+    radial-gradient(circle at 90.1% 96.0%, rgba(160, 230, 255, .06) 0 2.3px, rgba(190, 240, 255, .55) 3.1px, rgba(190, 240, 255, .18) 4.3px, transparent 5.1px),
+    radial-gradient(circle at calc(91.1% - 1.6px) calc(90.2% - 1.6px), rgba(255, 255, 255, .75) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 91.1% 90.2%, rgba(160, 230, 255, .06) 0 3.3px, rgba(190, 240, 255, .55) 4.1px, rgba(190, 240, 255, .18) 5.3px, transparent 6.1px),
+    radial-gradient(circle at calc(91.7% - 0.9px) calc(82.5% - 0.9px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.0px),
+    radial-gradient(circle at 91.7% 82.5%, rgba(160, 230, 255, .06) 0 1.3px, rgba(190, 240, 255, .55) 2.1px, rgba(190, 240, 255, .18) 3.3px, transparent 4.1px),
+    radial-gradient(circle at calc(90.9% - 1.0px) calc(75.1% - 1.0px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 90.9% 75.1%, rgba(160, 230, 255, .06) 0 1.8px, rgba(190, 240, 255, .55) 2.6px, rgba(190, 240, 255, .18) 3.8px, transparent 4.6px),
+    radial-gradient(circle at calc(92.3% - 0.7px) calc(67.3% - 0.7px), rgba(255, 255, 255, .75) 0 0.6px, transparent 0.8px),
+    radial-gradient(circle at 92.3% 67.3%, rgba(160, 230, 255, .06) 0 0.8px, rgba(190, 240, 255, .55) 1.6px, rgba(190, 240, 255, .18) 2.8px, transparent 3.6px),
+    radial-gradient(circle at calc(90.5% - 1.2px) calc(58.3% - 1.2px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.4px),
+    radial-gradient(circle at 90.5% 58.3%, rgba(160, 230, 255, .06) 0 2.3px, rgba(190, 240, 255, .55) 3.1px, rgba(190, 240, 255, .18) 4.3px, transparent 5.1px),
+    radial-gradient(circle at calc(91.2% - 1.9px) calc(51.6% - 1.9px), rgba(255, 255, 255, .75) 0 1.0px, transparent 2.2px),
+    radial-gradient(circle at 91.2% 51.6%, rgba(160, 230, 255, .06) 0 4.3px, rgba(190, 240, 255, .55) 5.1px, rgba(190, 240, 255, .18) 6.3px, transparent 7.1px),
+    radial-gradient(circle at calc(89.9% - 1.2px) calc(45.4% - 1.2px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.4px),
+    radial-gradient(circle at 89.9% 45.4%, rgba(160, 230, 255, .06) 0 2.3px, rgba(190, 240, 255, .55) 3.1px, rgba(190, 240, 255, .18) 4.3px, transparent 5.1px),
+    radial-gradient(circle at calc(89.8% - 0.9px) calc(37.5% - 0.9px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.0px),
+    radial-gradient(circle at 89.8% 37.5%, rgba(160, 230, 255, .06) 0 1.3px, rgba(190, 240, 255, .55) 2.1px, rgba(190, 240, 255, .18) 3.3px, transparent 4.1px),
+    radial-gradient(circle at calc(90.9% - 0.9px) calc(29.7% - 0.9px), rgba(255, 255, 255, .75) 0 0.6px, transparent 1.0px),
+    radial-gradient(circle at 90.9% 29.7%, rgba(160, 230, 255, .06) 0 1.3px, rgba(190, 240, 255, .55) 2.1px, rgba(190, 240, 255, .18) 3.3px, transparent 4.1px),
+    radial-gradient(circle at 227px calc(100% - -2px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 46px, rgba(4, 14, 22, .5) 59px, transparent 63px),
+    radial-gradient(circle at 122px calc(100% - 1px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 76px, rgba(4, 14, 22, .5) 100px, transparent 104px),
+    radial-gradient(circle at 109px calc(100% - 0px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 56px, rgba(4, 14, 22, .5) 73px, transparent 77px),
+    radial-gradient(circle at 35px calc(100% - -46px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 68px, rgba(4, 14, 22, .5) 89px, transparent 93px),
+    radial-gradient(circle at 232px calc(100% - -38px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 66px, rgba(4, 14, 22, .5) 86px, transparent 90px),
+    radial-gradient(circle at 133px calc(100% - -37px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 77px, rgba(4, 14, 22, .5) 101px, transparent 105px),
+    radial-gradient(circle at 211px calc(100% - -26px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 38px, rgba(4, 14, 22, .5) 49px, transparent 53px),
+    radial-gradient(circle at 240px calc(100% - 4px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 79px, rgba(4, 14, 22, .5) 103px, transparent 107px),
+    radial-gradient(circle at calc(100% - -8px) calc(100% - -15px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 64px, rgba(4, 14, 22, .5) 84px, transparent 88px),
+    radial-gradient(circle at calc(100% - 116px) calc(100% - -14px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 33px, rgba(4, 14, 22, .5) 42px, transparent 46px),
+    radial-gradient(circle at calc(100% - 208px) calc(100% - -27px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 56px, rgba(4, 14, 22, .5) 73px, transparent 77px),
+    radial-gradient(circle at calc(100% - 134px) calc(100% - 23px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 58px, rgba(4, 14, 22, .5) 75px, transparent 79px),
+    radial-gradient(circle at calc(100% - 257px) calc(100% - -59px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 46px, rgba(4, 14, 22, .5) 60px, transparent 64px),
+    radial-gradient(circle at calc(100% - 240px) calc(100% - -28px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 75px, rgba(4, 14, 22, .5) 98px, transparent 102px),
+    radial-gradient(circle at calc(100% - 100px) calc(100% - -1px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 61px, rgba(4, 14, 22, .5) 79px, transparent 83px),
+    radial-gradient(circle at calc(100% - 216px) calc(100% - 22px), rgba(3, 10, 16, .97) 0, rgba(4, 14, 22, .94) 57px, rgba(4, 14, 22, .5) 74px, transparent 78px),
+    radial-gradient(circle at calc(100% - 188px) calc(100% - 65px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 219px) calc(100% - 74px), rgba(90, 240, 220, .9) 0 1.3px, rgba(90, 240, 220, .3) 3px, rgba(90, 240, 220, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 196px) calc(100% - 72px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at 95px calc(100% - 55px), rgba(140, 200, 255, .9) 0 1.3px, rgba(140, 200, 255, .3) 3px, rgba(140, 200, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 154px) calc(100% - 40px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 97px) calc(100% - 108px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 164px) calc(100% - 109px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 24px) calc(100% - 55px), rgba(90, 240, 220, .9) 0 1.3px, rgba(90, 240, 220, .3) 3px, rgba(90, 240, 220, .08) 9px, transparent 16px),
+    radial-gradient(circle at calc(100% - 102px) calc(100% - 58px), rgba(230, 140, 255, .9) 0 1.3px, rgba(230, 140, 255, .3) 3px, rgba(230, 140, 255, .08) 9px, transparent 16px),
+    radial-gradient(circle at 31px calc(100% - 90px), rgba(90, 240, 220, .9) 0 1.3px, rgba(90, 240, 220, .3) 3px, rgba(90, 240, 220, .08) 9px, transparent 16px),
+    radial-gradient(ellipse 9.0px 25px at 57px calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.6px 25px at 51px calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.3px 25px at 51px calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.9px 25px at 56px calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.5px 25px at 64px calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.2px 25px at 69px calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.8px 25px at 69px calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.5px 25px at 64px calc(100% - 290px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.1px 25px at 56px calc(100% - 328px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.7px 25px at 51px calc(100% - 366px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.4px 25px at 51px calc(100% - 404px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 9.0px 25px at 106px calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.4px 25px at 102px calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.9px 25px at 94px calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.3px 25px at 88px calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.7px 25px at 86px calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.1px 25px at 91px calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.6px 25px at 99px calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 9.0px 25px at 215px calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.6px 25px at 207px calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.1px 25px at 201px calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.7px 25px at 201px calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.2px 25px at 206px calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.8px 25px at 214px calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.3px 25px at 219px calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.9px 25px at 219px calc(100% - 290px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.4px 25px at 214px calc(100% - 328px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 9.0px 25px at calc(100% - 44px) calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.6px 25px at calc(100% - 51px) calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.2px 25px at calc(100% - 54px) calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.8px 25px at calc(100% - 51px) calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.4px 25px at calc(100% - 43px) calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.0px 25px at calc(100% - 36px) calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.6px 25px at calc(100% - 34px) calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.2px 25px at calc(100% - 38px) calc(100% - 290px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.8px 25px at calc(100% - 45px) calc(100% - 328px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.4px 25px at calc(100% - 52px) calc(100% - 366px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 9.0px 25px at calc(100% - 143px) calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.7px 25px at calc(100% - 150px) calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.3px 25px at calc(100% - 157px) calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.0px 25px at calc(100% - 160px) calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.7px 25px at calc(100% - 157px) calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.3px 25px at calc(100% - 149px) calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.0px 25px at calc(100% - 142px) calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.7px 25px at calc(100% - 140px) calc(100% - 290px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.3px 25px at calc(100% - 144px) calc(100% - 328px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.0px 25px at calc(100% - 151px) calc(100% - 366px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.7px 25px at calc(100% - 158px) calc(100% - 404px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.3px 25px at calc(100% - 160px) calc(100% - 442px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 9.0px 25px at calc(100% - 249px) calc(100% - 24px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 8.4px 25px at calc(100% - 249px) calc(100% - 62px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.9px 25px at calc(100% - 243px) calc(100% - 100px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 7.3px 25px at calc(100% - 235px) calc(100% - 138px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.7px 25px at calc(100% - 230px) calc(100% - 176px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 6.1px 25px at calc(100% - 231px) calc(100% - 214px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(ellipse 5.6px 25px at calc(100% - 238px) calc(100% - 252px), rgba(12, 58, 52, .85) 0, rgba(8, 40, 38, .6) 60%, transparent 100%),
+    radial-gradient(circle at 47px 18px, rgba(200, 235, 255, 0.25) 0 0.5px, transparent 1.4px) 0 0 / 149px 149px,
+    radial-gradient(circle at 86px 51px, rgba(200, 235, 255, 0.25) 0 0.7px, transparent 1.8px) 0 0 / 149px 149px,
+    radial-gradient(circle at 14px 111px, rgba(200, 235, 255, 0.35) 0 0.7px, transparent 1.8px) 0 0 / 149px 149px,
+    radial-gradient(circle at 102px 174px, rgba(200, 235, 255, 0.25) 0 0.9px, transparent 2.2px) 0 0 / 211px 211px,
+    radial-gradient(circle at 156px 57px, rgba(200, 235, 255, 0.45) 0 0.5px, transparent 1.4px) 0 0 / 211px 211px,
+    radial-gradient(circle at 100px 5px, rgba(200, 235, 255, 0.35) 0 0.7px, transparent 1.8px) 0 0 / 211px 211px,
+    radial-gradient(circle at 147px 214px, rgba(200, 235, 255, 0.45) 0 0.5px, transparent 1.4px) 0 0 / 283px 283px,
+    radial-gradient(circle at 196px 23px, rgba(200, 235, 255, 0.45) 0 0.9px, transparent 2.2px) 0 0 / 283px 283px,
+    radial-gradient(circle at 159px 53px, rgba(200, 235, 255, 0.45) 0 0.7px, transparent 1.8px) 0 0 / 283px 283px,
+    radial-gradient(circle at 267px 178px, rgba(200, 235, 255, 0.35) 0 0.9px, transparent 2.2px) 0 0 / 367px 367px,
+    radial-gradient(circle at 185px 71px, rgba(200, 235, 255, 0.35) 0 0.7px, transparent 1.8px) 0 0 / 367px 367px,
+    radial-gradient(1400px 500px at 50% -6%, rgba(90, 200, 230, .22), rgba(40, 130, 170, .08) 55%, transparent 75%),
+    radial-gradient(900px 600px at 80% 75%, rgba(120, 60, 200, .1), transparent 65%),
+    radial-gradient(800px 600px at 10% 60%, rgba(20, 140, 160, .1), transparent 65%),
+    linear-gradient(180deg, #0c3a50 0%, #08283e 18%, #061a2c 42%, #040f1c 70%, #020710 100%);
+  --corner-art:
+    conic-gradient(from 150deg at 42% -30%, transparent 0deg, rgba(160, 235, 255, .1) 2deg, transparent 5deg 9deg, rgba(160, 235, 255, .07) 11deg, transparent 14deg 19deg, rgba(170, 240, 255, .13) 21deg, rgba(170, 240, 255, .04) 25deg, transparent 27deg 33deg, rgba(160, 235, 255, .08) 35deg, transparent 38deg 44deg, rgba(160, 235, 255, .06) 46deg, transparent 49deg 54deg, rgba(160, 235, 255, .09) 56deg, transparent 59deg 360deg),
+    repeating-radial-gradient(circle at 18% -260px, transparent 0 27px, rgba(170, 240, 255, 0.07) 29px, transparent 31px),
+    repeating-radial-gradient(circle at 63% -340px, transparent 0 33px, rgba(170, 240, 255, 0.06) 35px, transparent 37px),
+    repeating-radial-gradient(circle at 95% -200px, transparent 0 23px, rgba(170, 240, 255, 0.05) 25px, transparent 27px),
+    repeating-radial-gradient(circle at 38% -520px, transparent 0 39px, rgba(170, 240, 255, 0.05) 41px, transparent 43px),
+    linear-gradient(180deg, rgba(150, 230, 255, .1), transparent 120px);
+}
+html[data-skin="abyss"] body::after{ opacity: 1;
+  -webkit-mask: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .7) 22%, rgba(0, 0, 0, .25) 50%, transparent 78%);
+  mask: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .7) 22%, rgba(0, 0, 0, .25) 50%, transparent 78%); }
+html[data-skin="abyss"] .sc-head h3::before, html[data-skin="abyss"] .sub-head::before{
+  content: ''; display: inline-block; width: 1em; height: 1em; margin-right: .42em; vertical-align: -.13em; background: var(--mark) center / contain no-repeat; }
+html[data-skin="abyss"] .card, html[data-skin="abyss"] .hero-card, html[data-skin="abyss"] .sidepanel, html[data-skin="abyss"] .sheet-cols > .col-main{
+  box-shadow: inset 0 0 0 3px var(--frame-gap), inset 0 0 0 4px var(--frame-inner), inset 0 1px 0 rgba(170, 240, 255, .32),
+    0 0 0 1px rgba(90, 210, 220, .05), 0 0 26px rgba(40, 160, 200, .14), 0 -3px 18px -8px rgba(140, 230, 255, .4), var(--shadow); }
+html[data-skin="abyss"] .card, html[data-skin="abyss"] .sidepanel, html[data-skin="abyss"] .sheet-cols > .col-main{
+  background: radial-gradient(circle at calc(100% - 18px) 16px, transparent 0 3.5px, rgba(190, 240, 255, .6) 4.2px, transparent 5.4px),
+    radial-gradient(circle at calc(100% - 28px) 26px, transparent 0 2px, rgba(190, 240, 255, .5) 2.6px, transparent 3.6px),
+    radial-gradient(circle at calc(100% - 15px) 31px, transparent 0 1.4px, rgba(190, 240, 255, .45) 1.9px, transparent 2.8px),
+    radial-gradient(60% 34px at 50% 0, rgba(140, 230, 255, .1), transparent), radial-gradient(70% 60% at 0 100%, rgba(120, 60, 200, .07), transparent 70%), var(--glass); }
+html[data-skin="abyss"] .hero-card{
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, rgba(220, 110, 255, .25) 0, rgba(255, 200, 255, .85) 85%, transparent 100%) calc(100% - 26px) calc(100% - 52px) / 24px 13px no-repeat,
+    radial-gradient(1px 22px at 25% 0, rgba(255, 200, 255, .6), transparent) calc(100% - 26px) calc(100% - 39px) / 24px 24px no-repeat,
+    radial-gradient(1px 28px at 50% 0, rgba(255, 200, 255, .6), transparent) calc(100% - 26px) calc(100% - 39px) / 24px 28px no-repeat,
+    radial-gradient(1px 20px at 75% 0, rgba(255, 200, 255, .6), transparent) calc(100% - 26px) calc(100% - 39px) / 24px 22px no-repeat,
+    radial-gradient(circle at calc(100% - 38px) calc(100% - 44px), rgba(220, 110, 255, .2) 0, transparent 26px),
+    radial-gradient(60% 34px at 50% 0, rgba(140, 230, 255, .1), transparent), radial-gradient(70% 60% at 0 100%, rgba(40, 160, 200, .07), transparent 70%), var(--glass); }
+html[data-skin="abyss"] section.card[style*="background:transparent"]{ background: transparent !important; box-shadow: none; }
+html[data-skin="abyss"] h1, html[data-skin="abyss"] .hero-id h1{ text-shadow: 0 0 2px #020710, 0 0 14px rgba(79, 224, 210, .45), 0 0 30px rgba(120, 200, 255, .2); }
+html[data-skin="abyss"] .sc-head h3, html[data-skin="abyss"] .modal header h2{ text-shadow: 0 0 10px rgba(79, 224, 210, .4); }
+html[data-skin="abyss"] .btn.primary, html[data-skin="abyss"] .boost-grid button.on{
+  background: linear-gradient(180deg, #9ef6ee 0%, #5fe3d6 50%, #2fb4aa 100%); border-color: #a6f7f0; color: #02161a;
+  box-shadow: 0 0 16px rgba(79, 224, 210, .38), 0 0 4px rgba(170, 245, 255, .5), inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 60, 70, .35); }
+html[data-skin="abyss"] .btn.primary:hover{ background: linear-gradient(180deg, #b6faf3 0%, #74ecdf 50%, #3cc3b8 100%); box-shadow: 0 0 24px rgba(79, 224, 210, .5), 0 0 6px rgba(170, 245, 255, .6), inset 0 1px 0 rgba(255, 255, 255, .55); }
+html[data-skin="abyss"] .btn:not(.primary):not(.danger){ border-color: rgba(90, 210, 220, .28); box-shadow: inset 0 1px 0 rgba(190, 240, 255, .08), inset 0 0 14px rgba(40, 160, 200, .05); }
+html[data-skin="abyss"] .btn:not(.primary):not(.danger):hover{ border-color: rgba(90, 210, 220, .6); box-shadow: 0 0 12px rgba(79, 224, 210, .22); }
+html[data-skin="abyss"] .topbar{ box-shadow: 0 1px 0 #01060c; }
+html[data-skin="abyss"] .topbar::after{ content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 6px; margin-top: -2px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(200, 250, 255, .45) 0, rgba(150, 230, 245, .25) 11px, rgba(220, 255, 255, .6) 19px, rgba(150, 230, 245, .2) 31px, rgba(200, 250, 255, .45) 43px) center / 100% 1.5px no-repeat,
+    linear-gradient(90deg, transparent, rgba(140, 230, 255, .5) 15%, rgba(190, 250, 255, .9) 50%, rgba(140, 230, 255, .5) 85%, transparent) center / 100% 1px no-repeat;
+  filter: drop-shadow(0 0 4px rgba(120, 230, 255, .8)) drop-shadow(0 0 12px rgba(79, 224, 210, .35)); }
+html[data-skin="abyss"] .hpbar > div:first-child:not(.low):not(.crit){ box-shadow: 0 0 10px rgba(111, 240, 228, .5); }
+html[data-skin="abyss"] .page-title h1, html[data-skin="abyss"] .group > .group-title h2, html[data-skin="abyss"] .lvl-subhead, html[data-skin="abyss"] .crow.info,
+html[data-skin="abyss"] .crow.sub{ text-shadow: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
+html[data-skin="abyss"] .footer{ background: var(--topbar); }
+html[data-skin="abyss"] .tabs button.active, html[data-skin="abyss"] .tabs button[aria-selected=true], html[data-skin="abyss"] .nav a[aria-current]{
+  color: #effffd; text-shadow: 0 0 10px rgba(79, 224, 210, .6); box-shadow: inset 0 -2px 0 #4fe0d2, 0 6px 16px -8px rgba(120, 230, 255, .7), var(--glass-hi); }
+html[data-skin="abyss"] .strike .atk span:first-child{ box-shadow: 0 0 6px rgba(79, 224, 210, .6), 0 0 18px rgba(40, 180, 200, .4); }
+html[data-skin="abyss"] .pip.on, html[data-skin="abyss"] .slot-pips button:not(.used){ box-shadow: 0 0 6px rgba(111, 240, 228, .7), 0 0 16px rgba(79, 224, 210, .4); }
+html[data-skin="abyss"] .pip.on:not(.sq):not(.dy){ box-shadow: 0 0 6px rgba(255, 224, 150, .6), 0 0 16px rgba(242, 207, 109, .4); }
+html[data-skin="abyss"] .tile{ box-shadow: inset 0 1px 0 rgba(170, 240, 255, .2), inset 0 12px 18px -14px rgba(120, 230, 255, .3), 0 0 14px rgba(40, 160, 200, .08); }
+html[data-skin="abyss"] .tile:hover{ border-color: rgba(90, 210, 220, .45); box-shadow: inset 0 1px 0 rgba(170, 240, 255, .2), 0 0 16px rgba(79, 224, 210, .2); }
+html[data-skin="abyss"] .hero-card .tile.ac{ border-color: rgba(90, 210, 220, .45); box-shadow: inset 0 1px 0 rgba(170, 240, 255, .26), 0 0 18px rgba(79, 224, 210, .2); }
+html[data-skin="abyss"] input:focus, html[data-skin="abyss"] select:focus, html[data-skin="abyss"] textarea:focus{ outline-color: #4fe0d2; box-shadow: 0 0 0 3px rgba(79, 224, 210, .16), 0 0 16px rgba(120, 230, 255, .18); }
+html[data-skin="abyss"] .modal{ box-shadow: 0 0 0 1px rgba(90, 210, 220, .3), 0 0 44px rgba(40, 160, 200, .2), 0 0 90px rgba(200, 120, 255, .06), 0 20px 60px rgba(0, 0, 8, .85); }
+html[data-skin="abyss"] .sc-head{ border-bottom-color: transparent;
+  background: linear-gradient(90deg, rgba(120, 240, 230, .7), rgba(200, 130, 255, .3) 50%, transparent 85%) left bottom / 100% 1px no-repeat; }
