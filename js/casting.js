@@ -27,6 +27,13 @@ export const apparitionSlots = (L) => {
   return s;
 };
 
+/** Battle Harbinger (cleric class archetype): two slots of the highest rank and two of the rank below. */
+export const harbingerSlots = (L) => {
+  const max = Math.min(9, Math.ceil(L / 2)), s = {};
+  for (let r = Math.max(1, max - 1); r <= max; r++) s[r] = r < max ? 2 : L === 1 || L === 3 ? 1 : 2;
+  return s;
+};
+
 export const CASTERS = {
   bard: { trad: 'occult', type: 'spontaneous', cantrips: 5, slots: full(2, 3) },
   cleric: { trad: 'divine', type: 'prepared', cantrips: 5, slots: full(2, 3), font: true },
@@ -49,6 +56,7 @@ export const CASTERS = {
 
 // Basic / Expert / Master archetype spellcasting: [character level, spell rank].
 export const ARCH_SLOTS = { basic: [[4, 1], [6, 2], [8, 3]], expert: [[12, 4], [14, 5], [16, 6]], master: [[18, 7], [20, 8]] };
+const TENTH_FEATS = ['archwizards-might', 'bloodline-perfection', 'hierophants-power', 'maker-of-miracles', 'mortem-ultimatum', 'oracular-providence', 'patrons-truth', 'perfect-encore'];
 // Feats that unlock the advanced / greater tier of a class feature's focus spells.
 const TIER_FEATS = {
   bloodline: { advanced: ['advanced-bloodline'], greater: ['greater-bloodline'] },
@@ -172,10 +180,14 @@ export function buildSpellcasting(engine, ch, statMods) {
     }
     if (!trad && !['bloodline', 'patron', 'eidolon', 'subclass'].includes(cfg.trad)) trad = cfg.trad;
     const attr = cfg.attr || ch.keyAttr || 'cha';
-    const slots = cfg.slots(L);
+    const harbinger = cls.slug === 'cleric' && owned.has('battle-creed');
+    const slots = harbinger ? harbingerSlots(L) : cfg.slots(L);
     const maxRank = Math.max(0, ...Object.keys(slots).map(Number).filter((r) => r <= 9));
     // Mind Over Matter (psychic 20th): a second 10th-rank slot.
     // Starfinder's Transcended Existence, Root Access and Quantum Research do the same.
+    // …and so do the other casters' 20th-level feats.
+    if (slots[10] && TENTH_FEATS.some((x) => owned.has(x))) slots[10] += 1;
+    if (cls.slug === 'animist' && L >= 20 && owned.has('true-channel-spell')) slots[10] = 1;
     if (slots[10] && ['mind-over-matter', 'transcended-existence', 'root-access', 'quantum-research'].some((x) => (x === 'mind-over-matter' ? owned.has(x) && !ch.items.some((i) => i.rec.slug === 'mind-over-matter-sf') : owned.has(x)))) slots[10] += 1;
     const e = {
       id: 'class', label: cls.name, source: 'class', classSlug: cls.slug, trad, type: cfg.type, attr, ...stats(attr),
@@ -291,11 +303,11 @@ export function buildSpellcasting(engine, ch, statMods) {
       if (cfg.font) {
         const fontItem = ch.items.find((i) => i.rec.slug === 'divine-font');
         const choice = fontItem?.sel?.divineFont;
-        const spell = choice === 'harm' ? '@spells/harm' : choice === 'heal' ? '@spells/heal' : null;
+        const spell = harbinger ? null : choice === 'harm' ? '@spells/harm' : choice === 'heal' ? '@spells/heal' : null;
         const count = L >= 15 ? 6 : L >= 5 ? 5 : 4;
         e.font = { rank: maxRank, count, spell, rec: spell ? db.get(spell) : null };
-        e.extraSlots.push({ rank: maxRank, count, kind: 'font', label: spell ? `Divine font (${db.get(spell)?.name})` : 'Divine font', only: spell ? [spell] : ['@spells/heal', '@spells/harm'] });
-        if (!spell) e.warnings.push('Choose your divine font (heal or harm)');
+        e.extraSlots.push({ rank: maxRank, count, kind: 'font', label: harbinger ? 'Battle font (class DC)' : spell ? `Divine font (${db.get(spell)?.name})` : 'Divine font', only: harbinger ? ['@spells/bane', '@spells/bless'] : spell ? [spell] : ['@spells/heal', '@spells/harm'] });
+        if (!spell && !harbinger) e.warnings.push('Choose your divine font (heal or harm)');
       }
     }
     out.entries.push(e);
@@ -454,7 +466,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     const d = db.get('@domains/' + c.value);
     if (d?.spell) addFocus(d.spell, `${d.name} domain`, c.item);
   }
-  if (domains.length && (owned.has('advanced-domain') || owned.has('advanced-deitys-domain'))) {
+  if (domains.length && ['advanced-domain', 'advanced-deitys-domain', 'domain-fluency'].some((f) => owned.has(f))) {
     const d = domains.length === 1 ? domains[0] : domains.find((x) => x.slug === sp.advDomain);
     out.advancedDomain = { options: domains, value: d?.slug || null };
     if (d?.advanced) addFocus(d.advanced, `${d.name} domain (advanced)`, null);

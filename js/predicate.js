@@ -68,6 +68,7 @@ function buildItemOptions(rec, pack) {
     heritages: 'heritage', backgrounds: 'background', classes: 'class', actions: 'action', conditions: 'condition' };
   const type = pack === 'equipment' ? rec.type : (typeOf[pack] || pack);
   o.add('item:type:' + type);
+  if (pack === 'classfeatures') o.add('item:type:feature');
   o.add('item:slug:' + rec.slug);
   o.add('item:' + rec.slug);
   for (const t of rec.traits || []) o.add('item:trait:' + t);
