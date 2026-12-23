@@ -103,11 +103,20 @@ const GEAR_STRIKES = {
   'phantom-shroud': { dice: 3, potency: 2 },
   'berserkers-cloak': { potency: 1, striking: 1 }, 'berserkers-cloak-greater': { potency: 2, striking: 2 },
   'ring-of-the-tiger': { always: true, note: { text: 'Only for the Strike you make when you activate the ring.' } },
-  'ring-of-the-tiger-greater': { always: true, note: { text: 'Only for the Strike you make when you activate the ring. Its second damage die doesn\u2019t add to dice from striking runes.' } },
+  'ring-of-the-tiger-greater': { always: true, note: { text: 'Only for the Strike you make when you activate the ring.' } },
   'lions-shield': { dice: 2, type: 'piercing', traits: ['deadly-d6'], potency: 1, note: { text: 'After you activate Lion\u2019s Bite (once per day, for 1 minute).' } },
   'rod-of-razors': { dice: 3, potency: 2, note: { text: 'Six times per day (1 action).' } },
   'unholy-plate': { potency: 2, note: { text: 'Critical hit: DC 30 Fortitude save or drained 1 (drained 2 on a critical failure).', crit: true } },
 };
+// Handwraps (of mighty blows, hardlight…) have no attack of their own: their runes, tracking and upgrades work on every
+// unarmed attack. A property rune only where it could be etched: on what damage type, melee or not (its usage).
+const isHandwraps = (rec) => !!rec && rec.type === 'weapon' && rec.cat === 'unarmed' && /^worn/.test(rec.usage || '');
+const RUNE_NEEDS = [
+  [/^(wounding|keen|bloodthirsty)$/, (d, ranged) => !ranged && /piercing|slashing/.test(d)], [/^vorpal$/, (d, ranged) => !ranged && d === 'slashing'],
+  [/^(greaterCrushing|crushing|shockwave)$/, (d) => d === 'bludgeoning'], [/^cunning$/, (d) => /piercing|slashing/.test(d)], [/^(returning|swarming)$/, () => false],
+  [/^(animated|deflecting|shifting|hooked|spellReservoir|flurrying|(greater)?[eE]xtending|(greater|major)?[fF]anged|(greater|major|true)?[rR]ooting)$/, (d, ranged) => !ranged],
+];
+const runeFits = (slug, dmgType, ranged) => RUNE_NEEDS.every(([re, ok]) => !re.test(slug) || ok(dmgType || '', ranged));
 /** The rules an equipped item gives the character: a worn item's bonuses, and any attack of its own. */
 function gearRules(rec) {
   const worn = ['equipment', 'backpack'].includes(rec.type) && /^(worn|tattooed|implanted|bonded)/.test(rec.usage || '');
@@ -676,11 +685,22 @@ export class Engine {
       const origin = isEffect ? ch.effectOrigin?.[inst.key] : null;
       // The level the choosing item came at, as Foundry's filters ask for it ({lte: ["item:level", "parent:granter:level"]}: a
       // kineticist gate's impulse feat is one of the gate's level or lower; a gate opened at 5th offers up to 5th-level ones).
-      const tmp = [...(origin ? ['parent:origin:item', 'parent:origin:item:slug:' + origin] : []), 'parent:level:' + inst.lvl, 'parent:granter:level:' + inst.lvl].filter((o) => !ch.options.has(o));
-      tmp.forEach((o) => ch.options.add(o));
-      const opts = this._choiceOptions(ch, r, inst);
-      tmp.forEach((o) => ch.options.delete(o));
+      const optionsAt = (lv) => {
+        const tmp = [...(origin ? ['parent:origin:item', 'parent:origin:item:slug:' + origin] : []), 'parent:level:' + lv, 'parent:granter:level:' + lv].filter((o) => !ch.options.has(o));
+        tmp.forEach((o) => ch.options.add(o));
+        const list = this._choiceOptions(ch, r, inst);
+        tmp.forEach((o) => ch.options.delete(o));
+        return list;
+      };
+      const effLv = isEffect ? this._effectLevel(ch, inst) : inst.lvl;
+      const opts = optionsAt(effLv);
       if (!opts) return;
+      // A spell effect's choices may depend on the rank it was cast at (Enlarge: huge from 4th). That isn't known here, so
+      // every rank this character could cast is offered, starting at the spell's own.
+      const first = opts.find((x) => x.available !== false);
+      if (isEffect && inst.rec._pack === 'spell-effects' && !ch.effectLvl?.[inst.key] && Array.isArray(r.choices) && /parent:level/.test(JSON.stringify(r.choices))) {
+        for (let lv = (effLv || 0) + 1; lv <= Math.ceil((ch.level || 1) / 2); lv++) (optionsAt(lv) || []).forEach((x) => { if (x.available !== false) { const o = opts.find((y) => sameValue(y.value, x.value)); if (o) o.available = true; } });
+      }
       // The junction expands the element picked just above it, so that isn't asked twice.
       if (inst.rec.slug === 'gate-junction' && flag === 'element') { if (opts.some((x) => x.value === inst.preset?.element)) inst.sel.element = inst.preset.element; return; }
       let saved = isEffect ? ch.effectSel?.[inst.key]?.[flag] : build.choices?.[inst.key]?.[flag];
@@ -692,7 +712,7 @@ export class Engine {
       if (saved === undefined && r.choices === 'flags.system.kineticist.elements' && opts.length === 1) saved = opts[0].value;
       // An effect works straight away: its weapon is the first one equipped, a list (Energy Mutagen's energy) its first entry.
       if (isEffect && (saved === undefined || !opts.some((x) => sameValue(x.value, saved))) && (r.choices?.ownedItems || Array.isArray(r.choices)) && avail.length)
-        saved = (r.choices?.ownedItems && avail.find((x) => x.equipped)) ? avail.find((x) => x.equipped).value : avail[0].value;
+        saved = (r.choices?.ownedItems && avail.find((x) => x.equipped)) ? avail.find((x) => x.equipped).value : (first && avail.includes(first) ? first : avail[0]).value;
       const match = saved !== undefined ? opts.find((x) => sameValue(x.value, saved)) : null;
       // An object option is used as it is now, with any detail it gained since it was saved.
       if (match && match.value && typeof match.value === 'object') saved = match.value;
@@ -1413,6 +1433,21 @@ export class Engine {
         ch.toggles.push({ option, label, source, subs, on });
         if (on) { ch.stateOptions.push(option); if (typeof on === 'string') ch.stateOptions.push(`${option}:${on}`); }
       };
+      // Change Shape: the form you're in now decides some attacks and Speeds (an anadi's Fangs, a beastkin's Jaws, Strand
+      // Strider's climbing). It starts at the natural form.
+      const forms = [];
+      const form = (value, label) => { if (!forms.some((x) => x.value === value)) forms.push({ value, label }); };
+      if (ch.ancestry?.slug === 'anadi') { form('spider', 'Spider'); form(...(has('adaptive-anadi') ? ['humanoid', 'Humanoid'] : ['human', 'Human'])); if (has('hybrid-shape')) form('hybrid', 'Hybrid'); }
+      if (ch.ancestry?.slug === 'yaoguai') { form('yaoguai', 'Yaoguai'); form('humanoid', 'Humanoid'); }
+      if (ch.heritage?.slug === 'beastkin') { form('hybrid', 'Hybrid'); form('humanoid', 'Humanoid'); }
+      if (has('werecreature-dedication')) { form('humanoid', 'Humanoid'); form('animal', 'Animal'); form('hybrid', 'Hybrid'); }
+      if (forms.length) {
+        // The werecreature's Change Shape effect, if it's on, says which form.
+        const eff = ch.items.find((i) => i.rec.slug === 'effect-change-shape-werecreature'), effForm = eff && Object.values(eff.sel || {}).find((x) => typeof x === 'string');
+        const v = effForm || (state.toggles || {})['change-shape'], on = forms.some((x) => x.value === v) ? v : forms[0].value;
+        ch.toggles.push({ option: 'change-shape', label: 'Shape', source: 'Change Shape: the form you\u2019re in now', subs: forms, on, always: true });
+        ch.stateOptions.push('change-shape', 'change-shape:' + on);
+      }
       if (has('aim')) sw('target:mark:aim', 'Aimed at the target', `Aim: extra precision damage against your mark, within ${['your first', 'your first', 'two', 'three', 'four'][ch.flags['operative.aim.rangeIncrement'] || 1] || 'your first'} range increment${(ch.flags['operative.aim.rangeIncrement'] || 1) > 1 ? 's' : ''}`);
       if (has('get-em')) sw('target:mark:get-em', 'Get \u2019Em! target', 'Get \u2019Em!: +1 status bonus to attacks; led by example (2 actions), also to damage', [{ value: 'attack', label: '1 action' }, { value: 'lead', label: '2 actions' }]);
       if (has('overwhelming-assault')) sw('target:condition:suppressed', 'Target is suppressed', 'Overwhelming Assault: a smaller multiple attack penalty');
@@ -1613,12 +1648,21 @@ export class Engine {
       if (armor && armorStrOk && pen) pen = Math.min(0, pen + 5);
       if (pen) mods.push({ label: 'Armor', value: pen, type: 'untyped' });
       const s = stackMods(mods);
-      ch.speed = { total: Math.max(5, (ch.ancestry?.speed || 25) + s.total), mods: s.used, notes, other: [] };
+      const bonus = s.total;
+      ch.speed = { total: Math.max(5, (ch.ancestry?.speed || 25) + bonus), mods: s.used, notes, other: [] };
+      const lands = [];
       for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'BaseSpeed')) {
         // Raging Athlete climbs and swims only while raging; Defy Gravity flies only while graviton-attuned.
         if (r.predicate && !test(this._subst(r.predicate, ch, inst), new Set([...ch.options, ...(ch.stateOptions || [])]))) continue;
         const v = typeof r.value === 'number' ? r.value : this._value(ch, inst, r.value);
+        // A land Speed (Running Animal's 30 feet, a werewolf's shape) is your Speed itself: the faster one counts, or this one if it's forced.
+        if (/^land(-speed)?$/.test(r.selector)) { if (typeof v === 'number' && (v || r.force)) lands.push({ v, force: !!r.force, source: inst.rec.name }); continue; }
         if (r.selector && v) ch.speed.other.push({ type: String(r.selector).replace(/-speed$/, ''), value: v, ...(r.hookClaws ? { hookClaws: r.hookClaws } : {}) });
+      }
+      if (lands.length) {
+        const forced = lands.filter((x) => x.force), best = Math.max(...(forced.length ? forced : lands).map((x) => x.v));
+        const base = forced.length ? best : Math.max(ch.ancestry?.speed || 25, best);
+        ch.speed.total = base ? Math.max(5, base + bonus) : 0;
       }
       // Hook Claws, with a climb Speed at least as fast already: +5 feet (Commercial), or your land Speed if that's faster (Tactical).
       let climbItem = 0;
@@ -1658,7 +1702,7 @@ export class Engine {
       const norm = (v) => ({ tiny: 'tiny', sm: 'sm', small: 'sm', med: 'med', medium: 'med', lg: 'lg', large: 'lg', huge: 'huge', grg: 'grg', gargantuan: 'grg' })[String(v || '').toLowerCase()] || null;
       let size = norm(ch.ancestry?.size) || 'med', reach = ch.ancestry?.reach || 5, from = ch.ancestry?.name || null;
       for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'CreatureSize')) {
-        if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) continue;
+        if (r.predicate && !test(this._subst(r.predicate, ch, inst), live)) continue;
         const raw = this._subst(r.value, ch, inst);
         const SIZES = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg'];
         // A number grows or shrinks you that many sizes (Applereed Mutagen: one size larger).
@@ -1889,7 +1933,7 @@ export class Engine {
       : (feats.has('weapon-specialization') || feats.has('psychic-weapon-specialization')) ? [0, 0, 2, 3, 4] : [0, 0, 0, 0, 0];
     const weapons = [];
     for (const it of inv) {
-      if (!(it.rec.type === 'weapon' && (it.equipped || (it.rec.traits || []).includes('bomb')))) continue;
+      if (!(it.rec.type === 'weapon' && (it.equipped || (it.rec.traits || []).includes('bomb'))) || isHandwraps(it.rec)) continue;
       const m = it.rec.melee;
       if (!m) { weapons.push({ rec: it.staff?.name ? { ...it.rec, name: it.staff.name } : it.rec, item: it }); continue; }
       // A combination weapon (Piercing Wind, Axe Musket…): its melee half has its own damage die and type, group and
@@ -1923,7 +1967,10 @@ export class Engine {
     for (const it of inv) if (it.rec.type === 'shield' && it.equipped) weapons.push({ rec: { name: `Shield Bash (${it.rec.name})`, slug: 'shield-bash', base: 'shield-bash', cat: 'martial', group: 'shield', damage: { dice: 1, die: 'd4', type: 'bludgeoning' }, traits: [] } });
     weapons.push({ rec: { name: 'Fist', slug: 'fist', cat: 'unarmed', group: 'brawling', damage: { dice: 1, die: FIST_D6.some((f) => feats.has(f)) ? 'd6' : 'd4', type: feats.has('hand-of-the-lich') ? 'void' : 'bludgeoning' },
       traits: ['agile', 'finesse', ...(FIST_LETHAL.some((f) => feats.has(f)) ? [] : ['nonlethal']), ...(feats.has('spirit-warrior-dedication') ? ['parry'] : []), ...(feats.has('iron-fists') ? ['shove'] : []), 'unarmed'] } });
+    // Effects that repeat the attacks the shape switch already gives.
+    const again = (slug) => ch.toggles.some((t) => t.option === 'change-shape') && ((slug === 'effect-change-shape-werecreature' && feats.has('werecreature-dedication')) || (slug === 'effect-hybrid-shape-beastkin' && ch.heritage?.slug === 'beastkin'));
     for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'Strike' && !x.r.fist)) { // fist: the fist above, not another attack
+      if (again(inst.rec.slug)) continue;
       if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.liveOptions || ch.options)) continue;
       const base = r.damage?.base || {};
       const open = (v) => typeof v === 'string' && /\{(item|actor)\|/.test(v);
@@ -1934,7 +1981,7 @@ export class Engine {
       const dtype = this._subst(base.damageType || 'bludgeoning', ch, inst);
       const name = label || inst.rec.name;
       weapons.push({ rec: { name, srcSlug: inst.rec.slug, slug: r.slug || sluggify(name), cat: r.category || 'unarmed', group: r.group || 'brawling',
-        damage: { dice: base.dice || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, tags: r.tags, traits: (this._subst(r.traits || [], ch, inst) || []).filter((t) => !String(t).includes('{')), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name,
+        damage: { dice: (typeof base.dice === 'string' ? Number(this._value(ch, inst, base.dice)) : base.dice) || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, tags: r.tags, traits: (this._subst(r.traits || [], ch, inst) || []).filter((t) => !String(t).includes('{')), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name,
         ...(r.gear?.potency ? { item: { potency: r.gear.potency, striking: r.gear.striking || 0, potencyLabel: inst.rec.name } } : {}), gearNote: r.gear?.note });
     }
     // Solarian crystals on a manifestation: potency and striking like runes; the others add dice.
@@ -1950,6 +1997,33 @@ export class Engine {
       }
       w.item = { potency: pot, striking: str, potencyLabel: 'Potency crystal' };
       w.crystals = mine.filter((c) => /^(gluon|graviton|photon|quasar)/.test(c));
+    }
+    if (ch.ancestry?.slug === 'anadi') {
+      for (const w of weapons) {
+        if (w.rec.srcSlug === 'fangs' && w.rec.slug === 'fangs') {
+          w.rec.tags = [...(w.rec.tags || []), 'anadi-fangs'];
+          if (ch.heritage?.slug === 'snaring-anadi') w.rec.traits = [...w.rec.traits, 'grapple', 'trip'];
+          if (feats.has('hunters-fangs')) { w.source = 'Hunter\u2019s Fangs'; w.gearNote = CRIT_SPEC; }
+        } else if (w.item?.id && w.rec.cat !== 'unarmed' && ch.stateOptions.includes('change-shape:spider')) { w.source = 'Spider shape'; w.gearNote = { text: 'You can\u2019t wield weapons in this shape.' }; }
+      }
+    }
+    // Handwraps: the best pair you have invested, on every unarmed attack.
+    {
+      const pot = (it) => it.potency ?? it.rec.runes?.potency ?? 0, str = (it) => it.striking ?? it.rec.runes?.striking ?? 0;
+      const worn = inv.filter((it) => isHandwraps(it.rec) && it.equipped).sort((a, b) => (pot(b) + str(b)) - (pot(a) + str(a)));
+      const wraps = worn.find((it) => it.invested || !(it.rec.traits || []).includes('invested'));
+      if (!wraps && worn.length) { const f = weapons.find((w) => w.rec.slug === 'fist'); if (f) f.gearNote = { text: 'Invest them (Equipment tab) to use their bonuses on your unarmed attacks.' }, f.source = worn[0].rec.name; }
+      if (wraps) for (const w of weapons) {
+        if (w.rec.cat !== 'unarmed' || w.item?.id || (w.rec.tags || []).some((t) => /^solar-/.test(t))) continue;
+        const own = w.item || {}, ranged = !!w.rec.range && !(w.rec.traits || []).some((t) => t.startsWith('thrown'));
+        // "Two dice instead of one": the most dice of the attack's own (a mutagen's claws) and the runes', not both.
+        const dice = Math.max((w.rec.damage?.dice || 1) * (1 + (own.striking || 0)), 1 + str(wraps));
+        const mine = (own.potency || 0) > pot(wraps);
+        w.rec = { ...w.rec, damage: { ...w.rec.damage, dice: 1 } };
+        if (wraps.rec.slug === 'amphisbaena-handwraps' && w.rec.damage.type !== 'piercing') w.rec.traits = [...new Set([...(w.rec.traits || []), 'versatile-p'])];
+        w.item = { ...wraps, qty: 1, wraps: true, potency: mine ? own.potency : pot(wraps), striking: dice - 1, potencyLabel: mine ? own.potencyLabel : wraps.potencyLabel || wraps.rec.name,
+          runes: (Array.isArray(wraps.runes) ? wraps.runes : (wraps.rec.runes?.property || []).filter(Boolean)).slice(0, runeSlots({ potency: pot(wraps), material: wraps.material })).filter((x) => runeFits(x, w.rec.damage.type, ranged)) };
+      }
     }
     // Weapon familiarity and similar: "for proficiency, these weapons count as simple/martial" (MartialProficiency rules).
     const familiar = [];
@@ -2218,7 +2292,7 @@ export class Engine {
       // Property runes (Flaming: +1d6 fire, and 1d10 persistent fire on a critical hit…), one per point of potency.
       const runeDice = [], runeNotes = [], runeTags = [], persistExtra = [];
       const RD = this.db.runeData;
-      if (item && RD && Array.isArray(item.runes) && item.runes.length && rec.type === 'weapon') {
+      if (item && RD && Array.isArray(item.runes) && item.runes.length && (rec.type === 'weapon' || item.wraps)) {
         const rOpts = new Set([...ch.options, ...(ch.stateOptions || []), ...wOpts, 'item:damage:type:' + dmgType]);
         // null: the rune's extra damage depends on the target (Holy: 2d4 instead of 1d4 against unholy creatures).
         const okPred = (p) => (!p || !p.length ? true : JSON.stringify(p).includes('target:') ? null : test(p, rOpts));

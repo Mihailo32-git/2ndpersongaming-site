@@ -439,7 +439,7 @@ function render() {
           const granted = (ch.effectConditions || []).filter((c) => c.effectKey === 'effect:' + i);
           const pick = choice ? (readOnly || !choice.options.length
             ? `<span class="eff-pick muted small">${esc(choice.options.find((o) => o.value === choice.value)?.label || 'no weapon')}</span>`
-            : `<select class="eff-pick" data-esel="${i}" data-flag="${esc(choice.flag)}" aria-label="${esc(choice.prompt)}" title="${esc(choice.prompt)}">${choice.value == null ? `<option value="" selected>${esc(choice.prompt.replace(/\.$/, ''))}…</option>` : ''}${choice.options.filter((o) => o.available !== false && !(choice.options.every((x) => ch.skills[x.value]) && !(ch.skills[o.value].rank >= 1 || o.value === choice.value))).map((o) => `<option value="${esc(String(o.value))}" ${o.value === choice.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`) : '';
+            : `<select class="eff-pick" data-esel="${i}" data-flag="${esc(choice.flag)}" aria-label="${esc(choice.prompt)}" title="${esc(choice.prompt)}">${choice.value == null ? `<option value="" selected>${esc(choice.prompt.replace(/\.$/, ''))}…</option>` : ''}${choice.options.filter((o) => o.available !== false && !(choice.options.every((x) => ch.skills[x.value]) && !(ch.skills[o.value].rank >= 1 || o.value === choice.value))).map((o) => `<option value="${esc(typeof o.value === 'object' ? JSON.stringify(o.value) : String(o.value))}" ${o.value === choice.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`) : '';
           const also = granted.length ? `<span class="eff-pick muted small">Also: ${granted.map((c) => esc(titleCase(c.slug))).join(', ')}</span>` : '';
           const rk = e.origin ? null : effRanks(rec), lvNow = rk && (e.lvl || engine._effectLevel(ch, { rec, key: 'effect:' + i }));
           const rank = !rk ? '' : readOnly ? `<span class="eff-pick muted small">${ordinal(lvNow)} rank</span>`
@@ -819,7 +819,7 @@ function openReload(id) {
 
 TAB_RENDER.actions = (el) => {
   el.innerHTML = `<h3 class="sub-head">Strikes</h3>${(ch.toggles || []).length ? `<div class="strike-toggles" role="group" aria-label="Strike options">${ch.toggles.map((t) => (t.subs.length
-    ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}><option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : t.option === 'stellar-attunement' ? 'Unattuned' : t.crystal ? 'Not used' : 'Off'}</option>${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
+    ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}>${t.always ? '' : `<option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : t.option === 'stellar-attunement' ? 'Unattuned' : t.crystal ? 'Not used' : 'Off'}</option>`}${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
     : `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><input type="checkbox" data-tog="${esc(t.option)}" ${t.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}><span>${esc(t.label)}</span></label>`)).join('')}</div>` : ''}${ch.strikes.map((s) => `
     <div class="strike"><div class="s-name" ${s.rec._pack ? `data-show="${esc(refOf(s.rec))}" role="button"` : ''}><b>${esc(s.name)}${s.item && s.item.qty > 1 ? ` <span class="muted small">×${s.item.qty}</span>` : ''}</b>${s.item && s.item.left != null ? ` <span class="badge ${s.item.left ? '' : 'warn'}">${s.item.left} left${s.item.infused ? ' · infused' : ''}</span>` : ''}
       <div class="s-traits">${[esc(s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee'), ...s.traits.filter((t) => t !== 'consumable').map((t) => traitLink(t, true, db.traits))].join(' · ')}</div>
@@ -1617,6 +1617,7 @@ function invKind(rec) {
   if (rec.type === 'treasure') return { group: 'treasure', icon: 'treasure' };
   if (rec.type === 'armor') return { group: 'gear', slot: 'armor', icon: 'armor' };
   const u = rec.usage || '';
+  if (rec.type === 'weapon' && rec.cat === 'unarmed' && /^worn/.test(u)) return { group: 'gear', slot: 'worn', icon: 'worn' }; // handwraps
   if (rec.type === 'weapon') return { group: 'gear', slot: 'hands', hands: u === 'held-in-two-hands' ? 2 : 1, icon: 'weapon' };
   if (rec.type === 'shield') return { group: 'gear', slot: 'hands', hands: 1, icon: 'shield' };
   if (/^held-in-two/.test(u)) return { group: 'gear', slot: 'hands', hands: 2, icon: 'held' };
@@ -1805,7 +1806,7 @@ function itemRow(x) {
   const { it, k } = x;
   if (it.equipped && k.slot === 'armor') return eqRow(x, `AC +${x.it.rec.ac || 0}${x.it.potency ? ` (+${x.it.potency} rune)` : ''} · Dex cap ${x.it.rec.dexCap ?? '—'}${x.it.rec.checkPen ? ` · check ${x.it.rec.checkPen}` : ''}${x.it.rec.speedPen ? ` · speed ${x.it.rec.speedPen} ft` : ''}`, eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Take off')));
   if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', magText(it), x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
-  if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
+  if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), (x.it.rec.type === 'weapon' ? eqRuneBtn(x.it) : '') + eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
   if (ammoKind(it.rec)) return eqRow(x, ammoSub(x), readOnly ? '' : ammoActs(x));
   if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
   if (k.group === 'treasure') return eqRow(x, [titleCase(it.rec.cat || 'treasure'), formatPrice(it.rec.price * (it.qty || 1), it.rec)].join(' · '), '');
@@ -2529,7 +2530,7 @@ function wire() {
   $$('[data-crm]', main).forEach((b) => (b.onclick = () => { state.conditions.splice(Number(b.dataset.crm), 1); change(); }));
   $$('[data-erm]', main).forEach((b) => (b.onclick = () => { state.effects.splice(Number(b.dataset.erm), 1); change(); }));
   // An effect's own choice (War Blood Mutagen: which weapon gets the bonus).
-  $$('[data-esel]', main).forEach((sel) => (sel.onchange = () => { const e = state.effects[Number(sel.dataset.esel)]; if (!e) return; if (!sel.value) return; e.sel = { ...(e.sel || {}), [sel.dataset.flag]: sel.value }; change(); }));
+  $$('[data-esel]', main).forEach((sel) => (sel.onchange = () => { const e = state.effects[Number(sel.dataset.esel)]; if (!e) return; if (!sel.value) return; e.sel = { ...(e.sel || {}), [sel.dataset.flag]: /^\{.*\}$/.test(sel.value) ? JSON.parse(sel.value) : sel.value }; change(); })); // some choices are objects (Enlarge: size, reach and damage)
   // Favorite effects: star one, then add it again with one tap whenever it comes up (Rage, Heroism…).
   $$('[data-efav]', main).forEach((b) => (b.onclick = () => {
     const r = b.dataset.efav;

@@ -535,7 +535,8 @@ export function convertPathbuilder(data, db, engine) {
     if (!rec) { missing('Weapon', w.display || w.name); continue; }
     // A combination weapon comes as two entries (melee and ranged): it's one weapon.
     if (/ - (?:melee|ranged)$/i.test(w.name || '')) { if (comboSeen.has(rec.slug)) continue; comboSeen.add(rec.slug); }
-    const wi = item(rec, { qty: Number(w.qty) || 1, equipped: true, potency: Number(w.pot) || 0, striking: STRIKING[norm(w.str).replace(/ /g, '')] || 0 });
+    const wi = item(rec, { qty: Number(w.qty) || 1, equipped: true, potency: Number(w.pot) || 0, striking: STRIKING[norm(w.str).replace(/ /g, '')] || 0,
+      ...(rec.cat === 'unarmed' && (rec.traits || []).includes('invested') ? { invested: true } : {}) }); // handwraps are worn and invested
     b.inventory.push(wi);
     const extras = applyRunes(wi, 'weapon', w.runes, w.mat);
     if (extras.length) notes.push(`${w.display || w.name}: rune or material not recognised (${extras.join(', ')}); add it with the Runes button`);
