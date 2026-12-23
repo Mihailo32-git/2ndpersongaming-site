@@ -91,7 +91,43 @@ class UnionSet {
 }
 
 // Rules a worn item may add to the character (no choices, nothing that changes proficiency).
-const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness'];
+const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness', 'Strike'];
+// Attacks that gear gives (claws, jaws, horns), where the item's text says more than its data: damage, group, the potency
+// and striking runes it counts as having, and what a critical hit adds.
+const CRIT_SPEC = { text: 'Critical hit: you get its critical specialization effect.', crit: true };
+const GEAR_STRIKES = {
+  'claws-commercial': { type: 'slashing' }, 'claws-tactical': { type: 'slashing', note: CRIT_SPEC },
+  'bone-blade-tactical': { note: CRIT_SPEC }, 'predator-teeth-tactical': { note: CRIT_SPEC }, 'vampiric-teeth-tactical': { note: CRIT_SPEC },
+  'laser-eye': { group: 'laser' },
+  'venom-glands': { note: { text: 'Critical hit: the target is also sickened 1.', crit: true } },
+  'phantom-shroud': { dice: 3, potency: 2 },
+  'berserkers-cloak': { potency: 1, striking: 1 }, 'berserkers-cloak-greater': { potency: 2, striking: 2 },
+  'ring-of-the-tiger': { always: true, note: { text: 'Only for the Strike you make when you activate the ring.' } },
+  'ring-of-the-tiger-greater': { always: true, note: { text: 'Only for the Strike you make when you activate the ring. Its second damage die doesn\u2019t add to dice from striking runes.' } },
+  'lions-shield': { dice: 2, type: 'piercing', traits: ['deadly-d6'], potency: 1, note: { text: 'After you activate Lion\u2019s Bite (once per day, for 1 minute).' } },
+  'rod-of-razors': { dice: 3, potency: 2, note: { text: 'Six times per day (1 action).' } },
+  'unholy-plate': { potency: 2, note: { text: 'Critical hit: DC 30 Fortitude save or drained 1 (drained 2 on a critical failure).', crit: true } },
+};
+/** The rules an equipped item gives the character: a worn item's bonuses, and any attack of its own. */
+function gearRules(rec) {
+  const worn = ['equipment', 'backpack'].includes(rec.type) && /^(worn|tattooed|implanted|bonded)/.test(rec.usage || '');
+  if (!worn && !['armor', 'shield', 'weapon'].includes(rec.type)) return [];
+  const own = (r) => /\{item\|_?id\}-damage/.test(JSON.stringify(r.selector || ''));
+  return (rec.rules || []).filter((r) => (worn ? WORN_RULES.includes(r.key) || (r.key === 'DamageDice' && own(r)) : r.key === 'Strike') && !/\{item\|flags/.test(JSON.stringify(r))).map((r) => {
+    if (r.key === 'Strike') {
+      const fix = GEAR_STRIKES[rec.slug];
+      if (!fix) return r;
+      const base = r.damage?.base || {};
+      return { ...r, group: fix.group || r.group, traits: fix.traits || r.traits, predicate: fix.always ? undefined : r.predicate, gear: fix,
+        damage: { base: { ...base, dice: fix.dice || base.dice, damageType: fix.type || base.damageType } } };
+    }
+    // Extra damage of the item's own attack (Venom Spur's poison, Bleeding Canines' bleed): on that attack only.
+    if (own(r)) return { ...r, selector: '{item|_id}-damage', ...(r.key === 'FlatModifier' ? { predicate: [...[].concat(r.predicate || []), 'strike-source:' + rec.slug] } : {}) };
+    // Hook Claws ask whether you already climb; the sheet knows (see the Speeds in _derive).
+    if (/^hook-claws-/.test(rec.slug)) return r.key === 'BaseSpeed' && JSON.stringify(r.predicate).includes('no-climb-speed') ? { ...r, predicate: undefined, hookClaws: rec.slug } : null;
+    return r;
+  }).filter(Boolean);
+}
 // Conditions whose numbers the engine works out itself (_conditionMods).
 // Kineticist impulses that make armor: the feat, and the armor it makes (data.js SYNTH, kineticGear for its level).
 const SOLAR_CRYSTAL = /^(?:[123]-weapon-potency|striking|gluon|graviton|photon|quasar|cycling)-crystal/;
@@ -431,9 +467,8 @@ export class Engine {
     for (const it of build.inventory || []) {
       if (!it.equipped) continue;
       const rec = db.get(it.ref);
-      if (!rec || !['equipment', 'backpack'].includes(rec.type) || !/^(worn|tattooed|implanted|bonded)/.test(rec.usage || '')) continue;
-      if ((rec.traits || []).includes('invested') && !it.invested) continue;
-      const rules = (rec.rules || []).filter((r) => WORN_RULES.includes(r.key) && !/\{item\|flags/.test(JSON.stringify(r)));
+      if (!rec || ((rec.traits || []).includes('invested') && !it.invested)) continue;
+      const rules = gearRules(rec);
       if (rules.length) this._item(ch, { ...rec, rules }, 'inv:' + it.id, rec.name, 1);
     }
     // Starfinder upgrades installed in a weapon, armor or shield you have equipped: an Acid Module's 1d6 acid on that
@@ -1583,7 +1618,14 @@ export class Engine {
         // Raging Athlete climbs and swims only while raging; Defy Gravity flies only while graviton-attuned.
         if (r.predicate && !test(this._subst(r.predicate, ch, inst), new Set([...ch.options, ...(ch.stateOptions || [])]))) continue;
         const v = typeof r.value === 'number' ? r.value : this._value(ch, inst, r.value);
-        if (r.selector && v) ch.speed.other.push({ type: String(r.selector).replace(/-speed$/, ''), value: v });
+        if (r.selector && v) ch.speed.other.push({ type: String(r.selector).replace(/-speed$/, ''), value: v, ...(r.hookClaws ? { hookClaws: r.hookClaws } : {}) });
+      }
+      // Hook Claws, with a climb Speed at least as fast already: +5 feet (Commercial), or your land Speed if that's faster (Tactical).
+      let climbItem = 0;
+      for (const o of ch.speed.other.filter((x) => x.hookClaws)) {
+        const had = Math.max(0, ...ch.speed.other.filter((x) => x.type === 'climb' && !x.hookClaws).map((x) => x.value));
+        if (had >= o.value) { if (/tactical/.test(o.hookClaws)) o.value = Math.max(had, ch.speed.total - pen); else climbItem = 5; }
+        delete o.hookClaws;
       }
       // Other Speeds: keep the best of each type, then add their own modifiers (Constant Levitation: +10 status
       // to the fly Speed while the psyche is unleashed) and the armor penalty, which reduces all Speeds.
@@ -1591,6 +1633,7 @@ export class Engine {
       for (const o of ch.speed.other) if (!best.has(o.type) || best.get(o.type).value < o.value) best.set(o.type, o);
       ch.speed.other = [...best.values()].map((o) => {
         const m = this._mods(ch, [o.type + '-speed', 'all-speeds'], state).mods;
+        if (climbItem && o.type === 'climb') m.push({ label: 'Hook Claws', value: climbItem, type: 'item' });
         if (pen) m.push({ label: 'Armor', value: pen, type: 'untyped' });
         const st = stackMods(m);
         return st.total ? { ...o, base: o.value, value: Math.max(5, o.value + st.total), mods: st.used } : o;
@@ -1891,7 +1934,8 @@ export class Engine {
       const dtype = this._subst(base.damageType || 'bludgeoning', ch, inst);
       const name = label || inst.rec.name;
       weapons.push({ rec: { name, srcSlug: inst.rec.slug, slug: r.slug || sluggify(name), cat: r.category || 'unarmed', group: r.group || 'brawling',
-        damage: { dice: base.dice || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, tags: r.tags, traits: (this._subst(r.traits || [], ch, inst) || []).filter((t) => !String(t).includes('{')), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name });
+        damage: { dice: base.dice || 1, die: base.die || 'd4', type: open(dtype) ? 'untyped (choose it)' : dtype }, tags: r.tags, traits: (this._subst(r.traits || [], ch, inst) || []).filter((t) => !String(t).includes('{')), range: typeof r.range === 'number' ? r.range : (r.range?.increment ?? r.range?.max ?? null) }, source: inst.rec.name,
+        ...(r.gear?.potency ? { item: { potency: r.gear.potency, striking: r.gear.striking || 0, potencyLabel: inst.rec.name } } : {}), gearNote: r.gear?.note });
     }
     // Solarian crystals on a manifestation: potency and striking like runes; the others add dice.
     const crystals = (ch.toggles || []).filter((t) => t.crystal && t.on);
@@ -1942,7 +1986,7 @@ export class Engine {
     const innovationRef = ch.items.find((i) => i.rec.slug === 'weapon-innovation')?.sel?.weaponInnovation || null;
     // Your deity's favored weapon: a cleric's own proficiency with it (flags.favoredWeaponRank), Deadly Simplicity's bigger die.
     const favored = (rec) => !!ch.deity && [rec.slug, rec.base].some((x) => x && (ch.deity.weapons || []).includes(x));
-    return weapons.map(({ rec: rec0, item, source, crystals: cryst }) => {
+    return weapons.map(({ rec: rec0, item, source, crystals: cryst, gearNote }) => {
       const rec = rec0;
       const traits = rec.traits || [];
       // Thrown weapons of the dart group (javelin, dart, shuriken) are ranged attacks; a dagger is a melee weapon you can throw.
@@ -2038,7 +2082,7 @@ export class Engine {
       if (critFlat.length) dm.mods = dm.mods.filter((m) => !m.critical);
       // Extra damage dice (Strategic Strike: +3d6 precision while Devising a Stratagem). Only ones whose conditions
       // are all known here; ones that depend on the target (sneak attack) stay out, as before.
-      const extraDice = [], diceNotes = [];
+      const extraDice = [], diceNotes = gearNote ? [{ label: source, ...gearNote }] : [];
       let dieUp = 0, dieSet = null;
       const baseDie = rec.damage?.die || '', equippedWeapon = !!item && uw === 'weapon';
       if (feats.has('shield-warfare') && rec.group === 'shield' && !ranged) dieUp++;
@@ -2101,7 +2145,7 @@ export class Engine {
           const src = inst.rec.name.replace(/^(Spell )?Effect: /, '');
           if (tgt.length) diceNotes.push({ label: src, text: `+${what} against ${against(tgt)}.` });
           else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${r.category === 'persistent' && inst.rec.sys === 'sf' ? what.replace(' ', ' persistent ') : what}.`, crit: true });
-          else extraDice.push({ text: ` + ${what}`, source: src });
+          else extraDice.push({ text: ` + ${own && r.category === 'persistent' ? what.replace(' ', ' persistent ') : what}`, source: src });
         }
         // Notes for stratagem Strikes (Certain Stratagem: on a miss, half your strategic strike damage).
         const OUT = { success: 'Hit', criticalSuccess: 'Critical hit', failure: 'Miss', criticalFailure: 'Critical miss' };
