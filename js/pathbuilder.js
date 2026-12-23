@@ -4,9 +4,10 @@
 // increases, spells, gear) and then checks the result against Pathbuilder's own numbers.
 
 import { newBuild, BOOST_LEVELS } from './engine.js';
-import { refOf } from './data.js';
+import { refOf, inGame } from './data.js';
 import { PB_NAMES } from './pbnames.js';
-import { ATTRS, SKILLS, sluggify, uid } from './util.js';
+import { ATTRS, SKILLS, sluggify, uid, setBuildGame } from './util.js';
+import { GRADES, isGraded } from './grades.js';
 
 /** Is this object a Pathbuilder export? ({success, build:{…}} or the bare build) */
 export function isPathbuilder(data) {
@@ -18,8 +19,13 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[’'`]/g, '').replac
 const attrOf = (s) => { const a = String(s || '').toLowerCase().slice(0, 3); return ATTRS.includes(a) ? a : null; };
 const rankOf = (p) => Math.max(0, Math.min(4, Math.round((Number(p) || 0) / 2)));
 
-/** Name lookups, forgiving about punctuation, "(Legacy)" and "Prefix: Name" forms. */
-function makeFinder(db) {
+// Starbuilder (Pathbuilder's Starfinder version) puts an item's grade in its name: "Tactical MED-Shell".
+const GRADE_RE = new RegExp('^(' + GRADES.join('|') + ')\\s+(.+)$', 'i');
+/** An item's grade as the export writes it, from any of its names: "advanced", or null. */
+const gradeIn = (...names) => { for (const n of names) { const m = String(n || '').match(GRADE_RE) || String(n || '').match(new RegExp('\\((' + GRADES.join('|') + ')\\)', 'i')); if (m) return m[1].toLowerCase(); } return null; };
+
+/** Name lookups, forgiving about punctuation, "(Legacy)" and "Prefix: Name" forms. game: whose version of a name both games have. */
+function makeFinder(db, game = 'pf') {
   const idx = {};
   const index = (pack) => {
     if (!idx[pack]) {
@@ -28,6 +34,8 @@ function makeFinder(db) {
         const k = norm(r.name);
         const prev = idx[pack].get(k);
         // Prefer remastered and common entries when two share a name.
+        const mine = (x) => (x.sys === 'sf') === (game === 'sf');
+        if (prev && mine(prev) !== mine(r)) { if (mine(r)) idx[pack].set(k, r); continue; }
         if (!prev || (prev.rem === false && r.rem !== false) || (prev.rarity !== 'common' && r.rarity === 'common' && prev.rem === r.rem)) idx[pack].set(k, r);
       }
     }
@@ -44,12 +52,15 @@ function makeFinder(db) {
     // "Elemental Ammunition - Fire (Moderate)" is "Elemental Ammunition (Moderate, Fire)" here; "X - Fire" is "X (Fire)".
     const dash = raw.match(/^(.+?) - (.+?)(?: \((.+)\))?$/);
     if (dash) base.push(...(dash[3] ? [`${dash[1]} (${dash[3]}, ${dash[2]})`, `${dash[1]} (${dash[2]}, ${dash[3]})`, `${dash[1]} (${dash[3]})`] : [`${dash[1]} (${dash[2]})`]));
+    // "Advanced Boom Pistol" is "Boom Pistol" (its grade is kept apart); "Tactical Hook Claws" is "Hook Claws (Tactical)".
+    const gr = list.includes('equipment') && raw.replace(/\s*\(\+\)\s*$/, '').match(GRADE_RE);
+    if (gr) base.push(`${gr[2]} (${gr[1]})`, gr[2], gr[2].replace(/\s*\([^)]*\)\s*$/, ''));
     const tries = [];
     for (const t of base) { tries.push(t); if (PB_NAMES[t]) tries.push(PB_NAMES[t]); }
     for (const t of tries) {
       for (const p of list) {
         const r = index(p).get(norm(t)) || db.get('@' + p + '/' + sluggify(t));
-        if (r) return r;
+        if (r && (db.game !== 'pf' || r.sys !== 'sf')) return r; // Starfinder's may be loaded from an earlier import
       }
     }
     // "Counterspell" is "Counterspell (Prepared)" / "(Spontaneous)" in pf2e: take a variant when the name only lacks the brackets.
@@ -61,14 +72,20 @@ function makeFinder(db) {
 
 /**
  * Converts a Pathbuilder export. db must have the core packs (and 'equipment') loaded.
- * Returns { build, state, notes: [strings], check: { attrs, skills, hp } } — check lists any numbers that still differ.
+ * Returns { build, state, notes: [strings], check: { attrs, skills, hp }, missed } — check lists any numbers that still
+ * differ, missed counts the names that weren't found (then try again with Starfinder's data loaded).
  */
 export function convertPathbuilder(data, db, engine) {
   const pb = data.build || data;
-  const find = makeFinder(db);
+  // With both games' data loaded, a name they share is the version of the character's class (or of its ancestry, for the ancestry).
+  const both = !!db.sf && db.game !== 'pf';
+  const clsGame = both && [...db.list('classes')].some((r) => r.sys === 'sf' && norm(r.name) === norm(pb.class)) ? 'sf' : 'pf';
+  const find = makeFinder(db, clsGame);
   const notes = [];
-  const missing = (what, name) => notes.push(`${what} not found: ${name}`);
+  let missed = 0;
+  const missing = (what, name) => { missed++; notes.push(`${what} not found: ${name}`); };
   const b = newBuild();
+  if (both) setBuildGame(b, 'both');
   const state = { prep: {} };
 
   // ---------------------------------------------------------------- identity
@@ -88,7 +105,7 @@ export function convertPathbuilder(data, db, engine) {
   b.details.deity = pb.deity && pb.deity !== 'Not set' ? pb.deity : '';
   b.details.age = pb.age ? String(pb.age) : '';
   b.details.appearance = [pb.gender, pb.alignment && pb.alignment !== 'N' ? pb.alignment : ''].filter(Boolean).join(' · ');
-  b.details.notes = 'Imported from Pathbuilder.';
+  b.details.notes = both ? 'Imported from Starbuilder.' : 'Imported from Pathbuilder.';
 
   // ---------------------------------------------------------------- feats: which slots they go in
   const feats = (pb.feats || []).filter((f) => Array.isArray(f) && f.length >= 4);
@@ -519,6 +536,13 @@ export function convertPathbuilder(data, db, engine) {
     }
     return skipped;
   };
+  // Starfinder gear has a grade in place of runes.
+  const grade = (it, rec, ...names) => {
+    if (!isGraded(rec)) return;
+    const g = gradeIn(...names);
+    if (g) it.grade = g;
+    delete it.potency; delete it.striking; delete it.resilient;
+  };
   const comboSeen = new Set();
   for (const w of pb.weapons || []) {
     // Fists are on every sheet already. Runes on them come from handwraps, which arrive with the other items.
@@ -531,20 +555,24 @@ export function convertPathbuilder(data, db, engine) {
     // Pathbuilder's generic bomb attack (and the vial attack): the sheet makes these Strikes itself, from the
     // alchemist's versatile vials and the bombs actually carried or made with Advanced Alchemy.
     if (/^(alchemical bombs?|versatile vials?)$/.test(norm(w.name))) continue;
-    const rec = find('equipment', w.name);
+    // A shield's bash is on the sheet by itself.
+    if (/shield bash/i.test(w.name) && ((pb.armor || []).some((a) => find('equipment', a.name)?.type === 'shield') || (pb.equipment || []).some((x) => find('equipment', Array.isArray(x) ? x[0] : x?.name)?.type === 'shield'))) continue;
+    const rec = find('equipment', w.name) || (both ? find('equipment', w.display) : null);
     if (!rec) { missing('Weapon', w.display || w.name); continue; }
     // A combination weapon comes as two entries (melee and ranged): it's one weapon.
     if (/ - (?:melee|ranged)$/i.test(w.name || '')) { if (comboSeen.has(rec.slug)) continue; comboSeen.add(rec.slug); }
     const wi = item(rec, { qty: Number(w.qty) || 1, equipped: true, potency: Number(w.pot) || 0, striking: STRIKING[norm(w.str).replace(/ /g, '')] || 0,
       ...(rec.cat === 'unarmed' && (rec.traits || []).includes('invested') ? { invested: true } : {}) }); // handwraps are worn and invested
+    grade(wi, rec, w.name, w.display);
     b.inventory.push(wi);
     const extras = applyRunes(wi, 'weapon', w.runes, w.mat);
     if (extras.length) notes.push(`${w.display || w.name}: rune or material not recognised (${extras.join(', ')}); add it with the Runes button`);
   }
   for (const a of pb.armor || []) {
-    const rec = find('equipment', a.name);
+    const rec = find('equipment', a.name) || (both ? find('equipment', a.display) : null);
     if (!rec) { missing('Armor', a.display || a.name); continue; }
     const ai = item(rec, { qty: Number(a.qty) || 1, equipped: !!a.worn, potency: Number(a.pot) || 0, resilient: RESILIENT[norm(a.res).replace(/ /g, '')] || 0 });
+    grade(ai, rec, a.name, a.display);
     b.inventory.push(ai);
     const extras = applyRunes(ai, 'armor', a.runes, a.mat);
     if (extras.length) notes.push(`${a.display || a.name}: rune or material not recognised (${extras.join(', ')}); add it with the Runes button`);
@@ -558,7 +586,7 @@ export function convertPathbuilder(data, db, engine) {
     b.inventory.push(item(rec, { qty: Number(qty) || 1, invested: inv, equipped: ['armor', 'shield'].includes(rec.type) ? false : inv || /^worn|^tattooed|^implanted/.test(rec.usage || '') }));
   }
   const m = pb.money || {};
-  b.money = (Number(m.pp) || 0) * 1000 + (Number(m.gp) || 0) * 100 + (Number(m.sp) || 0) * 10 + (Number(m.cp) || 0);
+  b.money = (Number(m.pp) || 0) * 1000 + (Number(m.gp) || 0) * 100 + (Number(m.sp) || 0) * 10 + (Number(m.cp) || 0) + (Number(m.credits ?? m.cr) || 0) * 10;
   for (const grp of pb.formula || []) for (const name of grp.known || []) {
     const rec = find('equipment', name);
     if (rec) b.formulas.push(refOf(rec)); else missing('Formula', name);
@@ -610,7 +638,9 @@ export function convertPathbuilder(data, db, engine) {
   }
   const ac = Number(pb.acTotal?.acTotal);
   if (ac && ch.ac && ac !== ch.ac.total) check.other.push(`AC ${ac} in Pathbuilder, ${ch.ac.total} here`);
-  return { build: b, state, notes: [...new Set(notes)], check };
+  // All of it in Starfinder's own books: a Starfinder character. Otherwise one that mixes both games.
+  if (both && cls?.sys === 'sf' && [...ch.items.map((i) => i.rec), ...b.inventory.map((i) => db.get(i.ref))].every((r) => !r || inGame(r, 'sf'))) setBuildGame(b, 'sf');
+  return { build: b, state, notes: [...new Set(notes)], check, missed };
 }
 
 /**

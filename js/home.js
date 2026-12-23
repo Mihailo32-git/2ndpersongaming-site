@@ -117,17 +117,18 @@ async function pathbuilderTools() {
 }
 
 function importReport(saved, r, pbName) {
-  const m = modal('Imported from Pathbuilder', { wide: true });
-  const issues = [...r.check.attrs, ...r.check.skills, ...(r.check.hp ? [r.check.hp] : []), ...(r.check.other || [])];
+  const from = r.build.game ? 'Starbuilder' : 'Pathbuilder';
+  const m = modal('Imported from ' + from, { wide: true });
+  const issues = [...r.check.attrs, ...r.check.skills, ...(r.check.hp ? [r.check.hp] : []), ...(r.check.other || [])].map((x) => x.replace(/in Pathbuilder/g, 'in ' + from));
   const still = r.notes.filter((n) => n.startsWith('Still to choose'));
   const other = r.notes.filter((n) => !n.startsWith('Still to choose'));
   const list = (items) => `<ul class="imp-list">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   m.body.innerHTML = `
     <p><strong>${esc(saved.name || pbName)}</strong> is saved. Ancestry, class, attributes, feats, skills, spells and gear came across;
-      the site worked out the choices behind Pathbuilder's numbers, so look it over in the builder.</p>
+      the site worked out the choices behind ${from}'s numbers, so look it over in the builder.</p>
     ${issues.length
-      ? `<div class="notice"><strong>Numbers that differ from Pathbuilder</strong>${list(issues)}<p class="muted small">Usually a choice Pathbuilder doesn't save in its export. Fix it in the builder.</p></div>`
-      : '<div class="notice ok">Attributes, skills, saves, Perception, AC and Hit Points match Pathbuilder.</div>'}
+      ? `<div class="notice"><strong>Numbers that differ from ${from}</strong>${list(issues)}<p class="muted small">Usually a choice ${from} doesn't save in its export. Fix it in the builder.</p></div>`
+      : '<div class="notice ok">Attributes, skills, saves, Perception, AC and Hit Points match ' + from + '.</div>'}
     ${still.length ? `<details class="imp-more"><summary>Choices to make in the builder (${still.length})</summary>${list(still.map((n) => n.replace(/^Still to choose:\s*/, '')))}</details>` : ''}
     ${other.length ? `<details class="imp-more"><summary>Other notes (${other.length})</summary>${list(other)}</details>` : ''}
     <div class="row end imp-actions">
@@ -159,7 +160,15 @@ $('#importFile').onchange = async (e) => {
     if (data.success === false) { toast('Pathbuilder says this export failed. Export it again from Pathbuilder.', 'error'); return; }
     toast('Reading the Pathbuilder character…');
     const { db, engine, pb } = await pathbuilderTools();
-    const r = pb.convertPathbuilder(data, db, engine);
+    await db.setGame('pf');
+    let r = pb.convertPathbuilder(data, db, engine);
+    // Names Pathfinder doesn't have: probably a Starfinder character (Starbuilder exports the same kind of file).
+    if (r.missed) {
+      toast('Looking in the Starfinder books too…');
+      await db.setGame('both');
+      const sf = pb.convertPathbuilder(data, db, engine);
+      if (sf.missed < r.missed) r = sf;
+    }
     const saved = await store.save({ id: null, name: r.build.name, build: r.build, state: r.state || {} });
     render();
     importReport(saved, r, (data.build || data).name);
