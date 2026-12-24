@@ -172,7 +172,7 @@ function wire(root, ctx) {
     const isBook = o.kind === 'book';
     openSpellPicker(db, {
       title: `${o.r === 0 ? 'Cantrip' : ordinal(o.r) + '-rank spell'} — ${e.label}${isBook ? ' (' + (e.book?.label || 'book') + ')' : ''}`,
-      trad: e.trad, rank: o.r || null, cantrips: o.r === 0, exclude: [...have], showRare: build.options?.showRare !== false,
+      trad: e.trad, rank: o.r || null, cantrips: o.r === 0, also: (e.also || {})[o.r], exclude: [...have], showRare: build.options?.showRare !== false,
     }, (s) => {
       const st = storeFor(build, e);
       const bucket = isBook ? st.book : st.rep;

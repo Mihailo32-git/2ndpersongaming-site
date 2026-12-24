@@ -8,7 +8,7 @@
 import { rankBonus, stackMods, titleCase, ownedSlugsOf } from './util.js';
 
 const TRADS = ['arcane', 'divine', 'occult', 'primal'];
-const CLASS_TRAITS = new Set(['alchemist', 'animist', 'barbarian', 'bard', 'champion', 'cleric', 'commander', 'druid', 'exemplar', 'fighter', 'guardian', 'gunslinger', 'inventor', 'investigator', 'kineticist', 'magus', 'monk', 'necromancer', 'oracle', 'psychic', 'ranger', 'rogue', 'runesmith', 'sorcerer', 'summoner', 'swashbuckler', 'thaumaturge', 'witch', 'wizard']);
+const CLASS_TRAITS = new Set(['alchemist', 'animist', 'barbarian', 'bard', 'champion', 'cleric', 'commander', 'druid', 'exemplar', 'fighter', 'guardian', 'gunslinger', 'inventor', 'investigator', 'kineticist', 'magus', 'monk', 'necromancer', 'oracle', 'psychic', 'ranger', 'rogue', 'runesmith', 'sorcerer', 'summoner', 'swashbuckler', 'thaumaturge', 'witch', 'wizard', 'mystic', 'witchwarper', 'technomancer']);
 
 /** Full casters: a new rank arrives with `first` slots at odd levels and grows to `rest` at the next level. */
 const full = (first, rest, tenth = true) => (L) => {
@@ -68,6 +68,12 @@ const TIER_FEATS = {
   warp: { advanced: ['advanced-warp'], greater: ['greater-warp'] },
   magic: { advanced: ['advanced-magic-hack'], greater: ['greater-magic-hack'] },
 };
+
+// A multiclass dedication names a subclass (bloodline, order, connection…) without its spells: the first focus spell comes
+// with its own feat (null: never), and the granted ones can only be picked for the archetype's repertoire (ALSO_PICK).
+const FIRST_FOCUS = { sorcerer: 'basic-bloodline-spell', oracle: 'first-revelation', druid: 'order-spell', wizard: 'arcane-school-spell', witch: null, psychic: null,
+  mystic: 'basic-epiphany', witchwarper: 'basic-warp-spell', technomancer: 'basic-magic-hack' };
+const ALSO_PICK = new Set(['sorcerer', 'mystic', 'witchwarper']);
 
 // Focus spells of classes without slot spellcasting: [tradition, attribute].
 const FOCUS_DEFAULTS = { champion: ['divine', 'cha'], monk: [null, 'wis'], ranger: ['primal', 'wis'], kineticist: [null, 'con'], thaumaturge: [null, 'cha'], investigator: [null, 'int'] };
@@ -149,6 +155,9 @@ export function buildSpellcasting(engine, ch, statMods) {
   };
   const ref = (r) => ({ ref: r, rec: db.get(r) });
   const valid = (x) => !!x.rec;
+  const dedItems = ch.items.filter((i) => (i.rec.traits || []).includes('dedication') && i.rec.arch in FIRST_FOCUS && i.rec.arch !== ch.class?.slug);
+  /** The multiclass archetype whose dedication an item comes from, or null. */
+  const viaDed = (it) => dedItems.find((d) => it.key.startsWith(d.key + '>'))?.rec.arch || null;
   const itemsUnder = (prefix) => ch.items.filter((i) => i.key === prefix || i.key.startsWith(prefix + '>'));
   const tradFrom = (items) => {
     for (const i of items) {
@@ -205,7 +214,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     // Spells granted by the subclass (bloodline/mystery granted spells, psychic conscious mind)
     for (const it of ch.items) {
       const g = it.rec.spellGrants?.granted;
-      if (!g || it.pack !== 'classfeatures') continue;
+      if (!g || it.pack !== 'classfeatures' || viaDed(it)) continue;
       for (const [k, r] of Object.entries(g)) {
         const rank = rankNum(k);
         if (rank <= maxRank) { const x = ref(r); if (valid(x)) e.granted.push({ ...x, rank, source: it.rec.name }); }
@@ -213,7 +222,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     }
     // Non-focus spells a class feature teaches you ("your patron gives your familiar runic weapon")
     for (const it of ch.items) {
-      if (it.pack !== 'classfeatures') continue;
+      if (it.pack !== 'classfeatures' || viaDed(it)) continue;
       for (const r of it.rec.spellGrants?.learn || []) {
         const x = ref(r);
         if (!valid(x) || isFocusLike(x.rec) || e.granted.some((g) => g.ref === r)) continue;
@@ -358,8 +367,8 @@ export function buildSpellcasting(engine, ch, statMods) {
       for (const [lvl, rank] of ARCH_SLOTS[f.rec.archCasting.tier] || []) if (L >= lvl) slots[rank] = Math.max(slots[rank] || 0, 1);
     }
     const maxRank = Math.max(0, ...Object.keys(slots).map(Number));
-    // Breadth feats (Occult Breadth, Arcane Breadth…): one more slot, and repertoire spell, for each rank but the two highest.
-    const breadth = archFeats.concat(ch.items).some((x) => x.rec.arch === arch && /-breadth$/.test(x.rec.slug));
+    // Breadth feats (Occult Breadth, Arcane Breadth; the mystic's Expanded Connection, the technomancer's Parallel Computing): one more slot, and repertoire spell, for each rank but the two highest.
+    const breadth = archFeats.concat(ch.items).some((x) => x.rec.arch === arch && /-breadth$|^expanded-connection$|^parallel-computing$/.test(x.rec.slug));
     if (breadth) for (const r of Object.keys(slots).map(Number)) if (r <= maxRank - 2) slots[r] += 1;
     const store = (sp.arch || {})[arch] || {};
     const e = {
@@ -367,6 +376,10 @@ export function buildSpellcasting(engine, ch, statMods) {
       trad, type, attr, ...stats(attr), slots, maxRank, cantrips: arch === 'psychic' ? 1 : 2, extraSlots: [], granted: [], warnings: [],
     };
     if (!trad) e.warnings.push('Tradition depends on a choice in ' + d.rec.name);
+    if (ALSO_PICK.has(arch)) { // the subclass's granted spells, for each rank those of that rank or lower
+      const g = under.flatMap((it) => Object.entries(it.rec.spellGrants?.granted || {}).map(([k, r]) => [rankNum(k), r]));
+      e.also = Object.fromEntries([0, ...Object.keys(slots).map(Number)].map((r) => [r, g.filter(([k]) => (r ? k > 0 && k <= r : k === 0)).map(([, x]) => x)]));
+    }
     if (type === 'spontaneous') {
       e.repLimits = { 0: e.cantrips };
       for (const r of Object.keys(slots)) e.repLimits[r] = slots[r];
@@ -425,13 +438,14 @@ export function buildSpellcasting(engine, ch, statMods) {
   for (const it of ch.items) {
     const g = it.rec.spellGrants;
     if (!g) continue;
+    const ded = viaDed(it), first = !ded || owned.has(FIRST_FOCUS[ded]);
     if (g.tiers) {
       const t = g.tiers, k = TIER_FEATS[t.kind] || {};
-      if (t.initial) addFocus(t.initial, it.rec.name, it, { tier: 'initial' });
+      if (t.initial && first) addFocus(t.initial, it.rec.name, it, { tier: 'initial' });
       if (t.advanced && (k.advanced || []).some((s) => owned.has(s))) addFocus(t.advanced, it.rec.name, it, { tier: 'advanced' });
       if (t.greater && (k.greater || []).some((s) => owned.has(s))) addFocus(t.greater, it.rec.name, it, { tier: 'greater' });
     }
-    for (const r of g.learn || []) { const rec = db.get(r); if (isFocusLike(rec)) addFocus(r, it.rec.name, it); }
+    if (first) for (const r of g.learn || []) { const rec = db.get(r); if (isFocusLike(rec)) addFocus(r, it.rec.name, it); }
     (g.choose || []).forEach((group, gi) => {
       // A ChoiceSet on the same item already makes this choice (e.g. Divine Font: heal or harm).
       const inGroup = (v) => (typeof v === 'string' ? group.find((r) => r === v || r.endsWith('/' + v)) : null);

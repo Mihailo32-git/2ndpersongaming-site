@@ -700,7 +700,7 @@ function pickRepertoireSpell(a) {
   const granted = list.filter((x) => x.granted).length;
   const have = new Set(Object.values(e.repertoire || {}).flat().map((x) => x.ref));
   const cur = list[a.i];
-  openSpellPicker(db, { title: `${a.r === 0 ? 'Cantrip' : ordinal(a.r) + '-rank spell'} — ${e.label}`, trad: e.trad, rank: a.r || null, cantrips: a.r === 0, exclude: [...have].filter((r) => !cur || r !== cur.ref), showRare: build.options.showRare !== false }, (s) => {
+  openSpellPicker(db, { title: `${a.r === 0 ? 'Cantrip' : ordinal(a.r) + '-rank spell'} — ${e.label}`, trad: e.trad, rank: a.r || null, cantrips: a.r === 0, also: (e.also || {})[a.r], exclude: [...have].filter((r) => !cur || r !== cur.ref), showRare: build.options.showRare !== false }, (s) => {
     const arr = (st.rep[a.r] = (st.rep[a.r] || []).slice());
     const idx = a.i - granted;
     if (cur && !cur.granted && idx >= 0 && idx < arr.length) arr[idx] = refOf(s); else arr.push(refOf(s));

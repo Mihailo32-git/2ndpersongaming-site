@@ -147,13 +147,15 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
 
 // ------------------------------------------------------------------ spells
 /**
- * Spell drawer. opts: { title, trad, rank, maxRank, cantrips, focus, only (refs), exclude (refs), showRare, exactRank, verb }
+ * Spell drawer. opts: { title, trad, rank, maxRank, cantrips, focus, only (refs), also (refs), exclude (refs), showRare, exactRank, verb }
  */
 export function openSpellPicker(db, opts, onPick) {
   const exclude = new Set(opts.exclude || []);
   let recs;
   if (opts.only) recs = opts.only.map((r) => db.get(r)).filter(Boolean);
   else recs = spellList(db, { trad: opts.trad, rank: opts.rank, maxRank: opts.maxRank, cantrips: !!opts.cantrips, includeUncommon: opts.showRare !== false, focus: !!opts.focus });
+  // Spells offered besides the list (a bloodline's granted spells for a sorcerer archetype).
+  for (const r of opts.also || []) { const s = db.get(r); if (s && !recs.includes(s)) recs.push(s); }
   recs = recs.filter((s) => !exclude.has(refOf(s)));
   const items = recs.map((s) => ({
     key: refOf(s), name: s.name, level: isCantrip(s) ? 'C' : s.rank, rarity: s.rarity, rec: s,

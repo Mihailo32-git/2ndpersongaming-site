@@ -69,6 +69,7 @@ export function normalizeBuild(b0) {
   b.skills.int = asObj(b.skills.int); b.skills.inc = asObj(b.skills.inc);
   b.spells = Object.assign(d.spells, asObj(b.spells));
   for (const k of ['rep', 'sig', 'book', 'arch', 'pick', 'innate']) b.spells[k] = asObj(b.spells[k]);
+  { const to = b.spells.arch[OLD_ARCH] && oldArchName(b); if (to) { if (!b.spells.arch[to]) b.spells.arch[to] = b.spells.arch[OLD_ARCH]; delete b.spells.arch[OLD_ARCH]; } }
   for (const a of Object.values(b.spells.arch)) if (a && typeof a === 'object') { if ('rep' in a) a.rep = asObj(a.rep); if ('book' in a) a.book = asObj(a.book); }
   b.details = Object.assign(d.details, asObj(b.details));
   b.feats = asObj(b.feats); b.choices = asObj(b.choices); b.skillAttrs = asObj(b.skillAttrs);
@@ -78,6 +79,17 @@ export function normalizeBuild(b0) {
   b.companions = Array.isArray(b.companions) ? b.companions : [];
   b.customLanguages = Array.isArray(b.customLanguages) ? b.customLanguages.filter((l) => typeof l === 'string' && l.trim()) : [];
   return b;
+}
+
+// Until 24 Dec 2026 every Starfinder multiclass archetype was filed under one name, and so were the spells picked and the
+// slots used with it: they move to the archetype the character has.
+const OLD_ARCH = 'multiclass-archetypes';
+const oldArchName = (b) => (/\b(mystic|witchwarper|technomancer)-dedication\b/.exec(JSON.stringify([b.feats, b.choices])) || [])[1] || null;
+/** The same for a sheet's state (slots used, spells prepared). */
+export function moveOldArch(state, build) {
+  const to = oldArchName(build), old = 'arch:' + OLD_ARCH;
+  if (to) for (const k of ['used', 'prep']) { const m = state[k]; if (m && m[old]) { if (!m['arch:' + to]) m['arch:' + to] = m[old]; delete m[old]; } }
+  return state;
 }
 
 /** A situational modifier's id, the same from level to level: "label|type|source". */
@@ -726,6 +738,8 @@ export class Engine {
       return;
     }
     if (r.key === 'GrantItem') {
+      // Mystic Dedication: the connection's skill and spells, none of its other abilities (Elemental's Shield Block).
+      if (/>connection>/.test(inst.key) && inst.key.startsWith('feat:') && ch.class?.slug !== 'mystic') return;
       if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) return;
       const uuid = this._subst(r.uuid, ch, inst);
       if (!uuid || uuid.includes('{')) return;
@@ -1259,7 +1273,7 @@ export class Engine {
     if (ch.resources.vitalityNetwork) {
       const v = ch.resources.vitalityNetwork, big = ch.items.some((i) => i.rec.slug === 'enlightenment');
       if (big) v.max = 200; // Enlightenment
-      Object.assign(v, { regain: big ? 20 : R.spellcasting >= 4 ? 8 : R.spellcasting >= 3 ? 6 : 4, transfer: 10 * (1 + Math.floor(ch.level / 5)) });
+      Object.assign(v, { regain: big ? 20 : R.spellcasting >= 4 ? 8 : R.spellcasting >= 3 ? 6 : 4, transfer: v.source === 'Vitality Network' && ch.class?.slug !== 'mystic' ? 10 + 5 * Math.floor(ch.level / 5) : 10 * (1 + Math.floor(ch.level / 5)) }); // the archetype's grows by 5
     }
     // Roll options for ranks (used by predicates on the second pass).
     for (const [s, r] of Object.entries(R.skills)) ch.options.add(`skill:${s}:rank:${r}`);

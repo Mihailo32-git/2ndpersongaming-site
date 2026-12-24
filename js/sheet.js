@@ -2,7 +2,7 @@
 // attributes/conditions on the left, tabbed actions/spells/feats/inventory in the middle, skills on the right.
 import { characterValues } from './formula.js';
 import { DB, refOf, GAMES, setBuildGame, partyGameOf } from './data.js';
-import { Engine, normalizeBuild, asObj } from './engine.js';
+import { Engine, normalizeBuild, asObj, moveOldArch } from './engine.js';
 import { Store, api } from './store.js';
 import { attachPrefs, isFavFeat, toggleFavFeat, onPrefsChange } from './prefs.js';
 import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER, skillActionRec, skillActionKey } from './actions.js';
@@ -68,6 +68,7 @@ const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0,
   used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
 for (const k of ['used', 'prep', 'innateUsed', 'dailyUsed', 'companions', 'freqUsed', 'situational', 'alchemy', 'toggles']) state[k] = asObj(state[k]);
+moveOldArch(state, build);
 for (const k of Object.keys(state.prep)) state.prep[k] = asObj(state.prep[k]);
 for (const k of Object.keys(state.used)) state.used[k] = asObj(state.used[k]);
 for (const k of Object.keys(state.companions)) state.companions[k] = asObj(state.companions[k]);

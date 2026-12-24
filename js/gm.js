@@ -1,6 +1,6 @@
 // GM screen: party on the left, the encounter and initiative order in the middle, the selected creature's statblock on the right.
 import { DB, bucketOf, gameOf, hasSf, GAMES, setBuildGame } from './data.js';
-import { Engine, normalizeBuild } from './engine.js';
+import { Engine, normalizeBuild, moveOldArch } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
 import { mountAccount } from './account.js';
 import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, hpPad, esc } from './ui.js';
@@ -289,7 +289,7 @@ const toMember = (rec) => {
   const build = normalizeBuild(rec.build);
   // Members follow the party's game (their own pages save it when the player next opens them).
   if (partyMeta && GAMES[partyMeta.game]) setBuildGame(build, partyMeta.game);
-  const state = Object.assign({}, blankState, rec.state || {});
+  const state = moveOldArch(Object.assign({}, blankState, rec.state || {}), build);
   return { rec, build, state, ch: engine.compute(build, state), player: rec.player || '' };
 };
 const setActive = (id) => { activeParty = id; since = null; members.clear(); party = []; partyMeta = null; try { id ? localStorage.setItem(PKEY, id) : localStorage.removeItem(PKEY); } catch (e) { /* ignore */ } };
