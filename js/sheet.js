@@ -1080,19 +1080,32 @@ function spellReach(rec) {
   const range = rec.range && (/^\d+$/.test(rec.range) ? `${rec.range} ft` : short(rec.range));
   return [range, rec.area && short(rec.area)].filter(Boolean).join(' · ');
 }
+/** What Heal or Harm rolls at a rank, for the window of a scroll or wand: "3d10 vitality, +24 healing (2 actions) · Healing Hands". */
+function fontSpellText(rec, rank) {
+  const fs = fontSpell(rec, rank);
+  return fs ? `${spellDamageOf(rec, rank)}, +${fs.two} ${fs.note}${fs.d10 ? ` · ${fs.feat}` : ''}` : '';
+}
+const spellDamageOf = (rec, rank) => { const t = spellDamage(rec, rank), fs = fontSpell(rec, rank); return fs && fs.d10 ? t.replace(/(\d)d8\b/g, '$1d10') : t; };
+/** Heal and Harm: Healing Hands / Harming Hands roll d10s, and casting with 2 actions heals 8 more per rank. */
+function fontSpell(rec, rank) {
+  if (!rec || (rec.slug !== 'heal' && rec.slug !== 'harm')) return null;
+  const heal = rec.slug === 'heal', feat = heal ? 'healing-hands' : 'harming-hands';
+  return { d10: ch.ownedSlugs.has(feat), feat: heal ? 'Healing Hands' : 'Harming Hands', two: 8 * rank, note: heal ? 'healing (2 actions)' : 'to undead (2 actions)' };
+}
 function spellRow(s, { extra = '', cast = false, actions = '', rank = null, unleashed = false } = {}) {
   const r = s.rec;
   const sc = ch.spellcasting;
   // Cantrips and focus spells heighten to half your level; everything else is cast at the rank it's listed under.
   const rk = rank ?? (r && (isCantrip(r) || (r.traits || []).includes('focus')) ? sc.cantripRank : (s.rank || r?.rank || 1));
-  const dmg = spellDamage(r, rk), def = spellDefense(r), reach = spellReach(r);
+  const fs = fontSpell(r, rk);
+  const dmg = spellDamageOf(r, rk), def = spellDefense(r), reach = spellReach(r);
   // Unleash Psyche: damaging psychic spells get a status bonus of double the spell's rank to their initial damage.
   const plus = unleashed && dmg ? 2 * rk : 0;
   // On narrow screens the columns are hidden and the line under the name shows range, area and defense instead.
   const wide = [r?.target && 'Targets ' + r.target, r?.duration].filter(Boolean);
-  const narrow = [dmg && dmg + (plus ? ` +${plus} (unleashed)` : ''), r?.range && 'Range ' + r.range, r?.area, r?.target && 'Targets ' + r.target, r?.save ? titleCase(r.save) : r?.vs ? 'vs ' + titleCase(r.vs) : '', r?.duration].filter(Boolean);
-  return `<div class="spell-line ${cast ? 'cast' : ''}"><span class="glyph">${actionGlyph(r)}</span><span class="sp-name"><span class="name" data-show="${esc(s.ref)}">${esc(r?.name || s.ref)}</span>${extra}</span>
-    <span class="sp-col sp-dmg" title="${dmg ? `Damage when cast at rank ${rk}${plus ? `, +${plus} status from Unleash Psyche` : ''}` : ''}">${dmg ? esc(dmg) + (plus ? ` <span class="sp-plus">+${plus}</span>` : '') : '<span class="faint">—</span>'}</span><span class="sp-col sp-def">${def ? esc(def) : '<span class="faint">—</span>'}</span><span class="sp-col sp-reach">${reach ? esc(reach) : '<span class="faint">—</span>'}</span><span class="sp-act">${actions}</span>
+  const narrow = [dmg && dmg + (plus ? ` +${plus} (unleashed)` : ''), fs && `+${fs.two} ${fs.note}`, r?.range && 'Range ' + r.range, r?.area, r?.target && 'Targets ' + r.target, r?.save ? titleCase(r.save) : r?.vs ? 'vs ' + titleCase(r.vs) : '', r?.duration].filter(Boolean);
+  return `<div class="spell-line ${cast ? 'cast' : ''}"><span class="glyph">${actionGlyph(r)}</span><span class="sp-name"><span class="name" data-show="${esc(s.ref)}">${esc(r?.name || s.ref)}</span>${fs && fs.d10 ? ` <span class="badge accent" title="${fs.feat}: d10s instead of d8s">${fs.feat}</span>` : ''}${extra}</span>
+    <span class="sp-col sp-dmg" title="${dmg ? `Damage when cast at rank ${rk}${plus ? `, +${plus} status from Unleash Psyche` : ''}` : ''}">${dmg ? esc(dmg) + (plus ? ` <span class="sp-plus">+${plus}</span>` : '') + (fs ? `<span class="sp-two">+${fs.two} ${fs.note}</span>` : '') : '<span class="faint">—</span>'}</span><span class="sp-col sp-def">${def ? esc(def) : '<span class="faint">—</span>'}</span><span class="sp-col sp-reach">${reach ? esc(reach) : '<span class="faint">—</span>'}</span><span class="sp-act">${actions}</span>
     ${wide.length ? `<div class="sub sub-wide">${esc(wide.join(' · '))}</div>` : ''}${narrow.length ? `<div class="sub sub-narrow">${esc(narrow.join(' · '))}</div>` : ''}</div>`;
 }
 /** Column labels for a card of spell rows. */
@@ -2133,7 +2146,7 @@ function wireInv(el) {
     const h = it && spellHolder(db.get(it.ref));
     if (!h) { showRef(db, r.dataset.rowShow); return; }
     const rec = db.get(it.ref);
-    showRef(db, r.dataset.rowShow, { extraHtml: `<p class="notice small">In your <a class="ref" data-ref="${esc(refOf(rec).slice(1))}">${esc(rec.name)}</a>: cast at <b>${ordinal(h.rank)} rank</b>, ${h.kind === 'scroll' ? 'once, then the scroll is used up' : 'once a day; casting again overcharges it'}. You use your own spell attack and DC, and the spell must be on your spell list.</p>` });
+    showRef(db, r.dataset.rowShow, { extraHtml: `<p class="notice small">In your <a class="ref" data-ref="${esc(refOf(rec).slice(1))}">${esc(rec.name)}</a>: cast at <b>${ordinal(h.rank)} rank</b>, ${h.kind === 'scroll' ? 'once, then the scroll is used up' : 'once a day; casting again overcharges it'}.${(() => { const t = fontSpellText(db.get(r.dataset.rowShow), h.rank); return t ? ` For you: <b>${esc(t)}</b>.` : ''; })()} You use your own spell attack and DC, and the spell must be on your spell list.</p>` });
   }));
   if (readOnly) $$('.no-print', el).forEach((b) => b.remove());
 }

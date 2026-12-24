@@ -338,6 +338,7 @@ select.needs, .needs { border-color: var(--warn); }
 .spell-line .sp-name { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .spell-line .sp-col { font-size: 13px; font-variant-numeric: tabular-nums; }
 .spell-line .sp-dmg { font-weight: 600; }
+.spell-line .sp-two { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
 .spell-line .sp-plus { color: var(--accent); font-weight: 700; white-space: nowrap; }
 .spell-line .sp-act { display: flex; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
 .spell-line.sp-head { padding-top: 2px; padding-bottom: 2px; min-height: 0 !important; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
