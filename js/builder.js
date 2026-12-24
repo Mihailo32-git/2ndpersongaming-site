@@ -16,6 +16,7 @@ import { SHOP_CATS, shopCats, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
+import { REINFORCING, reinforcingOf } from './shields.js';
 import { gradeOf, gradeExtraCp, upgradeHostType } from './grades.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
 import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions, holderName } from './casting.js';
@@ -964,7 +965,7 @@ RENDER.gear = (root) => {
     const nUp = graded ? build.inventory.filter((x) => x.in === it.id && upgradeHostType(db.get(x.ref))).length : 0;
     const runes = graded ? `<span class="rune-sum">${g && g !== 'commercial' ? b(g, 'grade-badge') : ''}${nUp ? b(nUp + (nUp === 1 ? ' upgrade' : ' upgrades'), 'grade-badge') : ''}</span><button type="button" class="btn small" data-runeman="${esc(it.id)}">${r.grade ? 'Grade' : 'Upgrades'}</button>`
       : runeKind(r) ? `<span class="rune-sum">${[it.potency ? b('+' + it.potency) : '', it.striking ? b(['', 'striking', 'greater striking', 'major striking'][it.striking]) : '',
-      it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '', ...itemRunes(db, it).filter((x) => x.fits).map((x) => b(x.name, 'rune-badge')),
+      it.resilient ? b(['', 'resilient', 'greater resilient', 'major resilient'][it.resilient]) : '', reinforcingOf(it, r) ? b(REINFORCING[reinforcingOf(it, r)].name.toLowerCase() + ' reinforcing') : '', ...itemRunes(db, it).filter((x) => x.fits).map((x) => b(x.name, 'rune-badge')),
       it.material && it.material.type ? b(materialLabel(db, it.material), 'mat-badge') : ''].filter(Boolean).join(' ')}</span>
         <button type="button" class="btn small" data-runeman="${esc(it.id)}">Runes</button>` : '';
     const sp = it.spell ? db.findSlug(it.spell, ['spells']) : null;

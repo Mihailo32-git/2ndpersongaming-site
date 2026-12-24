@@ -20,6 +20,7 @@ import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, lim
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
+import { shieldStats, shieldBlock, repairHp } from './shields.js';
 import { gradeOf, upgradeHostType } from './grades.js';
 import { ammoKind, isPower, rechargeable, chargesOf, chargesMax, magazine, fire, reloadChoices, tooStrong, reload, unload, recharge, drained } from './ammo.js';
 
@@ -65,9 +66,9 @@ const build = normalizeBuild(charRec.build);
 const followedParty = !readOnly && setBuildGame(build, partyGameOf(charRec));
 await db.forBuild(build); // Starfinder's data too when the character plays it
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
-  used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
+  shieldHp: {}, used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
-for (const k of ['used', 'prep', 'innateUsed', 'dailyUsed', 'companions', 'freqUsed', 'situational', 'alchemy', 'toggles']) state[k] = asObj(state[k]);
+for (const k of ['shieldHp', 'used', 'prep', 'innateUsed', 'dailyUsed', 'companions', 'freqUsed', 'situational', 'alchemy', 'toggles']) state[k] = asObj(state[k]);
 moveOldArch(state, build);
 for (const k of Object.keys(state.prep)) state.prep[k] = asObj(state.prep[k]);
 for (const k of Object.keys(state.used)) state.used[k] = asObj(state.used[k]);
@@ -390,7 +391,7 @@ function render() {
         <button type="button" class="btn small" id="restBtn" title="Daily preparations: restore HP, slots and focus">☾ Rest</button>
         ${isBarb ? `<button type="button" class="btn small ${state.raging ? 'primary' : ''}" id="rageBtn" aria-pressed="${state.raging}">${state.raging ? 'Raging' : 'Rage'}</button>` : ''}
         ${ch.ownedSlugs.has('unleash-psyche') ? `<button type="button" class="btn small ${state.unleashed ? 'primary' : ''}" id="unleashBtn" aria-pressed="${state.unleashed}" title="Unleash Psyche: 2 rounds; afterwards Stupefied 1 for 2 rounds">${state.unleashed ? 'Psyche unleashed' : 'Unleash Psyche'}</button>` : ''}
-        ${ch.shield ? `<button type="button" class="btn small ${state.shieldRaised || ch.shieldRaisedBy ? 'primary' : ''}" id="shieldBtn" aria-pressed="${state.shieldRaised}"${ch.shieldRaisedBy && !state.shieldRaised ? ` title="Kept raised by ${esc(ch.shieldRaisedBy)}"` : ''}>${state.shieldRaised || ch.shieldRaisedBy ? 'Shield raised' : 'Raise shield'}</button>` : ''}
+        ${ch.shield ? `<button type="button" class="btn small ${!ch.shieldStats.broken && (state.shieldRaised || ch.shieldRaisedBy) ? 'primary' : ''}" id="shieldBtn" ${ch.shieldStats.broken ? 'disabled title="A broken shield gives no bonus: Repair it first"' : ''} aria-pressed="${state.shieldRaised}"${ch.shieldRaisedBy && !state.shieldRaised ? ` title="Kept raised by ${esc(ch.shieldRaisedBy)}"` : ''}>${ch.shieldStats.broken ? (ch.shieldStats.destroyed ? 'Shield destroyed' : 'Shield broken') : state.shieldRaised || ch.shieldRaisedBy ? 'Shield raised' : 'Raise shield'}</button>` : ''}
         ${ch.spellShield ? `<span class="hero-pill" title="A circumstance bonus: it doesn't add to a raised shield's. Use this hardness when you Shield Block with it.">${esc(ch.spellShield.name)}: +${ch.spellShield.ac} AC${ch.spellShield.hardness ? ' · Hardness ' + ch.spellShield.hardness : ''}</span>` : ''}
         ${ch.class ? `<button type="button" class="btn small ghost guide-btn" id="guideBtn" title="How the ${esc(ch.class.name)} plays">${esc(ch.class.name)} guide</button>` : ''}
       </div>`;
@@ -418,6 +419,7 @@ function render() {
         <span class="hp-quick" aria-label="Add to amount">${[1, 5, 10].map((n) => `<button type="button" class="btn small" data-amt="${n}">+${n}</button>`).join('')}</span>
         <button type="button" class="btn danger" id="dmgBtn">Damage</button><button type="button" class="btn" id="healBtn">Heal</button><button type="button" class="btn" id="tempBtn">Temp</button>
       </div>
+      ${ch.shieldStats ? shieldRow(ch.shieldStats) : ''}
       <div class="tiles defs" aria-label="Defenses">
         ${tile('ac', 'AC', ch.ac.total, ch.ac.rank, 'ac')}
         ${Object.keys(SAVES).map((s) => tile(s, { fortitude: 'Fort', reflex: 'Ref', will: 'Will' }[s] || titleCase(s), signed(ch.saves[s].total), ch.saves[s].rank)).join('')}
@@ -711,6 +713,66 @@ function wireActList(list, redraw) {
     r.onclick = open;
     r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   });
+}
+
+// ---- The shield in hand: its Hardness and HP under yours, Shield Block (what it stops, what you both take) and Repair.
+const canBlock = () => ch.ownedSlugs.has('shield-block') || !!ch.shield?.kinetic;
+function shieldRow(s) {
+  const pct = s.maxHp ? Math.round((s.hp / s.maxHp) * 100) : 0, up = !s.broken && (state.shieldRaised || ch.shieldRaisedBy);
+  const tag = s.destroyed ? '<span class="sh-tag bad">Destroyed</span>' : s.broken ? '<span class="sh-tag bad">Broken</span>' : up ? '<span class="sh-tag ok">Raised</span>' : '';
+  return `<div class="shield-row ${s.broken ? 'broken' : ''}" role="group" aria-label="Shield">
+      <div class="sh-top"><span class="sh-name">${esc(s.name)}</span>${tag}<span class="sh-num">Hardness <b>${s.blockHardness}</b></span><span class="sh-num">HP <b>${s.hp}</b>/${s.maxHp}</span></div>
+      ${!s.maxHp ? '' : `<div class="sh-bar" role="progressbar" aria-label="Shield Hit Points" aria-valuemin="0" aria-valuemax="${s.maxHp}" aria-valuenow="${s.hp}"><i style="width:${pct}%"></i>${s.tough ? '' : `<em title="Breaks at ${s.bt}"></em>`}</div>`}
+      <div class="sh-foot"><span class="muted small">+${s.ac} AC raised · ${s.tough ? 'can\u2019t break, destroyed at 0' : `breaks at ${s.bt}`}${s.rune ? ` · ${esc(s.rune.toLowerCase())} reinforcing` : ''}${s.blockHardness > s.hardness ? ' · Everstand +2' : ''}</span>
+      ${readOnly ? '' : `<span class="sh-acts no-print">${canBlock() ? `<button type="button" class="btn small" id="blockBtn" ${s.broken ? 'disabled' : ''}>Shield Block</button>` : ''}<button type="button" class="btn small" id="repairBtn">${s.hp < s.maxHp && !ch.shield.kinetic ? 'Repair' : 'HP'}</button></span>`}</div></div>`;
+}
+const setShieldHp = (id, hp, max) => { state.shieldHp = { ...(state.shieldHp || {}) }; if (hp >= max) delete state.shieldHp[id]; else state.shieldHp[id] = hp; };
+function blockModal(start) {
+  const s = ch.shieldStats, ally = ch.ownedSlugs.has('shield-warden'), up = state.shieldRaised || ch.shieldRaisedBy;
+  const md = modal('Shield Block');
+  md.body.innerHTML = `${up ? '' : '<p class="notice small" style="margin-top:0">Your shield isn\u2019t raised. You can only block with a raised shield.</p>'}
+    <label class="field"><span>Physical damage from the attack</span><input type="number" id="sbDmg" inputmode="numeric" pattern="[0-9]*" min="0" value="${start || ''}" placeholder="0"></label>
+    <div class="row hp-quick" style="gap:6px;margin-top:8px">${[1, 5, 10].map((n) => `<button type="button" class="btn small" data-sbq="${n}">+${n}</button>`).join('')}<button type="button" class="btn small" data-sbq="0">Clear</button></div>
+    <div class="sb-out" aria-live="polite"></div>
+    <div class="row end" style="gap:8px;margin-top:12px">${ally ? '<button type="button" class="btn" data-sbgo="ally">Block for an ally</button>' : ''}<button type="button" class="btn primary" data-sbgo="me">Block</button></div>`;
+  const inp = $('#sbDmg', md.body), out = $('.sb-out', md.body);
+  const draw = () => {
+    const r = shieldBlock(s, inp.value);
+    out.innerHTML = `<div class="sb-line"><span>${esc(s.name)} stops</span><b>${r.stopped}</b></div><div class="sb-line"><span>You take</span><b>${r.rest}</b></div>
+      <div class="sb-line"><span>The shield takes</span><b>${r.rest}</b><span class="muted small">HP ${s.hp} → ${r.hp}</span></div>
+      ${r.destroys ? '<p class="bad small">This destroys the shield.</p>' : r.breaks && ch.shield.kinetic ? '<p class="bad small">This breaks the shield, so it crumbles to rust. Use the impulse again for a new one.</p>' : r.breaks ? '<p class="bad small">This breaks the shield: it gives no AC and can\u2019t block until it\u2019s repaired.</p>' : ''}`;
+    $$('[data-sbgo]', md.body).forEach((b) => (b.disabled = !r.damage));
+  };
+  inp.oninput = draw;
+  $$('[data-sbq]', md.body).forEach((b) => (b.onclick = () => { const n = Number(b.dataset.sbq); inp.value = n ? (Number(inp.value) || 0) + n : ''; draw(); }));
+  const go = (forAlly) => {
+    const r = shieldBlock(s, inp.value);
+    if (!r.damage) return;
+    setShieldHp(s.id, r.hp, s.maxHp);
+    if (r.breaks || r.destroys) {
+      state.shieldRaised = false;
+      if (s.id === 'kinetic:rusty-shield') { state.kineticShield = false; delete state.shieldHp[s.id]; } // it crumbles
+    }
+    md.close();
+    toast(`Blocked ${r.stopped}. ${forAlly ? `Your ally takes ${r.rest}` : `You take ${r.rest}`}${r.destroys ? '. The shield is destroyed!' : r.breaks ? '. The shield is broken!' : ''}`, r.breaks || r.destroys ? 'error' : 'ok');
+    if (r.rest && !forAlly) takeDamage(r.rest); else change();
+  };
+  $$('[data-sbgo]', md.body).forEach((b) => (b.onclick = () => go(b.dataset.sbgo === 'ally')));
+  inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(false); } };
+  draw(); inp.focus(); inp.select();
+}
+function repairModal() {
+  const s = ch.shieldStats, rank = ch.ranks.skills.crafting || 0, ok = repairHp(rank, false), crit = repairHp(rank, true);
+  const md = modal('Shield Hit Points');
+  md.body.innerHTML = `<p class="small" style="margin-top:0">${esc(s.name)}: <b>${s.hp}/${s.maxHp}</b> HP${s.tough ? '' : `, breaks at ${s.bt}`}.${s.destroyed && !s.tough ? ' A destroyed shield can\u2019t be Repaired; set its HP by hand if your GM allows it.' : ''}</p>
+    <p class="small muted">${s.tough ? 'It gets all its HP back when you rest for 10 minutes and in your daily preparations, even after it was destroyed: press Full.' : ch.shield.kinetic ? 'It crumbles when it breaks. Use the impulse again for a new one.' : 'Repair takes 10 minutes, a repair kit and a Crafting check.'}</p>
+    ${ch.shield.kinetic ? '' : `<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-rep="${ok}" ${s.destroyed || s.hp >= s.maxHp ? 'disabled' : ''}>Success: +${ok}</button><button type="button" class="btn" data-rep="${crit}" ${s.destroyed || s.hp >= s.maxHp ? 'disabled' : ''}>Critical success: +${crit}</button></div>`}
+    <label class="field" style="margin-top:12px"><span>Or set its HP</span><input type="number" id="shHp" inputmode="numeric" pattern="[0-9]*" min="0" max="${s.maxHp}" value="${s.hp}"></label>
+    <div class="row end" style="gap:8px;margin-top:12px"><button type="button" class="btn" data-shfull>Full</button><button type="button" class="btn primary" data-shset>Set</button></div>`;
+  const set = (hp) => { const n = Math.max(0, Math.min(s.maxHp, Math.trunc(Number(hp)) || 0)); setShieldHp(s.id, n, s.maxHp); md.close(); change(); toast(`${s.name}: ${n}/${s.maxHp} HP`, 'ok'); };
+  $$('[data-rep]', md.body).forEach((b) => (b.onclick = () => set(s.hp + Number(b.dataset.rep))));
+  $('[data-shfull]', md.body).onclick = () => set(s.maxHp);
+  $('[data-shset]', md.body).onclick = () => set($('#shHp', md.body).value);
 }
 
 // ---- Mystic's vitality network: Hit Points to give away (Transfer Vitality), some back each turn, all of them on Refocus.
@@ -1769,6 +1831,7 @@ function wireItemFavs(el) {
 }
 const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class="btn small" data-pstaff="${esc(it.id)}">Edit</button>` : '')
   + (isRelic(it) && !readOnly ? `<button type="button" class="btn small" data-prelic="${esc(it.id)}">Edit relic</button>` : '') + (runeKind(it.rec) ? `<button type="button" class="btn small" data-runes="${esc(it.id)}">${runeKind(it.rec) === 'grade' ? (it.rec.grade ? 'Grade' : 'Upgrades') : 'Runes'}</button>` : '');
+const shieldSub = (it) => { const s = shieldStats(it, it.rec), hp = (state.shieldHp || {})[it.id]; return `+${it.rec.shieldAc || 2} AC raised · Hardness ${s.hardness} · HP ${hp ?? s.maxHp}/${s.maxHp}${s.rune ? ` · ${esc(s.rune.toLowerCase())} reinforcing` : ''}`; };
 const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
 const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}" data-prelicrow="${isRelic(it) ? esc(it.id) : ''}">${invIcon(k.icon)}
   <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
@@ -1806,7 +1869,7 @@ const ammoActs = ({ it }) => (rechargeable(it.rec) && chargesOf(it, it.rec) < ch
 function itemRow(x) {
   const { it, k } = x;
   if (it.equipped && k.slot === 'armor') return eqRow(x, `AC +${x.it.rec.ac || 0}${x.it.potency ? ` (+${x.it.potency} rune)` : ''} · Dex cap ${x.it.rec.dexCap ?? '—'}${x.it.rec.checkPen ? ` · check ${x.it.rec.checkPen}` : ''}${x.it.rec.speedPen ? ` · speed ${x.it.rec.speedPen} ft` : ''}`, eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Take off')));
-  if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', magText(it), x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? `+${x.it.rec.shieldAc || 2} AC raised · Hardness ${x.it.rec.hardness}` : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
+  if (it.equipped && k.slot === 'hands') return eqRow(x, [x.k.hands === 2 ? '2 hands' : '1 hand', magText(it), x.it.rec.type === 'weapon' && x.it.rec.damage ? esc(x.it.rec.damage.dice + x.it.rec.damage.die + ' ' + (x.it.rec.damage.type || '')) : x.it.rec.type === 'shield' ? shieldSub(x.it) : '', eqBulk(x.it.rec)].filter(Boolean).join(' · '), eqRuneBtn(x.it) + (readOnly ? '' : eqBtn('data-stow', x.it.id, 'Stow')));
   if (it.equipped && k.slot === 'worn') return eqRow(x, [wornLabel(x.it.rec.usage), eqBulk(x.it.rec)].filter(Boolean).join(' · '), (x.it.rec.type === 'weapon' ? eqRuneBtn(x.it) : '') + eqInvestBtn(x.it) + eqBtn('data-stow', x.it.id, 'Remove'));
   if (ammoKind(it.rec)) return eqRow(x, ammoSub(x), readOnly ? '' : ammoActs(x));
   if (k.group === 'cons') return eqRow(x, eqConsSub(x), readOnly ? '' : eqConsActs(x));
@@ -1924,6 +1987,7 @@ function wireItems(el) {
   $$('[data-kinshield]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     state.kineticShield = !state.kineticShield;
+    if (state.shieldHp) delete state.shieldHp['kinetic:rusty-shield']; // a new one each time
     if (!state.kineticShield) state.shieldRaised = false;
     change();
   }));
@@ -2505,12 +2569,15 @@ function wire() {
   if (unl) unl.onclick = toggleUnleash;
   const sh = $('#shieldBtn');
   if (sh) sh.onclick = () => { state.shieldRaised = !state.shieldRaised; change(); };
+  const sb = $('#blockBtn'); if (sb) sb.onclick = () => blockModal(Number($('#hpAmt').value) || 0);
+  const sr = $('#repairBtn'); if (sr) sr.onclick = repairModal;
   const pBtn = $('#portraitBtn');
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   const gb = $('#guideBtn'); if (gb) gb.onclick = () => openClassGuide(db, ch.class.slug, ch.ownedSlugs);
   $('#restBtn').onclick = () => {
     state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.vitality = null; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false;
   const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;
+    if (state.shieldHp) delete state.shieldHp['kinetic:solar-shield']; // whole again; steel and wood wait for Repair
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
     prepareStaff(wieldedStaves()[0] || carriedStaves()[0]);
     // Limited uses come back too, except weekly (and longer) ones.

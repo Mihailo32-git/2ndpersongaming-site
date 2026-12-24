@@ -13,7 +13,7 @@ export function loadRunes(db) {
   return db._runesPromise;
 }
 
-/** Which kind of runes an item takes: 'weapon', 'armor' or null. */
+/** Which kind of runes an item takes: 'weapon', 'armor', 'shield' (reinforcing), 'grade' (Starfinder) or null. */
 export function runeKind(rec) {
   if (!rec) return null;
   // Starfinder gear (tech and analog weapons and armor) takes a grade, not runes; its Grade window opens instead.
@@ -22,6 +22,7 @@ export function runeKind(rec) {
   if (rec.sys === 'sf' && /^datapad/.test(rec.slug || '')) return 'grade';
   if (rec.type === 'weapon' && !(rec.traits || []).includes('consumable') && rec.group !== 'bomb') return 'weapon';
   if (rec.type === 'armor') return 'armor';
+  if (rec.type === 'shield' && !rec._synth && !(rec.traits || []).includes('consumable')) return 'shield';
   return null;
 }
 

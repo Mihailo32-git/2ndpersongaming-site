@@ -2310,3 +2310,19 @@ body.has-dice { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .dice-total.pop b { animation: none; } }
 @media print { .dice-fab, .dice-panel { display: none; } }
+
+/* ------------------------------------------------------------ the shield in hand, under the Hit Points */
+.shield-row { margin-top: 10px; padding: 9px 11px; border: 1px solid var(--glass-line2); border-radius: 10px; background: var(--glass-1, transparent); }
+.shield-row.broken { border-color: var(--bad-line); }
+.sh-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sh-name { font-weight: 600; }
+.sh-num { font-size: 13.5px; color: var(--muted); } .sh-num b { color: var(--ink); font-size: 16px; }
+.sh-num:first-of-type, .sh-tag + .sh-num, .sh-name + .sh-num { margin-left: auto; } .sh-num + .sh-num { margin-left: 0; }
+.sh-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 9px; border: 1px solid currentColor; } .sh-tag.ok { color: var(--ok); } .sh-tag.bad { color: var(--bad); }
+.sh-bar { position: relative; height: 7px; margin: 7px 0 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.sh-bar i { display: block; height: 100%; background: var(--accent); } .shield-row.broken .sh-bar i { background: var(--bad); }
+.sh-bar em { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--ink); opacity: .55; } /* the Broken Threshold: half */
+.sh-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sh-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+.sb-out { margin-top: 12px; }
+.sb-line { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); } .sb-line span:first-child { flex: 1; } .sb-line b { font-size: 19px; }

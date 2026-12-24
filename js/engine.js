@@ -5,6 +5,7 @@
 // elements ChoiceSet, GrantItem, ActiveEffectLike, FlatModifier, Sense, Strike, CraftingAbility...
 
 import { isGraded, gradeStats, upgradeHostType, upgradeRules } from './grades.js';
+import { shieldNow } from './shields.js';
 import { ATTRS, SAVES, skillsFor, gameOf, ownedSlugsOf, rankBonus, stackMods, camelCase, sluggify, titleCase, refParts, loreName } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { evaluate } from './expr.js';
@@ -1378,6 +1379,9 @@ export class Engine {
       if (sr) shield = { id: 'kinetic:solar-shield', ref: '@equipment/kinetic-solar-shield', qty: 1, equipped: true, kinetic: true, rec: sr };
     }
     ch.armor = armor; ch.shield = shield;
+    // Its Hardness and HP now: a broken shield can't be raised for its bonus. (Everstand Stance's Hardness is added with the switch, below.)
+    ch.shieldStats = shield ? shieldNow(shield, state, { bonus: ch.shieldHardnessBonus || 0 }) : null;
+    const shieldUp = !!shield && !ch.shieldStats.broken && !!(state.shieldRaised || ch.shieldRaisedBy);
     // What you wear and whether your shield is up, as the rules ask for it (Guardian's Armor: "armor:category:heavy";
     // Reflexive Shield: "self:effect:raise-a-shield"; Incredible Movement: not "self:armored").
     {
@@ -1392,7 +1396,7 @@ export class Engine {
         if (/^(power|subterfuge)-suit/.test(armor.rec.slug)) so.push('armor:id:innovation');
       }
       for (const [k, v] of Object.entries(R.defenses)) so.push(`defense:${k}:rank:${v || 0}`);
-      if (shield && (state.shieldRaised || ch.shieldRaisedBy)) so.push('self:shield:raised', 'self:effect:raise-a-shield');
+      if (shieldUp) so.push('self:shield:raised', 'self:effect:raise-a-shield');
     }
     if (state.raging) ch.stateOptions.push('self:effect:rage');
     if (state.unleashed) ch.stateOptions.push('self:effect:unleash-psyche');
@@ -1461,6 +1465,10 @@ export class Engine {
         const v = effForm || (state.toggles || {})['change-shape'], on = forms.some((x) => x.value === v) ? v : forms[0].value;
         ch.toggles.push({ option: 'change-shape', label: 'Shape', source: 'Change Shape: the form you\u2019re in now', subs: forms, on, always: true });
         ch.stateOptions.push('change-shape', 'change-shape:' + on);
+      }
+      if (has('everstand-stance') && ch.shield && !ch.shield.kinetic) {
+        sw('everstand-stance', 'Everstand Stance', 'Everstand Stance: your shield in both hands. +2 Hardness when you Shield Block, and a bigger damage die for its boss or spikes');
+        if (ch.stateOptions.includes('everstand-stance')) ch.shieldStats = shieldNow(ch.shield, state, { bonus: ch.shieldHardnessBonus || 0, block: 2 });
       }
       if (has('aim')) sw('target:mark:aim', 'Aimed at the target', `Aim: extra precision damage against your mark, within ${['your first', 'your first', 'two', 'three', 'four'][ch.flags['operative.aim.rangeIncrement'] || 1] || 'your first'} range increment${(ch.flags['operative.aim.rangeIncrement'] || 1) > 1 ? 's' : ''}`);
       if (has('get-em')) sw('target:mark:get-em', 'Get \u2019Em! target', 'Get \u2019Em!: +1 status bonus to attacks; led by example (2 actions), also to damage', [{ value: 'attack', label: '1 action' }, { value: 'lead', label: '2 actions' }]);
@@ -1553,7 +1561,7 @@ export class Engine {
         if (best) situational('ac', mods, notes, { label: `Parry with ${name}`, value: best, type: 'circumstance', source: name, pred: ['parry'] });
       }
       // Rage gives no AC penalty: that was the Core Rulebook barbarian; Player Core 2's Rage (Foundry's effect) has none.
-      if (shield && (state.shieldRaised || ch.shieldRaisedBy)) mods.push({ label: shield.rec.name + ' (raised' + (ch.shieldRaisedBy && !state.shieldRaised ? ', ' + ch.shieldRaisedBy : '') + ')', value: shield.rec.shieldAc || 2, type: 'circumstance' });
+      if (shieldUp) mods.push({ label: shield.rec.name + ' (raised' + (ch.shieldRaisedBy && !state.shieldRaised ? ', ' + ch.shieldRaisedBy : '') + ')', value: shield.rec.shieldAc || 2, type: 'circumstance' });
       // A magic shield is a circumstance bonus too, so it doesn't add to a raised shield: the higher one counts.
       if (ch.spellShield && ch.spellShield.raised) mods.push({ label: ch.spellShield.name + ' (spell)', value: ch.spellShield.ac, type: 'circumstance' });
       const s = stackMods(mods);
@@ -2011,6 +2019,10 @@ export class Engine {
       }
       w.item = { potency: pot, striking: str, potencyLabel: 'Potency crystal' };
       w.crystals = mine.filter((c) => /^(gluon|graviton|photon|quasar)/.test(c));
+    }
+    if (ch.stateOptions.includes('everstand-stance')) {
+      const up = { d4: 'd6', d6: 'd8', d8: 'd10', d10: 'd12' };
+      for (const w of weapons) if (/^shield-(boss|spikes)$/.test(w.rec.base || w.rec.slug || '') && up[w.rec.damage?.die]) w.rec = { ...w.rec, damage: { ...w.rec.damage, die: up[w.rec.damage.die] } };
     }
     if (ch.ancestry?.slug === 'anadi') {
       for (const w of weapons) {

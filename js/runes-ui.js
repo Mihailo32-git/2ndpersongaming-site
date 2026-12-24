@@ -5,6 +5,7 @@ import { runeKind, runeSlots, runeRef, GRADE_NAMES } from './runes.js';
 import { formatPrice } from './util.js';
 import { isGraded, takesUpgrades } from './grades.js';
 import { openGradeManager } from './grades-ui.js';
+import { REINFORCING, reinforcingOf, shieldStats } from './shields.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,6 +19,7 @@ export function openRuneManager({ db, it, inventory = [], level = 20, readOnly =
   if (isGraded(rec) || takesUpgrades(rec)) return openGradeManager({ db, it, inventory, level, readOnly, onChange });
   const kind = runeKind(rec);
   if (!kind) return;
+  if (kind === 'shield') return openShieldRunes({ db, it, rec, level, readOnly, onChange });
   const RD = db.runeData || { weapon: {}, armor: {}, materials: { weapon: [], armor: [] } };
   const m = modal(`Runes: ${rec.name}`, { cls: 'rune-modal' });
   const changed = () => { onChange(); draw(); };
@@ -85,6 +87,28 @@ export function openRuneManager({ db, it, inventory = [], level = 20, readOnly =
       textRef: (x) => runeRef(db, x.rec), canPick: () => true, pickLabel: (x) => 'Etch ' + x.name,
       onPick: (x) => { it.runes = [...(it.runes || []), x.key]; changed(); },
     });
+  };
+  draw();
+  return m;
+}
+
+/** A Pathfinder shield takes one rune: reinforcing. */
+function openShieldRunes({ db, it, rec, level, readOnly, onChange }) {
+  const m = modal(`Runes: ${rec.name}`, { cls: 'grade-modal' });
+  const own = Number(rec.runes?.reinforcing) || 0; // the rune a magic shield comes with
+  const draw = () => {
+    const cur = reinforcingOf(it, rec);
+    m.body.innerHTML = `<p class="small muted" style="margin-top:0">A reinforcing rune makes the shield harder and tougher. Its HP and Hardness can't go over the rune's maximum.</p>
+      <div class="grade-list" role="radiogroup" aria-label="Reinforcing rune">${REINFORCING.map((r, i) => {
+    if (i < own) return '';
+    const s = shieldStats({ ...it, reinforcing: i }, rec);
+    return `<button type="button" role="radio" aria-checked="${i === cur}" class="grade-opt ${i === cur ? 'on' : ''} ${r && r.level > level ? 'high' : ''}" data-rf="${i}" ${readOnly ? 'disabled' : ''}>
+          <span class="g-name">${r ? esc(r.name) : 'None'}</span><span class="g-lvl">${r ? 'Lv ' + r.level : ''}</span>
+          <span class="g-what small">Hardness ${s.hardness}, HP ${s.maxHp} (BT ${s.bt})</span><span class="g-price small muted">${r && i !== own ? esc(formatPrice(db.get('@equipment/reinforcing-rune-' + r.name.toLowerCase())?.price || 0)) : ''}</span></button>`;
+  }).join('')}</div>
+      <div class="row end" style="margin-top:14px"><button type="button" class="btn primary" data-rdone>Done</button></div>`;
+    $('[data-rdone]', m.body).onclick = () => m.close();
+    if (!readOnly) $$('[data-rf]', m.body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.rf); if (i === own) delete it.reinforcing; else it.reinforcing = i; onChange(); draw(); }));
   };
   draw();
   return m;
