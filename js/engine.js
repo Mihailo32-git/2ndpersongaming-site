@@ -967,6 +967,12 @@ export class Engine {
       m = path.match(/^actor\.(?:system\.)?attributes\.(\w+)\.mod$/);
       if (m) return ch.attrs?.[m[1]] ?? 0;
       if (path === 'item.level') return this._effectLevel(ch, inst);
+      // Whoever the effect comes from (Conductive Sphere, a champion's reaction): you, or an ally taken to be your level.
+      if (path === 'item.origin.level') return ch.level;
+      m = path.match(/^item\.origin\.system\.skills\.([\w-]+)\.rank$/);
+      if (m) return ch.ranks?.skills?.[m[1]] ?? 0;
+      m = path.match(/^item\.origin\.abilities\.(\w+)\.mod$/);
+      if (m) { const from = String(inst?.rec?.slug || '').replace(/^(?:effect|stance)-/, ''); return (ch.items || []).some((i) => i.rec?.slug === from) ? ch.attrs?.[m[1]] ?? 0 : 0; }
       // A value picked in one of the item's choices (Aldori Duelist Dedication: "@item.flags.system.rulesSelections.skill.rank",
       // 2 when the skill was already trained), walking into an object choice.
       m = path.match(/^item\.flags\.(?:system|pf2e)\.rulesSelections\.(\w+)((?:\.\w+)*)$/);
@@ -995,7 +1001,7 @@ export class Engine {
       }
       m = path.match(/^actor\.flags\.system\.(.+)$/);
       if (m && ch.flags && typeof ch.flags[m[1]] === 'number') return ch.flags[m[1]];
-      if (ch.speed && path === 'actor.system.movement.speeds.land.value') return ch.speed.total;
+      if (ch.speed && path === 'actor.system.movement.speeds.land.value') return ch.speed.landFor ?? ch.speed.total;
       // Worn armor, held shield, a condition's value, the class DC.
       if (path === 'armor.system.runes.potency' || path === 'actor.wornArmor.system.runes.potency') return ch.armor ? (ch.armor.potency || ch.armor.rec.runes?.potency || 0) : 0;
       if (/^actor\.(?:system\.)?attributes\.shield\.ac$/.test(path) || path === 'actor.heldShield.acBonus') return ch.shield ? (ch.shield.rec.shieldAc || 2) : 0;
@@ -1417,6 +1423,8 @@ export class Engine {
     }
     ch.effectRules = [];
     for (const e of state.effects || []) { const rec = db.get(e.ref); if (rec) ch.stateOptions.push('self:effect:' + rec.slug.replace(/^(spell-|feat-|equipment-)?effect-/, '')); }
+    // Pistolero's Challenge is on the foe you're fighting for as long as the effect is on.
+    if (ch.stateOptions.includes('self:effect:pistoleros-challenge')) ch.stateOptions.push('target:mark:pistoleros-challenge');
     // A kineticist's aura: its junctions' resistances and skill bonuses only count while it's active.
     if (Object.keys(BLASTS).some((el) => ch.options.has('kinetic-gate:' + el)) && ch.rules.some(({ r }) => JSON.stringify(r.predicate || []).includes('"self:effect:kinetic-aura"') && ['Resistance', 'FlatModifier', 'Immunity'].includes(r.key))) {
       const KA = 'self:effect:kinetic-aura', on = !!(state.toggles || {})[KA];
@@ -1625,6 +1633,8 @@ export class Engine {
       const attr = ATTRS.includes(altAttr[skill]) ? altAttr[skill] : defaultAttr;
       // Foundry's skill selectors: the skill, "<attribute>-skill-check" (Hydra Mutagen: Int and Wis skills), "skill-check", "check".
       const { mods, notes } = statMods(skill, attr, ['skill-check', `${attr}-skill-check`, 'check']);
+      // Noisy armor (chain mail, Metal Carapace): the penalty applies to Stealth even with enough Strength.
+      if (!checkPen && skill === 'stealth' && armor?.rec.checkPen && (armor.rec.traits || []).includes('noisy')) mods.push({ label: 'Armor check penalty (noisy)', value: armor.rec.checkPen, type: 'untyped' });
       if (checkPen && (attr === 'str' || attr === 'dex') && !((armor.rec.traits || []).includes('flexible') && (skill === 'acrobatics' || skill === 'athletics'))) mods.push({ label: 'Armor check penalty', value: checkPen, type: 'untyped' });
       const s = profAdjust(stackMods(mods), rankBonus(R.skills[skill], L));
       ch.skills[skill] = { total: A[attr] + rankBonus(R.skills[skill], L) + s.total, rank: R.skills[skill], attr, defaultAttr, mods: s.used, notes, source: ch.skillSources[skill] };
@@ -1673,10 +1683,19 @@ export class Engine {
       const bonus = s.total;
       ch.speed = { total: Math.max(5, (ch.ancestry?.speed || 25) + bonus), mods: s.used, notes, other: [] };
       const lands = [];
+      // A Speed "equal to your land Speed" gets the bonuses to all your Speeds (and the armor penalty) once, not twice.
+      const typeMods = (type) => {
+        const m = this._mods(ch, [type + '-speed', 'all-speeds', 'speed'], state).mods;
+        if (pen) m.push({ label: 'Armor', value: pen, type: 'untyped' });
+        return m;
+      };
+      const landFor = (type) => { const shared = new Set(typeMods(type).map((m) => m.label)); return Math.max(5, ch.speed.total - s.used.filter((m) => shared.has(m.label)).reduce((n, m) => n + m.value, 0)); };
       for (const { r, inst } of ch.rules.filter((x) => x.r.key === 'BaseSpeed')) {
         // Raging Athlete climbs and swims only while raging; Defy Gravity flies only while graviton-attuned.
         if (r.predicate && !test(this._subst(r.predicate, ch, inst), new Set([...ch.options, ...(ch.stateOptions || [])]))) continue;
+        if (typeof r.value !== 'number' && !/^land/.test(r.selector)) ch.speed.landFor = landFor(String(this._subst(r.selector, ch, inst)).replace(/-speed$/, ''));
         const v = typeof r.value === 'number' ? r.value : this._value(ch, inst, r.value);
+        delete ch.speed.landFor;
         // A land Speed (Running Animal's 30 feet, a werewolf's shape) is your Speed itself: the faster one counts, or this one if it's forced.
         if (/^land(-speed)?$/.test(r.selector)) { if (typeof v === 'number' && (v || r.force)) lands.push({ v, force: !!r.force, source: inst.rec.name }); continue; }
         if (r.selector && v) ch.speed.other.push({ type: String(r.selector).replace(/-speed$/, ''), value: v, ...(r.hookClaws ? { hookClaws: r.hookClaws } : {}) });
@@ -1698,9 +1717,8 @@ export class Engine {
       const best = new Map();
       for (const o of ch.speed.other) if (!best.has(o.type) || best.get(o.type).value < o.value) best.set(o.type, o);
       ch.speed.other = [...best.values()].map((o) => {
-        const m = this._mods(ch, [o.type + '-speed', 'all-speeds'], state).mods;
+        const m = typeMods(o.type);
         if (climbItem && o.type === 'climb') m.push({ label: 'Hook Claws', value: climbItem, type: 'item' });
-        if (pen) m.push({ label: 'Armor', value: pen, type: 'untyped' });
         const st = stackMods(m);
         return st.total ? { ...o, base: o.value, value: Math.max(5, o.value + st.total), mods: st.used } : o;
       });
@@ -1772,6 +1790,13 @@ export class Engine {
       .concat(armor?.kinetic && armor.rec.slug === 'kinetic-armor-in-earth' ? [{ kind: 'Resistance', type: 'slashing', value: 1 + (armor.potency || 0), source: 'Armor in Earth (plate specialization)', except: [] }] : [])
       .filter((d, i, all) => !all.some((o, j) => j !== i && o.kind === d.kind && o.type === d.type && ((Number(o.value) || 0) > (Number(d.value) || 0) || ((Number(o.value) || 0) === (Number(d.value) || 0) && j < i))));
     // Languages
+    // Languages from feats, heritages and gear (Voice of Elements: Sussuran for air, Talican for metal).
+    for (const { r, inst } of ch.rules) {
+      if (r.key !== 'ActiveEffectLike' || r.path !== 'system.build.languages.granted' || r.mode !== 'add' || !r.value) continue;
+      if (r.predicate && !test(this._subst(r.predicate, ch, inst), live)) continue;
+      const l = String(this._subst(r.value.slug ?? r.value, ch, inst));
+      if (/^[\w-]+$/.test(l) && !ch.grantedLanguages.includes(l)) ch.grantedLanguages.push(l);
+    }
     const langs = new Set([...(ch.ancestry?.languages || []), ...ch.grantedLanguages]);
     ch.languageSlots = (ch.ancestry?.addLanguageCount || 0) + Math.max(0, A.int);
     ch.languages = [...langs, ...(ch.build.languages || []).slice(0, ch.languageSlots).filter((l) => l && !langs.has(l))];
@@ -1934,14 +1959,14 @@ export class Engine {
         if (r.predicate && !test(this._subst(r.predicate, ch, inst), oAll)) continue;
         if (r.dieSize) extra.push(` + ${r.diceNumber || 1}${r.dieSize} ${r.damageType || b.types[0]}`); else n += Number(r.diceNumber) || 0;
       }
-      const dmg = (con, str) => `${n}${b.die}${signed(flat(con, str))}${extra.join('')}`;
+      const dmg = (con, str, ty = '') => `${n}${b.die}${signed(flat(con, str))}${ty}${extra.join('')}`;
       notes.push({ label: 'Melee', text: `${dmg(false, true)} (adds Strength).` });
       notes.push({ label: 'With 2 actions', text: `${dmg(true, false)} ranged, ${dmg(true, true)} melee (adds Constitution).` });
       if (ch.options.has(`junction:${el}:critical`)) notes.push({ label: 'Critical blast', text: b.crit(n, itemBonus).replace(/^[a-z]/, (x) => x.toUpperCase()), crit: true });
       return {
         name: `Elemental Blast (${titleCase(el)})`, rec: { slug: 'elemental-blast', name: 'Elemental Blast', _pack: 'actions', cat: 'impulse' }, item: null, source: 'Kinetic Gate', attack, rank, attr: 'con',
         traits: [el, 'impulse', 'attack', 'primal'], ranged: true, blast: el, map: [attack - 5, attack - 10], area: null,
-        damage: `${dmg(false, false)} ${types.join(' or ')}`, stratagem: false, extraDice: [], runes: [], runeNotes: notes, material: null,
+        damage: dmg(false, false, ' ' + types.join(' or ')), stratagem: false, extraDice: [], runes: [], runeNotes: notes, material: null,
         persistent: '', splash: 0, range: b.range, mods: s.used, notes: am.notes, dmgNotes: [], dmgParts: [],
       };
     });
@@ -2059,6 +2084,8 @@ export class Engine {
       if (/\{(item|actor)\|/.test(JSON.stringify(def))) continue;
       familiar.push({ def, sameAs: r.sameAs || (typeof r.value === 'string' ? (/^@actor\.system\.proficiencies\.attacks\.([\w-]+)\.rank$/.exec(r.value) || [])[1] : null), value: typeof r.value === 'number' ? r.value : typeof r.value === 'string' ? Number(this._value(ch, inst, r.value)) || 0 : null, slug: r.slug });
     }
+    // A class's own weapon group before a feature raises it (a gunslinger's guns at levels 1 to 4): the rank its rule starts at.
+    const groupRank = (slug) => Math.max(0, ...familiar.filter((f) => f.slug === slug && !f.sameAs).map((f) => Number(f.value) || 0));
     // ranged: the Strike's own reading (thrown weapons are melee). Mauler Dedication asks for "item:melee" and
     // "item:usage:hands:2" (melee weapons that need two hands), Aristocratic Arms for one-handed weapons and shields.
     const familiarRank = (rec, ranged = false) => {
@@ -2078,7 +2105,7 @@ export class Engine {
       for (const f of familiar) {
         if (!test(f.def, o)) continue;
         // A group with its own tracked rank uses that (a Striker's martial guns stay trained); others the rule's value.
-        best = Math.max(best, f.sameAs ? (R.attacks[f.sameAs] || 0) : f.slug && R.attacks[f.slug] !== undefined ? R.attacks[f.slug] : (f.value || 0));
+        best = Math.max(best, f.sameAs ? (R.attacks[f.sameAs] ?? groupRank(f.sameAs)) : f.slug && R.attacks[f.slug] !== undefined ? R.attacks[f.slug] : (f.value || 0));
       }
       return best;
     };
@@ -2207,6 +2234,12 @@ export class Engine {
         for (const { r: r0, inst } of [...ch.rules, ...(ch.effectRules || [])]) {
           let r = r0;
           if (r.key !== 'DamageDice' || r.brackets) continue;
+          // Fatal Bullet: one more die of the fatal trait's size, with a gun aimed in two hands (fatal aim) too.
+          if (inst.rec.slug === 'fatal-bullet') {
+            const fatal = (traits.join(' ').match(/\bfatal-(?:aim-)?(d\d+)\b/) || [])[1];
+            if (fatal && (asFirearm || rec.group === 'firearm')) diceNotes.push({ label: inst.rec.name, text: `Critical hit: also 1${fatal} ${rec.damage?.type || ''}, not doubled.`, crit: true });
+            continue;
+          }
           const dsel = [].concat(this._subst(r.selector, ch, inst) || [], r.selectors || []);
           if (!dsel.some((x) => dSel.includes(x))) continue;
           const own = dsel.some((x) => /\{item\|/.test(x));
@@ -2221,11 +2254,11 @@ export class Engine {
           if (rest.length && !test(rest, dOpts)) {
             // Dice a feat adds to the Strike it's used for (Vicious Swing, Proud Nail, Clobber): a note under the Strikes it fits.
             const me = inst.rec.slug;
-            if (r.override || inst.pack !== 'feats' || (ranged && MELEE_FEATS.has(me)) || (ch.toggles || []).some((t) => t.option === me)) continue;
-            if (!JSON.stringify(rest).includes(`"${me}"`) || !test(rest, new Set([...dOpts, me]))) continue;
+            if (r.override || !['feats', 'actions'].includes(inst.pack) || (ranged && MELEE_FEATS.has(me)) || (ch.toggles || []).some((t) => t.option === me)) continue;
+            if (!new RegExp(`"${me}(-damage)?"`).test(JSON.stringify(rest)) || !test(rest, new Set([...dOpts, me, me + '-damage']))) continue;
             const n = Number(this._value(ch, inst, r.diceNumber ?? 1)) || 0, die = (r.dieSize ? String(this._subst(r.dieSize, ch, inst)) : '') || stepDie(rec.damage?.die, dieUp);
             const ty = r.damageType ? String(this._subst(r.damageType, ch, inst)) : r.category === 'precision' ? 'precision' : rec.damage?.type || '';
-            if (n > 0 && /^d\d+$/.test(die) && !ty.includes('{')) diceNotes.push({ label: inst.rec.name, text: `+${n}${die} ${r.category === 'persistent' ? 'persistent ' : ''}${ty}${tgt.length ? ` against ${against(tgt)}` : ''} when you use it.`, use: true });
+            if (n > 0 && /^d\d+$/.test(die) && !ty.includes('{')) diceNotes.push({ label: inst.rec.name, text: `+${n}${die} ${r.category === 'persistent' || ty === 'bleed' ? 'persistent ' : ''}${ty}${tgt.length ? ` against ${against(tgt)}` : ''} ${me === 'one-shot-one-kill' ? 'on your first hit of the fight, if you rolled Stealth for initiative' : 'when you use it'}.`, use: true });
             continue;
           }
           if (tgt.length && (r.override || r.critical === true)) continue;

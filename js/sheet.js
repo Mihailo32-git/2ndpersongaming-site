@@ -464,7 +464,8 @@ function render() {
       <div class="hero-info">
         <div class="info-line"><span>Size</span> ${esc(ch.sizeLabel || 'Medium')}${ch.reach && ch.reach !== 5 ? ` · reach ${ch.reach} ft` : ''}</div>
         <div class="info-line"><span>Speed</span> ${ch.speed.total} ft${ch.speed.other.length ? ' · ' + esc(ch.speed.other.map((o) => titleCase(o.type) + ' ' + o.value + ' ft').join(', ')) : ''}</div>
-        <div class="info-line"><span>Initiative</span> Perception ${signed(ch.initiative.total)}</div>
+        <div class="info-line"><span>Initiative</span> Perception ${signed(ch.initiative.total)}${initiativeExtras()}</div>
+        ${ch.ownedSlugs.has('chronoskimmer-dedication') ? `<div class="info-line"><span>Chronoskimmer DC</span> ${Math.max(ch.classDC?.total || 0, ...(ch.spellcasting?.entries || []).map((e) => e.dc || 0))}</div>` : ''}
         <div class="info-line"><span>Languages</span> ${esc(ch.languages.map(titleCase).join(', ') || '—')}</div>
         ${ch.senses.length ? `<div class="info-line"><span>Senses</span> ${esc(ch.senses.map((s) => titleCase(s.type) + (s.range ? ' ' + s.range + ' ft' : '')).join(', '))}</div>` : ''}
         <div class="info-line"><span>Bulk</span> ${ch.bulk.total} / ${ch.bulk.encumbered}${ch.bulk.total > ch.bulk.encumbered ? ' <span class="bad">encumbered</span>' : ''}</div>
@@ -715,6 +716,14 @@ function wireActList(list, redraw) {
   });
 }
 
+/** After the initiative bonus: what only counts sometimes (Ten Paces), and a Chronoskimmer's results without a roll. */
+function initiativeExtras() {
+  const t = ch.initiative.total, own = (ch.initiative.notes || []).filter((n) => (n.pred || []).length === 1 && n.pred[0] === 'ten-paces' && n.value);
+  const out = own.map((n) => `${signed(n.value)} with ${n.label}`);
+  if (ch.ownedSlugs.has('chronoskimmer-dedication')) out.push(`stabilized ${10 + t}`, `destabilized ${19 + t} or ${1 + t} (DC 11 flat check)`);
+  return out.length ? ` <span class="muted small">\u00b7 ${esc(out.join(' \u00b7 '))}</span>` : '';
+}
+
 // ---- The shield in hand: its Hardness and HP under yours, Shield Block (what it stops, what you both take) and Repair.
 const canBlock = () => ch.ownedSlugs.has('shield-block') || !!ch.shield?.kinetic;
 function shieldRow(s) {
@@ -885,7 +894,7 @@ TAB_RENDER.actions = (el) => {
     ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}>${t.always ? '' : `<option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : t.option === 'stellar-attunement' ? 'Unattuned' : t.crystal ? 'Not used' : 'Off'}</option>`}${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
     : `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><input type="checkbox" data-tog="${esc(t.option)}" ${t.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}><span>${esc(t.label)}</span></label>`)).join('')}</div>` : ''}${ch.strikes.map((s) => `
     <div class="strike"><div class="s-name" ${s.rec._pack ? `data-show="${esc(refOf(s.rec))}" role="button"` : ''}><b>${esc(s.name)}${s.item && s.item.qty > 1 ? ` <span class="muted small">×${s.item.qty}</span>` : ''}</b>${s.item && s.item.left != null ? ` <span class="badge ${s.item.left ? '' : 'warn'}">${s.item.left} left${s.item.infused ? ' · infused' : ''}</span>` : ''}
-      <div class="s-traits">${[esc(s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee'), ...s.traits.filter((t) => t !== 'consumable').map((t) => traitLink(t, true, db.traits))].join(' · ')}</div>
+      <div class="s-traits">${[esc(s.ranged ? 'Ranged' + (s.range ? ' ' + s.range + ' ft' : '') : 'Melee'), ...(s.ranged && s.rec.sys !== 'sf' && Number(s.rec.reload) > 0 ? [`Reload ${Number(s.rec.reload)}`] : []), ...s.traits.filter((t) => t !== 'consumable').map((t) => traitLink(t, true, db.traits))].join(' · ')}</div>
       ${(s.runes || []).length || s.material ? `<div class="s-runes">${(s.runes || []).map((r) => { const ref = runeRef(db, db.runeData?.weapon?.[r.slug]); return `<span class="badge rune-badge" ${ref ? `data-show="${esc(ref)}" role="button"` : ''}>${esc(r.name)}</span>`; }).join(' ')}${s.material ? ` <span class="badge mat-badge">${esc(materialLabel(db, s.material))}</span>` : ''}</div>` : ''}</div>
       <div class="atk" aria-label="Attack bonuses"><span>${signed(s.attack)}</span><span>${signed(s.map[0])}</span><span>${signed(s.map[1])}</span></div>
       <div class="dmg">${esc(s.damage)}${s.persistent ? `<div class="tiny muted">${esc(s.persistent)}</div>` : ''}${s.splash ? `<div class="tiny muted">${s.splash} splash</div>` : ''}</div>
@@ -967,9 +976,21 @@ function wireFeatFavs(el) {
 const FEATURE_KIND = { classfeatures: 'Class feature', ancestryfeatures: 'Ancestry feature', heritages: 'Heritage', ancestries: 'Ancestry', backgrounds: 'Background', deities: 'Deity' };
 const featLvl = (i) => (typeof i.lvl === 'number' ? i.lvl : i.rec.level || 0);
 const byFeatLvl = (a, b) => featLvl(a) - featLvl(b) || a.rec.name.localeCompare(b.rec.name);
-const featureRow = (i, depth = 0, kind = '') => `<div class="entry cf-row ${depth ? 'cf-child' : ''}" style="${depth > 1 ? `margin-left:${(depth - 1) * 18}px` : ''}"><span class="lvl">${featLvl(i) || ''}</span><div class="grow">
-  <span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span>${kind ? ` <span class="muted tiny">${esc(kind)}</span>` : ''}${featSelText(i.key)}
-  <div class="cf-sum muted small" data-sum="${esc(i.ref)}"></div></div></div>`;
+// A kineticist's junctions: which part of the gate's table each one is.
+const JUNCTIONS = { critical: 'Critical Blast', resistance: 'Elemental Resistance', impulse: 'Impulse Junction', aura: 'Aura Junction', skill: 'Skill Junction' };
+/** What a gate or junction row says: the junction's own text, or for a gate the junctions you have with it. */
+function gateSum(i) {
+  if (i.rec.slug === 'gate-junction') return JUNCTIONS[i.sel?.junction] && i.sel.element ? { kind: titleCase(i.sel.element), ref: `@classfeatures/${i.sel.element}-gate`, jn: i.sel.junction } : null;
+  const el = (i.rec.slug.match(/^(air|earth|fire|metal|water|wood)-gate$/) || [])[1];
+  if (!el || i.pack !== 'classfeatures') return null;
+  const own = Object.keys(JUNCTIONS).filter((j) => ch.options.has(`junction:${el}:${j}`));
+  // A single gate's impulse junction has no row of its own: its text goes here.
+  if (own.includes('impulse') && ch.options.has('kinetic-gate:initial:single-gate') && ch.options.has(`kinetic-gate:first-element:${el}-gate`)) return { ref: i.ref, jn: 'impulse', own: true };
+  return { text: own.length ? 'Junctions you have: ' + own.map((j) => JUNCTIONS[j].replace(' Junction', '').toLowerCase()).join(', ') + '.' : 'No junctions yet.' };
+}
+const featureRow = (i, depth = 0, kind = '', g = gateSum(i)) => `<div class="entry cf-row ${depth ? 'cf-child' : ''}" style="${depth > 1 ? `margin-left:${(depth - 1) * 18}px` : ''}"><span class="lvl">${featLvl(i) || ''}</span><div class="grow">
+  <span class="name" data-show="${esc(i.ref)}">${esc(i.rec.name)}</span>${kind || g?.kind ? ` <span class="muted tiny">${esc(kind || g.kind)}</span>` : ''}${featSelText(i.key)}
+  <div class="cf-sum muted small" ${g?.text ? '' : `data-sum="${esc(g?.ref || i.ref)}"${g?.jn ? ` data-jn="${g.jn}"${g.own ? ' data-own="1"' : ''}` : ''}`}>${esc(g?.text || '')}</div></div></div>`;
 function featuresHtml() {
   const items = ch.items.filter((i) => FEATURE_KIND[i.pack]);
   const cfs = items.filter((i) => i.pack === 'classfeatures');
@@ -1008,6 +1029,11 @@ function fillFeatureSummaries(el) {
       }
       // Tables (a gate's junction options) aren't a summary: the text around them is, if there is any.
       const plain = (x) => x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (n.dataset.jn) {
+        const name = JUNCTIONS[n.dataset.jn], cell = plain((h.split(`<strong>${name}</strong>`)[1] || '').split('</td>')[0]);
+        if (cell && /-gate$/.test(n.dataset.sum) && n.dataset.own) { n.textContent = `Impulse junction: ${cell}`; return; }
+        if (cell) { n.textContent = n.dataset.jn === 'resistance' ? `Resistance equal to your level while your aura is active: ${cell}.` : n.dataset.jn === 'skill' ? `Trained, with the feat: ${cell}. A status bonus while your aura is active.` : cell; return; }
+      }
       let t = plain(h.replace(/<table[\s\S]*?<\/table>/g, ' '));
       if (t.length < 20) t = plain(h.replace(/<th[\s\S]*?<\/th>/g, ' '));
       const first = (t.match(/^.{20,}?[.!?](?=\s|$)/) || [t])[0];
