@@ -300,7 +300,7 @@ function renderMain() {
 // ------------------------------------------------------------------ pictures and documents on a page
 const media = (p) => {
   const m = (p && p.media) || {};
-  return { pics: Array.isArray(m.pics) ? m.pics : [], docs: Array.isArray(m.docs) ? m.docs : [], pins: Array.isArray(m.pins) ? m.pins : [], main: !!m.main };
+  return { pics: Array.isArray(m.pics) ? m.pics : [], docs: Array.isArray(m.docs) ? m.docs : [], pins: Array.isArray(m.pins) ? m.pins : [], main: !!m.main, ...(m.areas && m.areas.geo ? { areas: m.areas } : {}) };
 };
 /** Whether pictures and documents on this page can be hidden from the players one by one: the GM's own pages. */
 const canHide = (p) => isGm() && !!p && (p.isNew || p.author === W.me);
@@ -350,6 +350,7 @@ function pageHtml(p, { back = false, meta = '', actions = '', quick = false, scr
     ${pic ? `<div class="wmap-bar">${quick ? `<button type="button" class="btn small" id="wPins" aria-pressed="false">${pinIcon('other')} Edit pins</button><span class="muted tiny wmap-bar-hint">New pins start hidden from the players.</span>` : ''}
         <span class="grow"></span>${screen ? screenButtons() : ''}</div>
       <div class="wmap-host"></div>` : `<div class="wmap-none muted">${pinIcon('map')}<p>No map picture yet.${canEdit(p) && !offline ? ' Edit this page to add one.' : ''}</p></div>`}
+    <div class="wmap-arealist"></div>
     <div class="wmap-places"></div>
     ${p.body ? `<div class="wp-body rules-text">${md(p.body)}</div>` : ''}
     ${docs}${secret}`;
@@ -472,6 +473,69 @@ function pinCard(map, pin) {
     ${canHide(map) && !offline ? `<div class="wmc-gm"><button type="button" class="btn small" data-pedit>Edit</button>
       <button type="button" class="btn small ${pin.hide ? 'primary' : ''}" data-phide>${pin.hide ? 'Reveal to players' : 'Hide from players'}</button></div>` : ''}`;
 }
+// A map's areas (a city's sections and districts): outlines in a file of their own, names and texts from the GM.
+const areaFiles = new Map(); // outline file → Promise of its content
+const mapAreas = {};         // map id → the area looked at, to come back to after the page is drawn again
+const areasOf = (p) => { const a = media(p).areas, pic = coverOf(p); return a && pic && a.pic === pic.id ? a : null; };
+function loadAreaFile(id) {
+  if (!areaFiles.has(id)) areaFiles.set(id, fetch(fileUrl(id), { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('areas: ' + r.status); return r.json(); }).catch((e) => { areaFiles.delete(id); throw e; }));
+  return areaFiles.get(id);
+}
+function areaCard(p, id, info, live) {
+  const x = (areasOf(p).items || {})[id] || {}, q = x.p && pages.get(x.p), name = x.n || (id.includes('-') ? id : info.what + ' ' + id);
+  const pic = q && coverOf(q);
+  return `<div class="wac-head"><b>${esc(name)}</b><span class="muted tiny">${esc([x.n ? (id.includes('-') ? id : info.what + ' ' + id) : '', info.kind].filter(Boolean).join(' · '))}</span></div>
+    ${x.t || info.text ? `<div class="wmc-note">${esc(x.t || info.text).replace(/\n/g, '<br>')}</div>` : ''}
+    ${info.open && q ? `<button type="button" class="wmc-link" data-open="${esc(q.id)}">${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon('page')}</span>`}
+      <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">Read the page</span></span><span class="wmc-go">›</span></button>` : ''}
+    ${info.open && live && canHide(p) && !offline ? '<div class="wmc-gm"><button type="button" class="btn small" data-aedit>Edit</button></div>' : ''}`;
+}
+/** The GM's window for an area: its nickname, a few words about it, and the page it opens. */
+async function editArea(map, id) {
+  let geo; try { geo = await loadAreaFile(areasOf(map).geo); } catch (e) { toast('The map’s areas could not be loaded. Check the connection.', 'error'); return; }
+  const a = geo.top.find((q) => q.id === id), b = geo.sub.find((q) => q.id === id), cur = (areasOf(map).items || {})[id] || {};
+  const pageOpts = CATS.filter((c) => c.id !== 'map').map((c) => {
+    const list = [...pages.values()].filter((q) => q.category === c.id).sort(byTitle);
+    return list.length ? `<optgroup label="${esc(c.label)}">${list.map((q) => `<option value="${esc(q.id)}" ${q.id === cur.p ? 'selected' : ''}>${esc(q.title)}${!q.visible ? ' (hidden)' : ''}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  const m = modal((a ? (geo.what || 'Section') + ' ' : '') + id, { cls: 'wpin-modal' });
+  m.body.innerHTML = `<form class="wpf">
+      <label class="wpf-row"><span>Nickname</span><input type="text" name="n" maxlength="60" value="${esc(cur.n || '')}" placeholder="${esc(id)}"></label>
+      <label class="wpf-row"><span>What is there</span><textarea name="t" rows="3" maxlength="600" placeholder="${esc(a ? a.s : b ? b.t : '')}">${esc(cur.t || '')}</textarea></label>
+      <label class="wpf-row"><span>Opens a page</span><select name="p"><option value="">Nothing</option>${pageOpts}</select></label>
+      <div class="row wpf-btns"><span class="grow"></span><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div>
+    </form>`;
+  const f = $('form', m.body), F = (n) => f.elements.namedItem(n);
+  $('[data-cancel]', f).onclick = () => m.close();
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const next = { n: F('n').value.trim(), t: F('t').value.trim(), p: F('p').value };
+    m.close();
+    pinQueue = pinQueue.then(async () => {
+      const now = pages.get(map.id); if (!now || !areasOf(now)) return;
+      const md2 = JSON.parse(JSON.stringify(media(now)));
+      md2.areas.items[id] = { ...(md2.areas.items[id] || {}), ...next };
+      await save({ ...now, media: md2 }, 'Saved', { stay: true });
+    }).catch(() => {});
+  };
+}
+/** The areas for mountMap (both here and in the editor's Preview). */
+function areaOpts(el, p, live) {
+  const a = areasOf(p);
+  if (!a) return null;
+  const item = (id) => (a.items || {})[id] || {};
+  return {
+    load: () => loadAreaFile(a.geo), name: (id) => item(id).n || '', close: (id) => (item(id).c ? fileUrl(item(id).c) : ''),
+    list: live ? $('.wmap-arealist', el) : null,
+    card: (id, info) => areaCard(p, id, info, live),
+    wireCard: (c, id) => {
+      $$('[data-open]', c).forEach((b) => (b.onclick = () => go(b.dataset.open)));
+      const e = $('[data-aedit]', c); if (e) e.onclick = () => editArea(p, id);
+    },
+    open: live ? mapAreas[p.id] || null : null,
+    onArea: live ? (id) => { mapAreas[p.id] = id; if (screenOn && screenFollow) screenPost({ type: 'area', map: p.id, area: id }); } : null,
+  };
+}
 /** Draws the map of a map page into its .wmap-host. `live`: the page as read (pins can be edited), not the editor's Preview. */
 function mountMapPage(el, p, { live = false } = {}) {
   const host = $('.wmap-host', el), pic = coverOf(p);
@@ -493,6 +557,7 @@ function mountMapPage(el, p, { live = false } = {}) {
     state: mapStates[p.id], onState: (st) => { mapStates[p.id] = st; },
     focus: focusPin, open: live ? reopenPin : null,
     list: live ? $('.wmap-places', el) : null,
+    areas: areaOpts(el, p, live),
     onPlace: (x, y) => editPin(p, null, x, y),
     onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
     onEditPin: (pin) => editPin(p, pin),
@@ -594,12 +659,12 @@ function screenPost(m) { const c = screenChannel(); if (c) c.postMessage(m); }
 /** A map as players see it: no hidden pins or pictures, no GM notes. */
 function forPlayers(p) {
   const m = media(p), show = (x) => !x.hide;
-  return { id: p.id, title: p.title, category: p.category, media: { pics: m.pics.filter(show), pins: m.pins.filter(show) } };
+  return { id: p.id, title: p.title, category: p.category, media: { pics: m.pics.filter(show), pins: m.pins.filter(show), ...(m.areas ? { areas: m.areas } : {}) } };
 }
 function sendScreen() {
   if (!liveMap || !screenOn) return;
   const shared = [...pages.values()].filter((q) => q.visible).map((q) => ({ id: q.id, title: q.title, category: q.category, cover: coverOf(q) }));
-  screenPost({ type: 'show', map: forPlayers(liveMap), pages: shared, view: liveView });
+  screenPost({ type: 'show', map: forPlayers(liveMap), pages: shared, view: liveView, area: mapAreas[liveMap.id] || null });
 }
 function screenButtons() {
   if (!('BroadcastChannel' in window)) return '';

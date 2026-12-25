@@ -37,8 +37,14 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   onPlace(x, y) and onMove(id, x, y) and onEditPin(pin) — used in edit mode,
  *   onEditToggle() (shows an "Edit pins" button on the map, for full screen), max (start in full screen), onMax(on),
  *   view ({cx,cy,z} to start at), onView({cx,cy,z}) (centre as fractions of the picture, zoom relative to "whole map"),
- *   onCard(pin id or null), controls (false: no buttons, for the second screen).
- * Returns { setEdit(on), focus(id), openCard(id), closeCard(), setView(v), getView(), destroy() }.
+ *   onCard(pin id or null), controls (false: no buttons, for the second screen),
+ *   areas (parts of the map that light up and open, like a city's sections and, inside them, districts):
+ *     { load() → Promise of the outlines, name(id) → the GM's name for it or '', close(id) → address of its close-up picture or '',
+ *       list (an element for buttons to the big areas), card(id, info) → HTML for its card, wireCard(el, id), onArea(id or null), open (id to start in) }.
+ *     The outlines: { size, what, top:[{id,c,w,s,d,x,y,b}], sub:[{id,s,t,d,x,y,b}], marks:[{t,x,y}] }: size: the width the outlines
+ *     are drawn in; d: outline; x,y: where its name goes; b: its box; c: colour; w, s, t: where it is, about it, its kind;
+ *     sub.s: the section it's in.
+ * Returns { setEdit(on), focus(id), openCard(id), closeCard(), setView(v), getView(), showArea(id, fly), getArea(), destroy() }.
  */
 export function mountMap(host, opts) {
   const W = Math.max(1, opts.w || 1), H = Math.max(1, opts.h || 1);
@@ -50,10 +56,12 @@ export function mountMap(host, opts) {
       <div class="wmap-view" tabindex="0" role="application" aria-label="Map. Drag to move, pinch or use + and − to zoom.">
         ${opts.low ? `<img class="wmap-img low" src="${esc(opts.low)}" alt="" draggable="false">` : ''}
         <img class="wmap-img full" src="${esc(opts.src)}" alt="" draggable="false">
+        ${opts.areas ? '<svg class="wmap-areas" aria-hidden="true"></svg>' : ''}
         <div class="wmap-pins"></div>
         <div class="wmap-card" hidden></div>
         <div class="wmap-hint" hidden></div>
       </div>
+      ${opts.areas ? '<div class="wmap-abar" hidden><button type="button" class="wmap-aback"></button><b></b></div><div class="wmap-acard" hidden></div>' : ''}
       <div class="wmap-ctl" ${opts.controls === false ? 'hidden' : ''}>
         <button type="button" data-act="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-act="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -85,11 +93,12 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0;
+  let stateTimer = 0, areas = null, flyRaf = 0;
   function apply() {
     clamp();
     const t = `translate(${tx}px, ${ty}px) scale(${s})`;
     imgs.forEach((im) => (im.style.transform = t));
+    if (areas) areas.moved(t);
     for (const el of layer.children) {
       const p = pins.find((x) => x.id === el.dataset.pin);
       if (p) el.style.transform = `translate(${tx + p.x * W * s}px, ${ty + p.y * H * s}px)`;
@@ -103,6 +112,7 @@ export function mountMap(host, opts) {
   /** Where the map is looked at, independent of the window's size: centre (0–1 across the picture) and zoom (1 = whole map). */
   function getView() { return { cx: (vw / 2 - tx) / (W * s), cy: (vh / 2 - ty) / (H * s), z: s / fit }; }
   function setView(v) {
+    stopFly();
     if (!v || !isFinite(v.cx) || !isFinite(v.cy) || !isFinite(v.z)) return;
     s = Math.max(minS(), Math.min(maxS(), fit * v.z));
     tx = vw / 2 - v.cx * W * s; ty = vh / 2 - v.cy * H * s;
@@ -114,8 +124,26 @@ export function mountMap(host, opts) {
     tx = px - ix * s; ty = py - iy * s;
     apply();
   }
-  function showAll() { s = fit; tx = (vw - W * s) / 2; ty = (vh - H * s) / 2; apply(); }
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stopFly = () => { if (flyRaf) cancelAnimationFrame(flyRaf); flyRaf = 0; };
+  /** Glides to a view: s2 the scale, cx, cy the point of the picture (in its pixels) that ends up at px, py in the window. */
+  function flyTo(s2, cx, cy, px, py, now) {
+    stopFly();
+    s2 = Math.max(minS(), Math.min(maxS(), s2));
+    if (now || calm) { s = s2; tx = px - cx * s; ty = py - cy * s; apply(); return; }
+    // The point moves in a straight line in the window while the scale changes evenly to the eye.
+    const s1 = s, x1 = tx + cx * s, y1 = ty + cy * s, t0 = performance.now(), k = Math.log(s2 / s1);
+    const step = (n) => {
+      const u = Math.min(1, (n - t0) / 520), e = 1 - Math.pow(1 - u, 3);
+      s = s1 * Math.exp(k * e); tx = x1 + (px - x1) * e - cx * s; ty = y1 + (py - y1) * e - cy * s;
+      flyRaf = u < 1 ? requestAnimationFrame(step) : 0;
+      apply();
+    };
+    flyRaf = requestAnimationFrame(step);
+  }
+  function showAll() { stopFly(); s = fit; tx = (vw - W * s) / 2; ty = (vh - H * s) / 2; apply(); }
   function centerOn(p, scale) {
+    stopFly();
     s = Math.max(minS(), Math.min(maxS(), scale || s));
     tx = vw / 2 - p.x * W * s; ty = vh / 2 - p.y * H * s;
     apply();
@@ -153,7 +181,7 @@ export function mountMap(host, opts) {
   function openCard(id) {
     const p = pins.find((x) => x.id === id);
     if (!p || !opts.card) return;
-    cardFor = id;
+    cardFor = id; root.classList.add('has-card');
     card.innerHTML = `<button type="button" class="wmap-card-x" aria-label="Close">×</button>${opts.card(p)}`;
     card.hidden = false;
     card.querySelector('.wmap-card-x').onclick = closeCard;
@@ -165,7 +193,7 @@ export function mountMap(host, opts) {
   }
   function closeCard() {
     const was = cardFor;
-    cardFor = null; card.hidden = true; card.innerHTML = '';
+    cardFor = null; root.classList.remove('has-card'); card.hidden = true; card.innerHTML = '';
     layer.querySelectorAll('.wpin.on').forEach((e) => e.classList.remove('on'));
     if (was && opts.onCard) opts.onCard(null);
   }
@@ -197,6 +225,7 @@ export function mountMap(host, opts) {
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const frac = (q) => ({ x: Math.max(0, Math.min(1, (q.x - tx) / (W * s))), y: Math.max(0, Math.min(1, (q.y - ty) / (H * s))) });
+  const areaAt = (e) => { const el = areas && !edit && e.target.closest ? e.target.closest('.wa-hit') : null; return el ? el.getAttribute('data-area') : null; };
   function startPinch() {
     const [a, b] = [...pts.values()];
     g = { type: 'pinch', d0: Math.max(10, dist(a, b)), s0: s, m0: mid(a, b), tx0: tx, ty0: ty };
@@ -204,11 +233,12 @@ export function mountMap(host, opts) {
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.target.closest('.wmap-card')) return;
+    stopFly();
     const q = at(e);
     pts.set(e.pointerId, q);
     try { view.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     const pinEl = e.target.closest('.wpin');
-    if (pts.size === 1) g = { type: pinEl && edit ? 'pin' : 'pan', pin: pinEl ? pinEl.dataset.pin : null, q0: q, tx0: tx, ty0: ty, moved: false, t0: Date.now() };
+    if (pts.size === 1) g = { type: pinEl && edit ? 'pin' : 'pan', pin: pinEl ? pinEl.dataset.pin : null, area: areaAt(e), q0: q, tx0: tx, ty0: ty, moved: false, t0: Date.now() };
     else if (pts.size === 2) startPinch();
     if (e.pointerType === 'mouse') e.preventDefault();
   });
@@ -255,18 +285,20 @@ export function mountMap(host, opts) {
     const q = done.q0;
     if (edit) { if (opts.onPlace) { const f = frac(q); if (q.x >= tx && q.y >= ty && q.x <= tx + W * s && q.y <= ty + H * s) opts.onPlace(f.x, f.y); } return; }
     if (cardFor) { closeCard(); lastTap = null; return; }
+    if (areas && done.area && done.area !== areas.current()) { areas.go(done.area); lastTap = null; return; }
     if (lastTap && Date.now() - lastTap.t < 320 && dist(lastTap.q, q) < 30) { zoomAt(q.x, q.y, s * 2); lastTap = null; return; }
     lastTap = { t: Date.now(), q };
   }
   view.addEventListener('pointerup', end);
   view.addEventListener('pointercancel', end);
   view.addEventListener('wheel', (e) => {
-    e.preventDefault();
+    e.preventDefault(); stopFly();
     const q = at(e), d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
     zoomAt(q.x, q.y, s * Math.exp(-d * 0.0016));
   }, { passive: false });
   view.addEventListener('keydown', (e) => {
     const k = e.key;
+    stopFly();
     if (k === '+' || k === '=') zoomAt(vw / 2, vh / 2, s * 1.4);
     else if (k === '-' || k === '_') zoomAt(vw / 2, vh / 2, s / 1.4);
     else if (k === '0') showAll();
@@ -274,6 +306,7 @@ export function mountMap(host, opts) {
     else if (k === 'ArrowUp') { ty += 80; apply(); } else if (k === 'ArrowDown') { ty -= 80; apply(); }
     else if (k === 'Escape' && root.classList.contains('max')) setMax(false);
     else if (k === 'Escape' && cardFor) closeCard();
+    else if (k === 'Escape' && areas && areas.current()) areas.up();
     else return;
     e.preventDefault();
   });
@@ -298,9 +331,10 @@ export function mountMap(host, opts) {
   }
   root.querySelectorAll('.wmap-ctl [data-act]').forEach((b) => (b.onclick = () => {
     const a = b.dataset.act;
+    stopFly();
     if (a === 'in') zoomAt(vw / 2, vh / 2, s * 1.5);
     else if (a === 'out') zoomAt(vw / 2, vh / 2, s / 1.5);
-    else if (a === 'fit') showAll();
+    else if (a === 'fit') { if (areas && areas.current()) areas.go(null); else showAll(); }
     else if (a === 'labels') {
       labels = !labels; root.classList.toggle('no-labels', !labels); b.setAttribute('aria-pressed', String(labels));
       try { localStorage.setItem('pf2e.map.labels', labels ? '1' : '0'); } catch (e) { /* ignore */ }
@@ -309,6 +343,130 @@ export function mountMap(host, opts) {
   }));
   const onEsc = (e) => { if (e.key === 'Escape' && root.classList.contains('max') && !document.querySelector('.modal-back')) setMax(false); };
   document.addEventListener('keydown', onEsc);
+
+  // ---- areas: a section glows under the mouse; a tap flies in and shows its districts; a tap on one of those flies closer
+  function mountAreas(geo) {
+    const NS = 'http://www.w3.org/2000/svg', svg = root.querySelector('.wmap-areas');
+    const bar = root.querySelector('.wmap-abar'), box = root.querySelector('.wmap-acard'), Z = geo.size || W, uid = 'wa' + Math.random().toString(36).slice(2, 8);
+    const el = (n, a, into) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (into) into.appendChild(e); return e; };
+    const g = (cls) => el('g', { class: cls }, svg);
+    const all = {}; let cur = null, sub = null, over = null, lastK = 0;
+    geo.top.forEach((a) => { all[a.id] = a; a.kids = []; });
+    geo.sub.forEach((a) => { all[a.id] = a; a.up = all[a.s]; if (a.up) a.up.kids.push(a); });
+    svg.setAttribute('viewBox', `0 0 ${Z} ${Z}`); svg.style.width = W + 'px'; svg.style.height = H + 'px';
+    const clip = el('path', {}, el('clipPath', { id: uid }, el('defs', {}, svg)));
+    const near = el('g', { class: 'wa-near', 'clip-path': `url(#${uid})` }, svg);
+    const veil = el('path', { class: 'wa-veil', 'fill-rule': 'evenodd' }, svg);
+    const lines = g('wa-lines'), subLines = g('wa-lines sub'), chosen = g('wa-glow chosen'), hover = g('wa-glow hover');
+    const hits = g('wa-hits'), subHits = g('wa-hits'), names = g('wa-names'), subNames = g('wa-names sub'), marks = g('wa-names marks');
+    const nick = (a) => (opts.areas.name ? opts.areas.name(a.id) : '') || '';
+    const colour = (a) => (a.up || a).c || '#7df4ff';
+    function name(a, into) {
+      const n = nick(a), t = el('text', { x: a.x, y: a.y }, into);
+      if (!n) { t.textContent = a.id; return; }
+      el('tspan', { x: a.x, dy: '-.1em' }, t).textContent = n;
+      el('tspan', { x: a.x, dy: '1.35em', class: 'wa-code' }, t).textContent = a.id;
+    }
+    function glow(into, a) {
+      into.textContent = '';
+      if (!a) return;
+      into.style.setProperty('--n', colour(a));
+      ['g1', 'g2', 'g3', 'g4'].forEach((k) => el('path', { class: k, d: a.d }, into));
+    }
+    const dim = (a, v) => { if (a) veil.setAttribute('d', `M0 0H${Z}V${Z}H0Z${a.d}`); veil.style.fillOpacity = a ? v : 0; };
+    geo.top.forEach((a) => { el('path', { d: a.d }, lines); el('path', { class: 'wa-hit', d: a.d, 'data-area': a.id }, hits); name(a, names); });
+    (geo.marks || []).forEach((m) => { el('text', { x: m.x, y: m.y }, marks).textContent = m.t; });
+    function draw() {
+      const a = sub || cur;
+      root.classList.toggle('in-area', !!cur);
+      [subLines, subHits, subNames, near].forEach((x) => { x.textContent = ''; });
+      hover.textContent = ''; over = null;
+      if (cur) cur.kids.forEach((k) => { el('path', { d: k.d }, subLines); el('path', { class: 'wa-hit', d: k.d, 'data-area': k.id }, subHits); name(k, subNames); });
+      glow(chosen, a); chosen.classList.toggle('close', !!sub);
+      dim(a, sub ? 0.72 : 0.62);
+      if (sub) {
+        const src = opts.areas.close ? opts.areas.close(sub.id) : '';
+        if (src) {
+          const [x0, y0, x1, y1] = sub.b;
+          clip.setAttribute('d', sub.d); near.classList.remove('on');
+          const im = el('image', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, preserveAspectRatio: 'none' }, near);
+          im.addEventListener('load', () => near.classList.add('on')); im.setAttribute('href', src);
+        }
+      }
+      bar.hidden = !a;
+      if (a) {
+        bar.querySelector('button').textContent = '‹ ' + (sub ? nick(cur) || (geo.what || 'Section') + ' ' + cur.id : 'Whole map');
+        bar.querySelector('b').textContent = nick(a) || (sub ? a.id : (geo.what || 'Section') + ' ' + a.id);
+      }
+      info(a);
+      lastK = 0;
+    }
+    function info(a) {
+      const shown = a || over;
+      root.classList.toggle('has-area', !!a);
+      box.hidden = !shown || !opts.areas.card;
+      if (box.hidden) { box.innerHTML = ''; return; }
+      const top = !shown.up;
+      box.style.setProperty('--n', colour(shown));
+      box.innerHTML = opts.areas.card(shown.id, { what: geo.what || 'Section', kind: top ? `${shown.w}${shown.kids.length ? ` · ${shown.kids.length} districts` : ''}` : `${geo.what || 'Section'} ${shown.s}`, text: top ? shown.s : shown.t, open: shown === (sub || cur) });
+      if (shown === (sub || cur) && opts.areas.wireCard) opts.areas.wireCard(box, shown.id);
+    }
+    function frame(now) {
+      const a = sub || cur;
+      if (!a) { flyTo(fit, W / 2, H / 2, vw / 2, vh / 2, now); return; }
+      const [x0, y0, x1, y1] = a.b, k = W / Z, low = vw < 560, top = 56, foot = low ? Math.min(vh * 0.4, (box.offsetHeight || 0) + 16) : 14, side = low ? 10 : 24;
+      const s2 = Math.min((vw - side * 2) / ((x1 - x0) * k), Math.max(80, vh - top - foot) / ((y1 - y0) * k));
+      flyTo(s2, (x0 + x1) / 2 * k, (y0 + y1) / 2 * k, vw / 2, top + (vh - top - foot) / 2, now);
+    }
+    /** Goes into an area (null: back to the whole map). now: without gliding; stay: leave the view where it is. */
+    function go(id, now, stay) {
+      const a = id && all[id] ? all[id] : null;
+      if (cardFor) closeCard();
+      sub = a && a.up ? a : null; cur = a ? a.up || a : null;
+      draw();
+      if (!stay) frame(now); else apply();
+      if (opts.areas.onArea) opts.areas.onArea(a ? a.id : null);
+    }
+    const list = opts.areas.list;
+    if (list) {
+      list.innerHTML = `<h3 class="wm-title">${esc(geo.what || 'Section')}s <span class="n">${geo.top.length}</span></h3><div class="wal">${geo.top.map((a) => `<button type="button" class="wal-item" data-goarea="${esc(a.id)}" style="--n:${esc(a.c)}"><b>${esc(a.id)}</b><span>${esc(nick(a) || a.w)}</span></button>`).join('')}</div>`;
+      list.querySelectorAll('[data-goarea]').forEach((b) => (b.onclick = () => { host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go(b.dataset.goarea); }));
+    }
+    const current = () => { const a = sub || cur; return a ? a.id : null; };
+    const up = () => go(sub ? cur.id : null);
+    bar.querySelector('button').onclick = up;
+    // The mouse only: a finger's tap goes straight in.
+    svg.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || edit || pts.size) return;
+      const id = areaAt(e), a = id && id !== current() ? all[id] : null;
+      if (a === over) return;
+      over = a; glow(hover, a);
+      if (!cur) { dim(a, 0.42); info(null); }
+    });
+    svg.addEventListener('pointerleave', () => { if (!over) return; over = null; hover.textContent = ''; if (!cur) { dim(null); info(null); } });
+    return {
+      go, up, current, frame,
+      moved(t) {
+        svg.style.transform = t;
+        const k = Z / (W * s);
+        if (Math.abs(k / (lastK || 1e9) - 1) > 0.02) {
+          lastK = k; svg.style.setProperty('--k', k);
+          names.style.fontSize = (vw < 560 ? 22 : 32) * k + 'px'; subNames.style.fontSize = (vw < 560 ? 12 : 14) * k + 'px'; marks.style.fontSize = (vw < 560 ? 10.5 : 13) * k + 'px';
+        }
+        if (cur && !flyRaf && s < fit * 0.98) { cur = sub = null; draw(); if (opts.areas.onArea) opts.areas.onArea(null); }
+      },
+    };
+  }
+  let gone = false, areaWanted = opts.areas ? opts.areas.open || null : null;
+  function loadAreas() {
+    if (!opts.areas) return;
+    opts.areas.load().then((geo) => {
+      if (gone || !geo || !Array.isArray(geo.top)) return;
+      areas = mountAreas(geo);
+      apply();
+      if (areaWanted) areas.go(areaWanted, true, true);
+    }).catch(() => { /* the map still works without them */ });
+  }
 
   // ---- size
   let ro = null;
@@ -324,6 +482,7 @@ export function mountMap(host, opts) {
       if (opts.focus) focus(opts.focus); else if (opts.open) openCard(opts.open);
       return;
     }
+    if (flyRaf) { stopFly(); if (areas) return areas.go(areas.current(), true); }
     if (wasFit) return showAll();
     tx = vw / 2 - cx * s; ty = vh / 2 - cy * s; apply();
   }
@@ -336,6 +495,8 @@ export function mountMap(host, opts) {
       if (edit) closeCard();
     },
     focus, openCard, closeCard, setView, getView,
+    showArea(id, fly = true) { if (areas) { if (areas.current() !== (id || null)) areas.go(id || null, false, !fly); } else areaWanted = id || null; },
+    getArea: () => (areas ? areas.current() : areaWanted),
     destroy() {
       // Out of full screen without telling the page (it is being drawn again, maybe still in full screen).
       if (root.classList.contains('max')) { const cb = opts.onMax; opts.onMax = null; setMax(false); opts.onMax = cb; }
@@ -344,6 +505,7 @@ export function mountMap(host, opts) {
       document.documentElement.classList.remove('wmap-max-open');
       clearTimeout(stateTimer);
       if (viewRaf) cancelAnimationFrame(viewRaf);
+      stopFly(); gone = true; if (opts.areas) opts.areas.onArea = null;
       opts.onView = null; opts.onCard = null;
     },
   };
@@ -351,5 +513,6 @@ export function mountMap(host, opts) {
   if (opts.max) setMax(true);
   if (window.ResizeObserver) { ro = new ResizeObserver(() => resized()); ro.observe(view); } else { window.addEventListener('resize', resized); }
   resized();
+  loadAreas();
   return api;
 }

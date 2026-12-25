@@ -2022,7 +2022,51 @@ span.wat { cursor: default; }
 .wpf-ico { width: 32px; height: 32px; }
 .wpf-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .wpf-btns { gap: 8px; }
+/* areas of a map: sections of a city that glow and open, and the districts in them (--n: the area's neon colour, --k: map units per pixel) */
+.wmap-areas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; pointer-events: none; --k: 1; }
+.wmap-areas path { stroke-linejoin: round; fill: none; }
+.wmap-areas .wa-hit { pointer-events: all; cursor: pointer; }
+.wmap.editing .wa-hit { pointer-events: none; }
+.wmap.dragging .wa-hit { cursor: grabbing; }
+.wa-lines path { stroke: #fff4d6; stroke-opacity: .6; stroke-width: calc(1.4px * var(--k)); }
+.wa-lines.sub path { stroke-opacity: .38; stroke-width: calc(1px * var(--k)); }
+.wmap-areas .wa-veil { fill: #05070d; fill-opacity: 0; transition: fill-opacity .25s ease; }
+.wa-near { opacity: 0; transition: opacity .4s ease; }
+.wa-near.on { opacity: 1; }
+.wa-glow path { stroke: var(--n); }
+.wa-glow .g1 { stroke-width: calc(26px * var(--k)); stroke-opacity: .14; }
+.wa-glow.hover .g1 { fill: var(--n); fill-opacity: .13; }
+.wa-glow .g2 { stroke-width: calc(14px * var(--k)); stroke-opacity: .28; }
+.wa-glow .g3 { stroke-width: calc(7px * var(--k)); stroke-opacity: .7; }
+.wa-glow .g4 { stroke: #fff; stroke-width: calc(2px * var(--k)); stroke-opacity: .95; }
+.wa-names { font-weight: 700; text-anchor: middle; }
+.wa-names text { fill: #fff0c8; stroke: #070910; stroke-opacity: .85; stroke-width: .2em; stroke-linejoin: round; paint-order: stroke; dominant-baseline: central; transition: opacity .25s ease; }
+.wa-names.sub text, .wa-names.marks text { fill: #fff; stroke-width: .3em; }
+.wa-code { font-size: .68em; fill: #c9d3df; }
+.wmap.in-area .wa-names:not(.sub):not(.marks) text { opacity: 0; }
+.wmap.no-labels .wa-names { display: none; }
+.wmap-abar { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 70px); display: flex; align-items: center; }
+.wmap-abar[hidden] { display: none; }
+.wmap-abar button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(12, 16, 22, .85); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.wmap-abar button:hover { background: rgba(12, 16, 22, .97); }
+.wmap-abar b { margin-left: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(12, 16, 22, .85); color: #fff; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wmap-acard { position: absolute; left: 10px; bottom: 10px; width: 300px; max-width: calc(100% - 20px); max-height: 45%; overflow: auto; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); display: grid; gap: 8px; }
+.wmap-acard[hidden], .wmap.has-card .wmap-acard, .wmap.editing .wmap-acard, .wmap.editing .wmap-abar { display: none; }
+.wmap:not(.has-area) .wmap-acard { pointer-events: none; }
+.wac-head { display: grid; gap: 1px; padding-left: 10px; border-left: 3px solid var(--n); }
+.wac-head b { font-size: 17px; }
+.wmap-arealist { margin-top: 14px; }
+.wmap-arealist:empty { display: none; }
+.wal { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.wal-item { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2, transparent); color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.wal-item b { flex: none; width: 26px; font-size: 17px; }
+.wal-item:hover { border-color: var(--n); box-shadow: 0 0 0 1px var(--n); }
+.wmap.max .wmap-abar { left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
+@media (max-width: 560px) { .wmap-acard { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; } }
 /* the 2nd screen: the map alone, players' view */
+.mscreen-map .wmap-acard { left: auto; right: 18px; bottom: 16px; width: 380px; font-size: 16px; }
+.mscreen-map .wmap-abar button { display: none; }
+.mscreen-map .wac-head b { font-size: 24px; }
 .wmap-follow { display: inline-flex; align-items: center; gap: 6px; }
 .wmap-follow[hidden] { display: none; }
 .mscreen-body { margin: 0; background: #07090d; overflow: hidden; }

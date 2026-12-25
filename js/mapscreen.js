@@ -13,7 +13,7 @@ const partyId = q.get('party');
 let mapId = q.get('map');
 let page = null;            // the map shown, already cut down to what players see
 let pages = new Map();      // id → { id, title, category, cover } of pages players can see (for pin names and cards)
-let ctl = null, view = null, cardPin = null, lastPush = 0;
+let ctl = null, view = null, cardPin = null, area = null, lastPush = 0;
 let nextView;               // for the next drawing: a view, null for the whole map, undefined to stay where it is
 const $ = (s) => document.querySelector(s);
 
@@ -21,7 +21,7 @@ const $ = (s) => document.querySelector(s);
 function forPlayers(p) {
   const m = p.media || {};
   const show = (x) => !x.hide;
-  return { id: p.id, title: p.title, category: p.category, media: { pics: (m.pics || []).filter(show), pins: (m.pins || []).filter(show) } };
+  return { id: p.id, title: p.title, category: p.category, media: { pics: (m.pics || []).filter(show), pins: (m.pins || []).filter(show), ...(m.areas && m.areas.geo ? { areas: m.areas } : {}) } };
 }
 const coverOf = (p) => (p && p.media && p.media.pics && p.media.pics[0]) || p.cover || null;
 function pinName(pin) {
@@ -43,6 +43,19 @@ function card(pin) {
     ${groups.map(([label, list]) => `<div class="wmc-att"><div class="wmc-att-h">${esc(label)}</div><div class="wmc-att-list">${list.map((q) => `<span class="wat">${q.cover ? `<img src="${fileUrl(q.cover.t || q.cover.id)}" alt="">` : ''}<span class="wat-t">${esc(q.title)}</span></span>`).join('')}</div></div>`).join('')}`;
 }
 
+/** The map's areas (a city's sections and districts), if it has any: names and texts, no links and no buttons. */
+function areaOpts(pic) {
+  const a = page.media && page.media.areas;
+  if (!a || a.pic !== pic.id) return null;
+  const item = (id) => (a.items || {})[id] || {};
+  return {
+    load: () => fetch(fileUrl(a.geo), { credentials: 'same-origin' }).then((r) => r.json()),
+    name: (id) => item(id).n || '', close: (id) => (item(id).c ? fileUrl(item(id).c) : ''),
+    card: (id, info) => { const x = item(id), code = id.includes('-') ? id : info.what + ' ' + id;
+      return `<div class="wac-head"><b>${esc(x.n || code)}</b><span class="muted tiny">${esc([x.n ? code : '', info.kind].filter(Boolean).join(' · '))}</span></div>${x.t || info.text ? `<div class="wmc-note">${esc(x.t || info.text).replace(/\n/g, '<br>')}</div>` : ''}`; },
+    open: area, onArea: (id) => { area = id; },
+  };
+}
 function draw() {
   const host = $('.mscreen-map'), msg = $('.mscreen-msg'), title = $('.mscreen-title');
   const pic = page && coverOf(page);
@@ -60,7 +73,7 @@ function draw() {
   document.title = page.title + ' — 2nd screen';
   ctl = mountMap(host, {
     src: fileUrl(pic.id), low: pic.t ? fileUrl(pic.t) : '', w: pic.w, h: pic.h, pins: page.media.pins,
-    label: pinName, card, controls: false, view,
+    label: pinName, card, controls: false, view, areas: areaOpts(pic),
   });
   if (cardPin) ctl.openCard(cardPin);
 }
@@ -72,6 +85,7 @@ function show(m) {
   if (m.pages) pages = new Map(m.pages.map((x) => [x.id, x]));
   mapId = page.id;
   if (changed) cardPin = null;
+  if (m.area !== undefined) area = m.area; else if (changed) area = null;
   nextView = m.view || (changed ? null : undefined);
   draw();
 }
@@ -102,6 +116,7 @@ if (ch) {
     // "Close 2nd screen" on the World page. A window the browser won't let a page close (opened by hand) says so.
     else if (m.type === 'close') { try { window.close(); } catch (e) { /* ignore */ } setTimeout(() => ch.postMessage({ type: 'cantclose' }), 400); }
     else if (m.type === 'view' && page && m.map === page.id) { lastPush = Date.now(); view = m.view; if (ctl) ctl.setView(m.view); }
+    else if (m.type === 'area' && page && m.map === page.id) { lastPush = Date.now(); if (ctl) ctl.showArea(m.area, false); area = m.area; }
     else if (m.type === 'card' && page && m.map === page.id) {
       cardPin = m.pin || null;
       if (ctl) { if (cardPin) ctl.openCard(cardPin); else ctl.closeCard(); }

@@ -365,13 +365,17 @@ function worldPage(int $partyId, string $id): ?array {
  *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,pages,hide}]
  *  (x and y from 0 to 1 across the picture; page and map: the World page or other map the pin opens; pages: pages attached
  *  to the pin, such as the people and events of a city) and main
- *  (the map shown when the World opens). */
+ *  (the map shown when the World opens). A map can also have areas (parts of it that light up and open, like a city's
+ *  sections and districts): {geo, pic, items:{"K-9":{n,t,p,c}}}. geo: the file with their outlines; pic: the map picture they
+ *  were drawn for; n, t, p: the GM's name, text and World page for an area; c: its close-up picture. Areas are put on a map
+ *  from outside the app; in the app the GM only changes n, t and p. */
 function worldMedia(?string $json): array {
     $m = $json ? json_decode($json, true) : null;
     $list = fn($k) => is_array($m[$k] ?? null) ? array_values($m[$k]) : [];
     $o = ['pics' => $list('pics'), 'docs' => $list('docs')];
     if ($list('pins')) $o['pins'] = $list('pins');
     if (!empty($m['main'])) $o['main'] = true;
+    if (is_array($m['areas'] ?? null) && !empty($m['areas']['geo'])) $o['areas'] = $m['areas'];
     return $o;
 }
 /** What players may see of a page's pictures, documents and pins: everything but what the GM hid. */
@@ -381,6 +385,8 @@ function worldMediaFor(array $m, bool $gm): array {
     $o = ['pics' => array_values(array_filter($m['pics'], $show)), 'docs' => array_values(array_filter($m['docs'], $show))];
     if (!empty($m['pins'])) $o['pins'] = array_values(array_filter($m['pins'], $show));
     if (!empty($m['main'])) $o['main'] = true;
+    // Outlines and close-ups belong to the map picture: without it, there are none.
+    if (!empty($m['areas']) && in_array($m['areas']['pic'] ?? '', array_column($o['pics'], 'id'), true)) $o['areas'] = $m['areas'];
     return $o;
 }
 /** Ids of the files a page's pictures and documents use. */
@@ -388,7 +394,26 @@ function worldMediaIds(array $m): array {
     $ids = [];
     foreach ($m['pics'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['t'] ?? ''; }
     foreach ($m['docs'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['thumb'] ?? ''; }
+    if (!empty($m['areas'])) { $ids[] = $m['areas']['geo'] ?? ''; foreach ((array)($m['areas']['items'] ?? []) as $x) $ids[] = $x['c'] ?? ''; }
     return array_values(array_filter($ids));
+}
+/** A map's areas after an edit: what is stored, with the GM's names, texts and pages from the app. Nothing sent: as stored. */
+function worldAreasIn($in, ?array $was): ?array {
+    if (!$was) return null;
+    $items = is_array($in) && is_array($in['items'] ?? null) ? $in['items'] : null;
+    if ($items === null) return $was;
+    foreach (($was['items'] ?? []) as $k => $x) {
+        $new = is_array($items[$k] ?? null) ? $items[$k] : [];
+        $keep = isset($x['c']) ? ['c' => $x['c']] : [];
+        $n = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($new['n'] ?? ''))), 0, 60);
+        $t = mb_substr(trim(str_replace("\r", '', (string)($new['t'] ?? ''))), 0, 600);
+        $pg = is_string($new['p'] ?? null) && preg_match('/^[A-Za-z0-9_-]{6,40}$/', $new['p']) ? $new['p'] : '';
+        if ($n !== '') $keep['n'] = $n;
+        if ($t !== '') $keep['t'] = $t;
+        if ($pg !== '') $keep['p'] = $pg;
+        $was['items'][$k] = $keep ?: new stdClass(); // {} rather than [] in the JSON
+    }
+    return $was;
 }
 /** Checks pictures and documents sent by the editor: only files uploaded to this page, at most 80 pictures and 40 documents. */
 function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
@@ -448,7 +473,7 @@ function worldPageOut(array $w, bool $gm): array {
     return $o;
 }
 function worldFilePath(int $partyId, array $f): string {
-    return worldDir($partyId) . '/' . $f['id'] . (($f['kind'] ?? 'img') === 'pdf' ? '.pdf' : '.jpg');
+    return worldDir($partyId) . '/' . $f['id'] . (['pdf' => '.pdf', 'areas' => '.json'][$f['kind'] ?? 'img'] ?? '.jpg');
 }
 /** Deletes files of a page (all of them, or those its text, GM notes, pictures and documents no longer use). */
 function worldDropFiles(int $partyId, string $pageId, ?string $keepIn = null): void {
@@ -1023,6 +1048,8 @@ switch ("$method $route") {
         $media = null;
         if (isset($b['media']) && is_array($b['media'])) {
             $media = worldMediaIn($b['media'], (int)$p['id'], $id, $gm);
+            $areas = $old ? worldAreasIn($gm ? ($b['media']['areas'] ?? null) : null, worldMedia($old['media'] ?? null)['areas'] ?? null) : null;
+            if ($areas) $media['areas'] = $areas;
             if (!$gm && $old) {
                 $was = worldMedia($old['media'] ?? null);
                 foreach (['pics', 'docs'] as $k) foreach ($was[$k] as $x) if (!empty($x['hide'])) $media[$k][] = $x;
@@ -1183,7 +1210,8 @@ switch ("$method $route") {
             $fn = preg_replace('/[^A-Za-z0-9 ._()-]+/', '', (string)$f['name']) ?: 'document';
             header('Content-Type: application/pdf');
             header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . '; filename="' . $fn . '.pdf"; filename*=UTF-8\'\'' . rawurlencode($f['name'] ?: 'document') . '.pdf');
-        } else header('Content-Type: image/jpeg');
+        } elseif (($f['kind'] ?? 'img') === 'areas') header('Content-Type: application/json; charset=utf-8');
+        else header('Content-Type: image/jpeg');
         header('Cache-Control: private, max-age=31536000, immutable');
         header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Content-Length: ' . filesize($path));
