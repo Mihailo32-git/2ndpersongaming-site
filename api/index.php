@@ -330,7 +330,8 @@ function partyOut(array $p): array {
 
 // ------------------------------------------------------------------ World
 const WORLD_CATS = ['map', 'npc', 'place', 'event', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, event, lore, organization, session, other files, notes
-const WORLD_PIN_TYPES = ['landmark', 'location', 'city', 'event', 'person'];
+const WORLD_PIN_TYPES = ['landmark', 'location', 'city', 'event', 'person',
+    'club', 'casino', 'food', 'market', 'home', 'hotel', 'church', 'fight', 'clinic', 'crime', 'work', 'transport']; // the second row: maps with areas (a city)
 // The first set of pin types, turned into the nearest current one when a map is saved.
 const WORLD_PIN_OLD = ['town' => 'city', 'dungeon' => 'location', 'danger' => 'event', 'quest' => 'event', 'shop' => 'location', 'camp' => 'location', 'map' => 'location', 'other' => 'location'];
 const WORLD_MAP_MAX = 25 * 1024 * 1024; // one map picture

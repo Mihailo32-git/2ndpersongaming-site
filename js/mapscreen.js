@@ -3,7 +3,7 @@
 // pin's card is open. Opened on its own (or with the World page closed) it loads the map from the server and checks
 // for changes now and then.
 import { api, LoggedOutError } from './store.js';
-import { mountMap, pinType, pinIcon } from './worldmap.js';
+import { mountMap, pinType, pinIcon, pointHtml } from './worldmap.js';
 
 const API = window.PF2E_API_URL || 'api/index.php';
 const fileUrl = (id) => `${API}?r=world_file&id=${id}`;
@@ -36,9 +36,10 @@ function card(pin) {
   const pic = linked && linked.cover;
   const att = (pin.pages || []).filter((id) => id !== pin.page).map((id) => pages.get(id)).filter(Boolean);
   const groups = CATS.map(([id, label]) => [label, att.filter((q) => q.category === id).sort((a, b) => a.title.localeCompare(b.title))]).filter((g) => g[1].length);
-  return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
+  const head = areaOpts(coverOf(page) || {}) ? pointHtml(pin, pinName(pin)) : `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}</div></div></div>
-    ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}`;
+  return `${head}
     ${pic ? `<img class="mscreen-cover" src="${fileUrl(pic.id)}" alt="">` : ''}
     ${groups.map(([label, list]) => `<div class="wmc-att"><div class="wmc-att-h">${esc(label)}</div><div class="wmc-att-list">${list.map((q) => `<span class="wat">${q.cover ? `<img src="${fileUrl(q.cover.t || q.cover.id)}" alt="">` : ''}<span class="wat-t">${esc(q.title)}</span></span>`).join('')}</div></div>`).join('')}`;
 }
@@ -73,7 +74,7 @@ function draw() {
   document.title = page.title + ' — 2nd screen';
   ctl = mountMap(host, {
     src: fileUrl(pic.id), low: pic.t ? fileUrl(pic.t) : '', w: pic.w, h: pic.h, pins: page.media.pins,
-    label: pinName, card, controls: false, view, areas: areaOpts(pic),
+    label: pinName, card, controls: false, view, areas: areaOpts(pic), hud: !!areaOpts(pic),
   });
   if (cardPin) ctl.openCard(cardPin);
 }

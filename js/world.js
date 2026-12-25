@@ -10,7 +10,7 @@ import { modal, toast, confirmBox, esc } from './ui.js';
 import { uid } from './util.js';
 import { pickImage } from './portrait.js';
 import { pdfFacts, openPdf, formatBytes } from './pdfview.js';
-import { mountMap, PIN_TYPES, pinType, pinIcon } from './worldmap.js';
+import { mountMap, PIN_TYPES, POINT_TYPES, pinType, pinIcon, pointHtml } from './worldmap.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
 (async () => {
@@ -378,6 +378,7 @@ function onMaps(id) {
     if (m.category !== 'map' || m.id === id) continue;
     const pin = media(m).pins.find((x) => x.page === id || x.map === id) || media(m).pins.find((x) => (x.pages || []).includes(id));
     if (pin) out.push({ map: m, pin });
+    else { const a = areasOf(m), k = a && Object.keys(a.items || {}).find((x) => a.items[x].p === id); if (k) out.push({ map: m, area: k, name: a.items[k].n || k }); }
   }
   return out.sort((a, b) => byTitle(a.map, b.map));
 }
@@ -387,7 +388,7 @@ function onMapHtml(p, canAttach = false) {
   const attach = canAttach && !p.isNew && p.category !== 'map' && pinMaps().length && !offline ? `<button type="button" class="wp-onmap-a wp-attach" data-attach>${pinIcon('other')}<span>${list.length ? 'Attach to another pin' : 'Attach to a pin'}</span></button>` : '';
   if (!list.length && !attach) return '';
   return `<div class="wp-onmap">${list.length ? `<span class="muted small">${p.category === 'map' ? 'Part of' : 'On the map'}</span>` : ''}
-    ${list.map(({ map, pin }) => `<a class="wp-onmap-a" href="#p=${esc(map.id)}&pin=${esc(pin.id)}">${pinIcon('map')}<span>${esc(map.title)}${pin.page !== p.id && pin.map !== p.id ? ' · ' + esc(pinName(pin)) : ''}</span></a>`).join('')}${attach}</div>`;
+    ${list.map(({ map, pin, area, name }) => area ? `<a class="wp-onmap-a" href="#p=${esc(map.id)}" data-inarea="${esc(map.id)}|${esc(area)}">${pinIcon('map')}<span>${esc(map.title)} · ${esc(name)}</span></a>` : `<a class="wp-onmap-a" href="#p=${esc(map.id)}&pin=${esc(pin.id)}">${pinIcon('map')}<span>${esc(map.title)}${pin.page !== p.id && pin.map !== p.id ? ' · ' + esc(pinName(pin)) : ''}</span></a>`).join('')}${attach}</div>`;
 }
 /** The GM's maps that have pins (pages can be attached to those pins). */
 const pinMaps = () => (isGm() ? [...pages.values()].filter((m) => m.category === 'map' && canHide(m) && media(m).pins.length).sort(byTitle) : []);
@@ -465,9 +466,10 @@ function pinCard(map, pin) {
       ${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon(isMap ? 'map' : 'page')}</span>`}
       <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">${isMap ? 'Open the map' : 'Read the page'}</span></span><span class="wmc-go">›</span></button>`;
   };
-  return `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
+  const head = areasOf(map) ? pointHtml(pin, pinName(pin), pin.hide) : `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}${pin.hide ? ' · <span class="wl-hidden">Hidden from players</span>' : ''}</div></div></div>
-    ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}`;
+  return `${head}
     ${link(pin.page, false)}${link(pin.map, true)}
     ${groupByCat(attachedOf(pin)).map((g) => `<div class="wmc-att"><div class="wmc-att-h">${esc(g.cat.label)}</div><div class="wmc-att-list">${g.items.map((q) => attRow(q, 'button')).join('')}</div></div>`).join('')}
     ${canHide(map) && !offline ? `<div class="wmc-gm"><button type="button" class="btn small" data-pedit>Edit</button>
@@ -476,6 +478,7 @@ function pinCard(map, pin) {
 // A map's areas (a city's sections and districts): outlines in a file of their own, names and texts from the GM.
 const areaFiles = new Map(); // outline file → Promise of its content
 const mapAreas = {};         // map id → the area looked at, to come back to after the page is drawn again
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-inarea]'); if (a) { const [m, k] = a.dataset.inarea.split('|'); mapAreas[m] = k; } });
 const areasOf = (p) => { const a = media(p).areas, pic = coverOf(p); return a && pic && a.pic === pic.id ? a : null; };
 function loadAreaFile(id) {
   if (!areaFiles.has(id)) areaFiles.set(id, fetch(fileUrl(id), { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('areas: ' + r.status); return r.json(); }).catch((e) => { areaFiles.delete(id); throw e; }));
@@ -486,23 +489,23 @@ function areaCard(p, id, info, live) {
   const pic = q && coverOf(q);
   return `<div class="wac-head"><b>${esc(name)}</b><span class="muted tiny">${esc([x.n ? (id.includes('-') ? id : info.what + ' ' + id) : '', info.kind].filter(Boolean).join(' · '))}</span></div>
     ${x.t || info.text ? `<div class="wmc-note">${esc(x.t || info.text).replace(/\n/g, '<br>')}</div>` : ''}
-    ${info.open && q ? `<button type="button" class="wmc-link" data-open="${esc(q.id)}">${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon('page')}</span>`}
-      <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">Read the page</span></span><span class="wmc-go">›</span></button>` : ''}
+    ${info.open && q ? `<button type="button" class="wmc-link" data-open="${esc(q.id)}">${pic ? `<img src="${fileUrl(pic.t || pic.id)}" alt="" loading="lazy">` : `<span class="wmc-noimg">${pinIcon(q.category === 'map' ? 'map' : 'page')}</span>`}
+      <span class="wmc-lt"><b>${esc(q.title)}</b><span class="muted tiny">${q.category === 'map' ? 'Open the map' : 'Read the page'}</span></span><span class="wmc-go">›</span></button>` : ''}
     ${info.open && live && canHide(p) && !offline ? '<div class="wmc-gm"><button type="button" class="btn small" data-aedit>Edit</button></div>' : ''}`;
 }
-/** The GM's window for an area: its nickname, a few words about it, and the page it opens. */
+/** The GM's window for an area: its nickname, a few words about it, and the page or map it opens. */
 async function editArea(map, id) {
   let geo; try { geo = await loadAreaFile(areasOf(map).geo); } catch (e) { toast('The map’s areas could not be loaded. Check the connection.', 'error'); return; }
   const a = geo.top.find((q) => q.id === id), b = geo.sub.find((q) => q.id === id), cur = (areasOf(map).items || {})[id] || {};
-  const pageOpts = CATS.filter((c) => c.id !== 'map').map((c) => {
-    const list = [...pages.values()].filter((q) => q.category === c.id).sort(byTitle);
+  const pageOpts = CATS.map((c) => {
+    const list = [...pages.values()].filter((q) => q.category === c.id && q.id !== map.id).sort(byTitle);
     return list.length ? `<optgroup label="${esc(c.label)}">${list.map((q) => `<option value="${esc(q.id)}" ${q.id === cur.p ? 'selected' : ''}>${esc(q.title)}${!q.visible ? ' (hidden)' : ''}</option>`).join('')}</optgroup>` : '';
   }).join('');
   const m = modal((a ? (geo.what || 'Section') + ' ' : '') + id, { cls: 'wpin-modal' });
   m.body.innerHTML = `<form class="wpf">
       <label class="wpf-row"><span>Nickname</span><input type="text" name="n" maxlength="60" value="${esc(cur.n || '')}" placeholder="${esc(id)}"></label>
       <label class="wpf-row"><span>What is there</span><textarea name="t" rows="3" maxlength="600" placeholder="${esc(a ? a.s : b ? b.t : '')}">${esc(cur.t || '')}</textarea></label>
-      <label class="wpf-row"><span>Opens a page</span><select name="p"><option value="">Nothing</option>${pageOpts}</select></label>
+      <label class="wpf-row"><span>Opens a page or a map</span><select name="p"><option value="">Nothing</option>${pageOpts}</select></label>
       <div class="row wpf-btns"><span class="grow"></span><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div>
     </form>`;
   const f = $('form', m.body), F = (n) => f.elements.namedItem(n);
@@ -545,7 +548,7 @@ function mountMapPage(el, p, { live = false } = {}) {
   if (focusPin) history.replaceState('', '', '#p=' + p.id); // centred once, not again on every redraw
   const ctl = mountMap(host, {
     src: fileUrl(pic.id), low: pic.t ? fileUrl(pic.t) : '', w: pic.w, h: pic.h, pins: m.pins,
-    label: pinName,
+    label: pinName, hud: !!areasOf(p),
     card: (pin) => pinCard(p, pin),
     wireCard: (c, pin) => {
       $$('[data-open]', c).forEach((b) => (b.onclick = () => go(b.dataset.open)));
@@ -786,13 +789,13 @@ function editPin(map, pin, x, y) {
   m.body.innerHTML = `<form class="wpf">
       <label class="wpf-row"><span>Name</span><input type="text" name="label" maxlength="80" value="${esc(cur.label)}" placeholder="Or leave empty to use the page’s title"></label>
       <label class="wpf-row"><span>Type</span><span class="wpf-kind"><span class="wpf-ico" style="--c:${pinType(cur).color}">${pinIcon(cur.type)}</span>
-        <select name="type">${PIN_TYPES.map((t) => `<option value="${t.id}" ${t.id === cur.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></span></label>
+        <select name="type">${(areasOf(map) ? POINT_TYPES.concat(cur.type === 'city' ? PIN_TYPES.filter((t) => t.id === 'city') : []) : PIN_TYPES).map((t) => `<option value="${t.id}" ${t.id === cur.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></span></label>
       <label class="wpf-row"><span>Opens a page</span><select name="page"><option value="">Nothing</option>${pageOpts}</select></label>
       ${maps.length ? `<label class="wpf-row"><span>Opens a map</span><select name="map"><option value="">Nothing</option>${maps.map((q) => opt(q, cur.map)).join('')}</select></label>` : ''}
       <div class="wpf-row"><span>Attached pages</span><div class="wpf-att"></div>
         <select name="attach" aria-label="Attach a page"></select>
         <span class="muted tiny">People, events and other pages shown on the pin and on the page it opens.</span></div>
-      <label class="wpf-row"><span>Note</span><textarea name="note" rows="3" maxlength="600" placeholder="A line or two shown on the pin">${esc(cur.note)}</textarea></label>
+      <label class="wpf-row"><span>Note</span><textarea name="note" rows="3" maxlength="600" placeholder="${areasOf(map) ? 'A line or two, then short facts on lines of their own:\nOpen: all night\nDoor: two guards' : 'A line or two shown on the pin'}">${esc(cur.note)}</textarea></label>
       <label class="wpf-check"><input type="checkbox" name="hide" ${cur.hide ? 'checked' : ''}> Hidden from players</label>
       <div class="row wpf-btns">${isNewPin ? '' : '<button type="button" class="btn ghost danger-text" data-del>Delete pin</button>'}<span class="grow"></span>
         <button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">${isNewPin ? 'Add pin' : 'Save'}</button></div>

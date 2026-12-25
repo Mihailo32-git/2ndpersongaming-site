@@ -8,6 +8,18 @@ const ICONS = {
   city: '<path d="M3 21h18"/><path d="M5 21V10l4-3v14"/><path d="M9 21V4h6v17"/><path d="M15 21v-10h4v10"/>',
   event: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  club: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  casino: '<path d="M12 3l7 9-7 9-7-9z"/>',
+  food: '<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7V4M13 7V3"/>',
+  market: '<path d="M4 9l2-5h12l2 5"/><path d="M5 9v11h14V9"/><path d="M4 9h16"/>',
+  home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
+  hotel: '<path d="M3 19V6"/><path d="M3 15h18v4"/><path d="M7 15v-4h10a4 4 0 0 1 4 4"/>',
+  church: '<path d="M12 3v18"/><path d="M7 8h10"/>',
+  fight: '<path d="M5 5l14 14M19 5L5 19"/>',
+  clinic: '<path d="M12 5v14M5 12h14"/>',
+  crime: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/>',
+  work: '<rect x="4" y="8" width="16" height="11"/><path d="M9 8V5h6v3"/>',
+  transport: '<rect x="6" y="4" width="12" height="13" rx="3"/><path d="M6 11h12M9 17l-2 4M15 17l2 4"/>',
   map: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
   other: '<circle cx="12" cy="12" r="3.5"/>',
   page: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
@@ -20,12 +32,41 @@ export const PIN_TYPES = [
   { id: 'event', label: 'Event', color: '#d9453d' },
   { id: 'person', label: 'Person', color: '#cf5b93' },
 ];
-export const PIN = Object.fromEntries(PIN_TYPES.map((t) => [t.id, t]));
+/** More kinds of places, offered on maps with areas (a city), where pins are glowing points. */
+export const POINT_TYPES = [
+  { id: 'club', label: 'Club', color: '#a855c8' },
+  { id: 'casino', label: 'Casino', color: '#b98a1e' },
+  { id: 'food', label: 'Food', color: '#4f9a3a' },
+  { id: 'market', label: 'Market', color: '#1f9f86' },
+  { id: 'home', label: 'Home', color: '#4a7fc1' },
+  { id: 'hotel', label: 'Hotel', color: '#c14a6e' },
+  { id: 'church', label: 'Church', color: '#7a63c9' },
+  { id: 'fight', label: 'Fights', color: '#d9453d' },
+  { id: 'clinic', label: 'Clinic', color: '#2a8fc4' },
+  { id: 'crime', label: 'Crime', color: '#c2602a' },
+  { id: 'work', label: 'Company', color: '#64748b' },
+  { id: 'transport', label: 'Transport', color: '#1f9f9f' },
+].concat(PIN_TYPES.filter((t) => t.id !== 'city'));
+export const PIN = Object.fromEntries(PIN_TYPES.concat(POINT_TYPES).map((t) => [t.id, t]));
 // Pins saved with the first set of types show as the nearest new one (the server converts them when the map is saved).
 const OLD = { town: 'city', dungeon: 'location', danger: 'event', quest: 'event', shop: 'location', camp: 'location', map: 'location', other: 'location' };
 export const pinType = (p) => PIN[p && p.type] || PIN[OLD[p && p.type]] || PIN.location;
 export const pinIcon = (type, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[type] || ICONS.other}</svg>`;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The same types as glowing points.
+const NEON = {
+  club: '#ffd35a', casino: '#ffb02e', food: '#5dff9b', market: '#4df0c0', home: '#8fc4ff', hotel: '#ff7d9c', church: '#b99bff', fight: '#ff5a4d', clinic: '#4fd8ff', crime: '#ff8c3b', work: '#dbe6ff', transport: '#5ff4ff',
+  landmark: '#5ff4ff', location: '#5dff9b', city: '#ffd35a', event: '#ff5a4d', person: '#ff5fb4',
+};
+/** What stands in a glowing point's window. Lines of its note like “Open: all night” become a small table under the text. */
+export function pointHtml(p, name, hidden = false) {
+  const text = [], facts = [];
+  String(p.note || '').split('\n').forEach((l) => { const m = /^\s*([^:]{1,24}):\s+(\S.*)$/.exec(l); if (m) facts.push(m); else text.push(l); });
+  const note = text.join('\n').trim();
+  return `<div class="hud-k">${esc(pinType(p).label)}${hidden ? '<span class="wl-hidden">Hidden from players</span>' : ''}</div><div class="hud-t">${esc(name)}</div>
+    ${note ? `<div class="hud-n">${esc(note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${facts.length ? `<dl class="hud-r">${facts.map((m) => `<dt>${esc(m[1].trim())}</dt><dd>${esc(m[2].trim())}</dd>`).join('')}</dl>` : ''}`;
+}
 const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C15.6 37 2 28 2 17a15 15 0 0 1 30 0c0 11-13.6 20-15 26z"/></svg>';
 
 /**
@@ -38,6 +79,7 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   onEditToggle() (shows an "Edit pins" button on the map, for full screen), max (start in full screen), onMax(on),
  *   view ({cx,cy,z} to start at), onView({cx,cy,z}) (centre as fractions of the picture, zoom relative to "whole map"),
  *   onCard(pin id or null), controls (false: no buttons, for the second screen),
+ *   hud (true: pins are glowing points; the mouse over one opens its window, tied to it by a line; a click keeps it open),
  *   areas (parts of the map that light up and open, like a city's sections and, inside them, districts):
  *     { load() → Promise of the outlines, name(id) → the GM's name for it or '', close(id) → address of its close-up picture or '',
  *       list (an element for buttons to the big areas), card(id, info) → HTML for its card, wireCard(el, id), onArea(id or null), open (id to start in) }.
@@ -57,6 +99,7 @@ export function mountMap(host, opts) {
         ${opts.low ? `<img class="wmap-img low" src="${esc(opts.low)}" alt="" draggable="false">` : ''}
         <img class="wmap-img full" src="${esc(opts.src)}" alt="" draggable="false">
         ${opts.areas ? '<svg class="wmap-areas" aria-hidden="true"></svg>' : ''}
+        ${opts.hud ? '<svg class="wmap-lead" aria-hidden="true"><path class="ld-g"/><path class="ld"/><circle r="3.5"/></svg>' : ''}
         <div class="wmap-pins"></div>
         <div class="wmap-card" hidden></div>
         <div class="wmap-hint" hidden></div>
@@ -74,6 +117,8 @@ export function mountMap(host, opts) {
   const root = host.querySelector('.wmap'), view = root.querySelector('.wmap-view');
   const imgs = [...root.querySelectorAll('.wmap-img')], full = root.querySelector('.wmap-img.full');
   const layer = root.querySelector('.wmap-pins'), card = root.querySelector('.wmap-card'), hint = root.querySelector('.wmap-hint');
+  const lead = root.querySelector('.wmap-lead');
+  if (opts.hud) root.classList.add('hud');
   imgs.forEach((im) => { im.style.width = W + 'px'; im.style.height = H + 'px'; });
   const markLoaded = () => { root.classList.add('loaded'); };
   if (full.complete && full.naturalWidth) markLoaded(); else full.addEventListener('load', markLoaded);
@@ -154,14 +199,15 @@ export function mountMap(host, opts) {
   function drawPins() {
     layer.innerHTML = pins.map((p) => {
       const t = pinType(p);
-      return `<button type="button" class="wpin ${p.hide ? 'hid' : ''}" data-pin="${esc(p.id)}" style="--c:${t.color}" aria-label="${esc(nameOf(p))}${p.hide ? ' (hidden from players)' : ''}">
-        ${MARKER}${pinIcon(t.id, 'wpin-ico')}<span class="wpin-label">${esc(nameOf(p))}</span></button>`;
+      return `<button type="button" class="wpin ${p.hide ? 'hid' : ''}" data-pin="${esc(p.id)}" style="--c:${opts.hud ? NEON[t.id] : t.color}" aria-label="${esc(nameOf(p))}${p.hide ? ' (hidden from players)' : ''}">
+        ${opts.hud ? '<span class="wpd"></span>' : MARKER + pinIcon(t.id, 'wpin-ico')}<span class="wpin-label">${esc(nameOf(p))}</span></button>`;
     }).join('');
     if (opts.list) drawList();
     apply();
   }
   function drawList() {
-    const order = (p) => PIN_TYPES.findIndex((t) => t.id === pinType(p).id);
+    const kinds = opts.hud ? POINT_TYPES : PIN_TYPES;
+    const order = (p) => kinds.findIndex((t) => t.id === pinType(p).id);
     const sorted = pins.slice().sort((a, b) => order(a) - order(b) || nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' }));
     opts.list.innerHTML = sorted.length ? `<h3 class="wm-title">Places on this map <span class="n">${sorted.length}</span></h3>
       <div class="wpl">${sorted.map((p) => `<button type="button" class="wpl-item ${p.hide ? 'hid' : ''}" data-goto="${esc(p.id)}" style="--c:${pinType(p).color}">
@@ -178,22 +224,28 @@ export function mountMap(host, opts) {
   }
 
   // ---- the pin's card
-  function openCard(id) {
+  let soft = false, softTimer = 0; // soft: opened by the mouse passing over (hud), closes when it leaves
+  function openCard(id, passing) {
     const p = pins.find((x) => x.id === id);
     if (!p || !opts.card) return;
+    const wasSoft = soft && cardFor === id;
+    clearTimeout(softTimer); soft = passing === true; root.classList.toggle('soft', soft);
+    if (opts.hud && cardFor === id) { if (wasSoft && !soft) { placeCard(); if (opts.onCard) opts.onCard(id); } return; }
+    if (opts.hud) { card.style.setProperty('--c', NEON[pinType(p).id]); lead.style.setProperty('--c', NEON[pinType(p).id]); [card, lead].forEach((e) => { e.classList.remove('in'); void e.getBoundingClientRect(); e.classList.add('in'); }); }
     cardFor = id; root.classList.add('has-card');
-    card.innerHTML = `<button type="button" class="wmap-card-x" aria-label="Close">×</button>${opts.card(p)}`;
+    card.innerHTML = `<button type="button" class="wmap-card-x" aria-label="Close">×</button>${opts.hud ? `<div class="hud-in">${opts.card(p)}</div>` : opts.card(p)}`;
     card.hidden = false;
     card.querySelector('.wmap-card-x').onclick = closeCard;
     if (opts.wireCard) opts.wireCard(card, p, api);
     layer.querySelectorAll('.wpin.on').forEach((e) => e.classList.remove('on'));
     const el = layer.querySelector(`[data-pin="${CSS.escape(id)}"]`); if (el) el.classList.add('on');
     placeCard();
-    if (opts.onCard) opts.onCard(id);
+    if (opts.onCard && !soft) opts.onCard(id);
   }
   function closeCard() {
-    const was = cardFor;
-    cardFor = null; root.classList.remove('has-card'); card.hidden = true; card.innerHTML = '';
+    const was = cardFor && !soft;
+    soft = false; clearTimeout(softTimer); if (lead) lead.classList.remove('in');
+    cardFor = null; root.classList.remove('has-card', 'soft'); card.hidden = true; card.innerHTML = '';
     layer.querySelectorAll('.wpin.on').forEach((e) => e.classList.remove('on'));
     if (was && opts.onCard) opts.onCard(null);
   }
@@ -201,6 +253,7 @@ export function mountMap(host, opts) {
     if (!cardFor || card.hidden) return;
     const p = pins.find((x) => x.id === cardFor);
     if (!p) return closeCard();
+    if (opts.hud) return placeHud(p);
     if (vw < 560) { card.classList.add('sheet'); card.style.transform = ''; return; }
     card.classList.remove('sheet');
     const cw = card.offsetWidth || 280, ch = card.offsetHeight || 120;
@@ -210,6 +263,35 @@ export function mountMap(host, opts) {
     x = Math.max(8, Math.min(vw - cw - 8, x));
     y = Math.max(8, Math.min(vh - ch - 8, y));
     card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  /** The window stands beside its point, on the side with room, and a line runs from the point to it. */
+  function placeHud(p) {
+    const px = tx + p.x * W * s, py = ty + p.y * H * s, low = vw < 560;
+    card.classList.toggle('sheet', low);
+    const cw = card.offsetWidth || 290, ch = card.offsetHeight || 150;
+    let line, end;
+    if (low) {
+      card.style.transform = '';
+      const top = vh - 8 - ch; end = [Math.max(30, Math.min(vw - 30, px)), top];
+      line = py < top - 12 ? `M${px} ${py}V${(py + top) / 2}L${end[0]} ${(py + top) / 2 + Math.abs(end[0] - px)}V${top}` : '';
+    } else {
+      const right = px + 64 + cw + 60 < vw || px < vw / 2, x = Math.max(8, Math.min(vw - cw - 8, right ? px + 64 : px - 64 - cw));
+      let y = py - 46 - ch * 0.4; y = Math.max(8, Math.min(vh - ch - 8, y));
+      const hy = y + 25, edge = right ? x : x + cw, dir = right ? 1 : -1, room = Math.max(0, (edge - px) * dir), bend = Math.min(Math.abs(hy - py), room * 0.7);
+      card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      end = [edge, hy];
+      line = `M${px} ${py}L${px + bend * dir} ${hy}H${edge}`;
+    }
+    const out = px < 0 || py < 0 || px > vw || py > vh;
+    lead.style.display = line && !out ? '' : 'none';
+    lead.querySelectorAll('path').forEach((e) => e.setAttribute('d', line || 'M0 0'));
+    const c = lead.querySelector('circle'); c.setAttribute('cx', end[0]); c.setAttribute('cy', end[1]);
+  }
+  if (opts.hud) {
+    const leave = () => { if (soft) { clearTimeout(softTimer); softTimer = setTimeout(() => { if (soft) closeCard(); }, 180); } };
+    layer.addEventListener('pointerover', (e) => { const el = e.target.closest('.wpin'); if (!el || e.pointerType !== 'mouse' || edit || pts.size || (cardFor && !soft)) return; openCard(el.dataset.pin, true); });
+    layer.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse') leave(); });
+    layer.addEventListener('focusin', (e) => { const el = e.target.closest('.wpin'); if (el && el.matches(':focus-visible') && !edit) openCard(el.dataset.pin); });
   }
   function focus(id, { zoom = true } = {}) {
     const p = pins.find((x) => x.id === id);
@@ -281,10 +363,10 @@ export function mountMap(host, opts) {
     }
     if (done.moved || e.type === 'pointercancel' || Date.now() - done.t0 > 500) return;
     // a tap
-    if (done.pin) { if (cardFor === done.pin) closeCard(); else openCard(done.pin); lastTap = null; return; }
+    if (done.pin) { if (cardFor === done.pin && !soft) closeCard(); else openCard(done.pin); lastTap = null; return; }
     const q = done.q0;
     if (edit) { if (opts.onPlace) { const f = frac(q); if (q.x >= tx && q.y >= ty && q.x <= tx + W * s && q.y <= ty + H * s) opts.onPlace(f.x, f.y); } return; }
-    if (cardFor) { closeCard(); lastTap = null; return; }
+    if (cardFor && !soft) { closeCard(); lastTap = null; return; }
     if (areas && done.area && done.area !== areas.current()) { areas.go(done.area); lastTap = null; return; }
     if (lastTap && Date.now() - lastTap.t < 320 && dist(lastTap.q, q) < 30) { zoomAt(q.x, q.y, s * 2); lastTap = null; return; }
     lastTap = { t: Date.now(), q };
@@ -347,13 +429,13 @@ export function mountMap(host, opts) {
   // ---- areas: a section glows under the mouse; a tap flies in and shows its districts; a tap on one of those flies closer
   function mountAreas(geo) {
     const NS = 'http://www.w3.org/2000/svg', svg = root.querySelector('.wmap-areas');
-    const bar = root.querySelector('.wmap-abar'), box = root.querySelector('.wmap-acard'), Z = geo.size || W, uid = 'wa' + Math.random().toString(36).slice(2, 8);
+    const bar = root.querySelector('.wmap-abar'), box = root.querySelector('.wmap-acard'), Z = geo.size || W, ZH = Math.round(Z * H / W), uid = 'wa' + Math.random().toString(36).slice(2, 8);
     const el = (n, a, into) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (into) into.appendChild(e); return e; };
     const g = (cls) => el('g', { class: cls }, svg);
     const all = {}; let cur = null, sub = null, over = null, lastK = 0;
     geo.top.forEach((a) => { all[a.id] = a; a.kids = []; });
     geo.sub.forEach((a) => { all[a.id] = a; a.up = all[a.s]; if (a.up) a.up.kids.push(a); });
-    svg.setAttribute('viewBox', `0 0 ${Z} ${Z}`); svg.style.width = W + 'px'; svg.style.height = H + 'px';
+    svg.setAttribute('viewBox', `0 0 ${Z} ${ZH}`); svg.style.width = W + 'px'; svg.style.height = H + 'px';
     const clip = el('path', {}, el('clipPath', { id: uid }, el('defs', {}, svg)));
     const near = el('g', { class: 'wa-near', 'clip-path': `url(#${uid})` }, svg);
     const veil = el('path', { class: 'wa-veil', 'fill-rule': 'evenodd' }, svg);
@@ -364,7 +446,7 @@ export function mountMap(host, opts) {
     function name(a, into) {
       const n = nick(a), t = el('text', { x: a.x, y: a.y }, into);
       if (!n) { t.textContent = a.id; return; }
-      el('tspan', { x: a.x, dy: '-.1em' }, t).textContent = n;
+      el('tspan', { x: a.x, dy: '-.1em', class: 'wa-nick' }, t).textContent = n;
       el('tspan', { x: a.x, dy: '1.35em', class: 'wa-code' }, t).textContent = a.id;
     }
     function glow(into, a) {
@@ -373,7 +455,7 @@ export function mountMap(host, opts) {
       into.style.setProperty('--n', colour(a));
       ['g1', 'g2', 'g3', 'g4'].forEach((k) => el('path', { class: k, d: a.d }, into));
     }
-    const dim = (a, v) => { if (a) veil.setAttribute('d', `M0 0H${Z}V${Z}H0Z${a.d}`); veil.style.fillOpacity = a ? v : 0; };
+    const dim = (a, v) => { if (a) veil.setAttribute('d', `M0 0H${Z}V${ZH}H0Z${a.d}`); veil.style.fillOpacity = a ? v : 0; };
     geo.top.forEach((a) => { el('path', { d: a.d }, lines); el('path', { class: 'wa-hit', d: a.d, 'data-area': a.id }, hits); name(a, names); });
     (geo.marks || []).forEach((m) => { el('text', { x: m.x, y: m.y }, marks).textContent = m.t; });
     function draw() {
@@ -448,6 +530,7 @@ export function mountMap(host, opts) {
       go, up, current, frame,
       moved(t) {
         svg.style.transform = t;
+        svg.classList.toggle('tight', vw < 560 && s < fit * 1.7); // a phone's whole map: codes only, names would run into each other
         const k = Z / (W * s);
         if (Math.abs(k / (lastK || 1e9) - 1) > 0.02) {
           lastK = k; svg.style.setProperty('--k', k);
