@@ -12,6 +12,7 @@ import { limitedList, innateList, innateGroups, dailyList, consumables, freqText
 import { portraitSrc } from './portrait.js';
 import { loadRunes } from './runes.js';
 import { openCheatSheet } from './gm-cheat.js';
+import { openSendGift } from './gifts.js';
 import { allProblems, allTodos } from './todo.js';
 
 (async () => {
@@ -383,6 +384,7 @@ function partyColumn() {
       <button type="button" class="icon-btn" id="partyManage" aria-label="Manage party" title="Manage party">⚙</button>
     </div>
     ${partyMeta ? `<button type="button" class="gm-code" id="partyCode" title="Copy the join code">${partyMeta.locked ? '🔒 Locked' : `Join code <b>${esc(fmtCode(partyMeta.code))}</b>`}</button>` : ''}
+    ${party.length && partyMeta ? '<button type="button" class="btn small" id="partySend" style="width:100%;margin:6px 0">Send money, items or a message</button>' : ''}
     <div class="gm-live ${live === false ? 'off' : ''}">${live === false ? 'Can’t reach the server: retrying…' : '● Live'}</div>
     ${partyHtml()}`;
 }
@@ -1325,6 +1327,7 @@ function wireParty() {
     setActive(sel.value); await pollParty(); render();
   };
   const mg = $('#partyManage'); if (mg) mg.onclick = openManage;
+  const sg = $('#partySend'); if (sg) sg.onclick = () => openSendGift({ db, party: partyMeta, members: party.map((p) => ({ id: String(p.rec.id), name: p.build.name || 'Unnamed' })) });
   const pc = $('#partyCode'); if (pc) pc.onclick = () => (partyMeta.locked ? openManage() : copy(fmtCode(partyMeta.code), 'Join code'));
 }
 

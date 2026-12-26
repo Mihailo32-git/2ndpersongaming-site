@@ -109,7 +109,7 @@ function db(): PDO {
 
 /** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). Schema 9: World page pictures and documents (PDF). */
 function ensureSchema(PDO $pdo): void {
-    $want = '11';
+    $want = '12';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -161,6 +161,10 @@ function ensureSchema(PDO $pdo): void {
     if (!$hasCol('parties', 'game')) $pdo->exec($lite ? "ALTER TABLE parties ADD COLUMN game TEXT NOT NULL DEFAULT ''" : "ALTER TABLE parties ADD COLUMN game VARCHAR(4) NOT NULL DEFAULT ''");
     // Schema 11: the money a party uses (gold or credits; empty: what goes with the game).
     if (!$hasCol('parties', 'money')) $pdo->exec($lite ? "ALTER TABLE parties ADD COLUMN money TEXT NOT NULL DEFAULT ''" : "ALTER TABLE parties ADD COLUMN money VARCHAR(8) NOT NULL DEFAULT ''");
+    // Schema 12: what a GM sends to characters (money in copper, items, a message), kept until the character's sheet has taken it.
+    $pdo->exec($lite
+        ? "CREATE TABLE IF NOT EXISTS gifts (id INTEGER PRIMARY KEY AUTOINCREMENT, party_id INTEGER NOT NULL REFERENCES parties(id) ON DELETE CASCADE, character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE, cp INTEGER NOT NULL DEFAULT 0, items TEXT NOT NULL, sender TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, taken_at TEXT NULL)"
+        : "CREATE TABLE IF NOT EXISTS gifts (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, party_id INT UNSIGNED NOT NULL, character_id INT UNSIGNED NOT NULL, cp BIGINT NOT NULL DEFAULT 0, items TEXT NOT NULL, sender VARCHAR(80) NOT NULL DEFAULT '', note VARCHAR(500) NOT NULL DEFAULT '', created_at DATETIME NOT NULL, taken_at DATETIME NULL, INDEX idx_gift_char (character_id, taken_at), INDEX idx_gift_party (party_id), CONSTRAINT fk_gift_party FOREIGN KEY (party_id) REFERENCES parties(id) ON DELETE CASCADE, CONSTRAINT fk_gift_char FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -338,6 +342,9 @@ function partyOut(array $p): array {
         'game' => in_array($p['game'] ?? '', GAMES, true) ? $p['game'] : '', 'money' => in_array($p['money'] ?? '', MONEY, true) ? $p['money'] : ''];
 }
 
+function giftOut(array $g): array {
+    return ['id' => (string)$g['id'], 'cp' => (int)$g['cp'], 'items' => json_decode((string)$g['items'], true) ?: [], 'from' => $g['sender'], 'note' => $g['note'], 'at' => iso($g['created_at'])];
+}
 // ------------------------------------------------------------------ World
 const WORLD_CATS = ['map', 'npc', 'place', 'event', 'lore', 'org', 'session', 'handout', 'note']; // map (GM only), person, location, event, lore, organization, session, other files, notes
 const WORLD_PIN_TYPES = ['landmark', 'location', 'city', 'event', 'person',
@@ -878,6 +885,68 @@ switch ("$method $route") {
         db()->prepare('DELETE FROM party_members WHERE party_id = ? AND character_id = ?')->execute([$p['id'], (int)($b['character_id'] ?? 0)]);
         ok(['ok' => true]);
 
+    // ---------------------------------------------------------------- gifts: money, items and messages from the GM
+    case 'POST gift_send':
+        $u = needUser();
+        $b = body();
+        $p = ownParty((int)($b['party'] ?? 0), $u['id']);
+        $cp = $b['cp'] ?? 0;
+        if (!is_int($cp) || $cp < 0 || $cp > 100_000_000_000) fail(400, 'That amount of money doesn’t work');
+        $items = [];
+        foreach (is_array($b['items'] ?? null) ? array_slice($b['items'], 0, 20) : [] as $i) {
+            if (!is_array($i) || !is_string($i['ref'] ?? null) || !preg_match('/^@equipment\/[a-z0-9][a-z0-9-]{0,120}$/', $i['ref'])) fail(400, 'One of the items isn’t known');
+            $items[] = ['ref' => $i['ref'], 'qty' => max(1, min(999, (int)($i['qty'] ?? 1)))];
+        }
+        $from = mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($b['from'] ?? null) ? $b['from'] : '')), 0, 80);
+        $note = mb_substr(trim(is_string($b['note'] ?? null) ? $b['note'] : ''), 0, 500);
+        if (!$cp && !$items && $note === '') fail(400, 'Add money, an item or a message');
+        $st = db()->prepare('SELECT character_id FROM party_members WHERE party_id = ?');
+        $st->execute([$p['id']]);
+        $in = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        $to = array_values(array_unique(array_map('intval', is_array($b['to'] ?? null) ? $b['to'] : [])));
+        if (!$to || array_diff($to, $in)) fail(400, 'Choose characters from this party');
+        $st = db()->prepare('SELECT COUNT(*) FROM gifts WHERE party_id = ? AND taken_at IS NULL');
+        $st->execute([$p['id']]);
+        if ((int)$st->fetchColumn() + count($to) > 300) fail(400, 'Too much is still waiting to be received');
+        db()->prepare('DELETE FROM gifts WHERE party_id = ? AND taken_at < ?')->execute([$p['id'], now(-86400 * 60)]);
+        db()->beginTransaction();
+        $st = db()->prepare('INSERT INTO gifts (party_id, character_id, cp, items, sender, note, created_at) VALUES (?,?,?,?,?,?,?)');
+        foreach ($to as $c) $st->execute([$p['id'], $c, $cp, json_encode($items, JSON_UNESCAPED_SLASHES), $from, $note, now()]);
+        db()->commit();
+        ok(['ok' => true, 'sent' => count($to)]);
+
+    case 'GET party_gifts':
+        $u = needUser();
+        $p = ownParty((int)($_GET['id'] ?? 0), $u['id']);
+        $st = db()->prepare('SELECT g.*, c.name AS cname FROM gifts g JOIN characters c ON c.id = g.character_id WHERE g.party_id = ? ORDER BY g.id DESC LIMIT 30');
+        $st->execute([$p['id']]);
+        ok(['gifts' => array_map(fn($g) => giftOut($g) + ['name' => $g['cname'], 'got' => $g['taken_at'] !== null], $st->fetchAll())]);
+
+    case 'POST gift_cancel':
+        $u = needUser();
+        $b = body();
+        $p = ownParty((int)($b['party'] ?? 0), $u['id']);
+        $st = db()->prepare('DELETE FROM gifts WHERE id = ? AND party_id = ? AND taken_at IS NULL');
+        $st->execute([(int)($b['id'] ?? 0), $p['id']]);
+        if (!$st->rowCount()) fail(409, 'Too late: it was already received');
+        ok(['ok' => true]);
+
+    case 'GET gifts':
+        // The player's sheet: what is waiting for this character.
+        $u = needUser();
+        $c = ownChar((int)($_GET['id'] ?? 0), $u['id']);
+        $st = db()->prepare('SELECT * FROM gifts WHERE character_id = ? AND taken_at IS NULL ORDER BY id LIMIT 40');
+        $st->execute([$c['id']]);
+        ok(['gifts' => array_map('giftOut', $st->fetchAll())]);
+
+    case 'POST gift_ack':
+        $u = needUser();
+        $b = body();
+        $c = ownChar((int)($b['character_id'] ?? 0), $u['id']);
+        $st = db()->prepare('UPDATE gifts SET taken_at = ? WHERE id = ? AND character_id = ? AND taken_at IS NULL');
+        foreach (array_slice(is_array($b['ids'] ?? null) ? $b['ids'] : [], 0, 40) as $id) $st->execute([now(), (int)$id, $c['id']]);
+        ok(['ok' => true]);
+
     // ---------------------------------------------------------------- parties (player side)
     case 'POST party_join':
         $u = needUser();
@@ -1039,6 +1108,10 @@ switch ("$method $route") {
         $gmName->execute([$p['owner_id']]);
         $out = ['party' => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => (string)$gmName->fetchColumn(), 'isGm' => $gm, 'money' => in_array($p['money'] ?? '', MONEY, true) ? $p['money'] : ''], 'me' => (string)$u['id'],
             'people' => $people, 'ids' => array_map('strval', $ids->fetchAll(PDO::FETCH_COLUMN)), 'pages' => $pages, 'now' => iso(now())];
+        // Something waiting for one of your characters: the World page points you to the sheet, which takes it.
+        $st = db()->prepare('SELECT MAX(g.id) AS gid, c.id, c.name FROM gifts g JOIN characters c ON c.id = g.character_id WHERE g.party_id = ? AND c.user_id = ? AND g.taken_at IS NULL GROUP BY c.id, c.name');
+        $st->execute([$p['id'], $u['id']]);
+        $out['waiting'] = array_map(fn($g) => ['gift' => (string)$g['gid'], 'id' => (string)$g['id'], 'name' => $g['name']], $st->fetchAll());
         if ($gm) {
             $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');
             $st->execute([$p['id']]);

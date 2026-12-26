@@ -21,6 +21,7 @@ import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
 import { shieldStats, shieldBlock, repairHp } from './shields.js';
+import { watchGifts, giftLog } from './gifts.js';
 import { gradeOf, upgradeHostType } from './grades.js';
 import { ammoKind, isPower, rechargeable, chargesOf, chargesMax, magazine, fire, reloadChoices, tooStrong, reload, unload, recharge, drained } from './ammo.js';
 
@@ -1771,8 +1772,9 @@ function wireRunesShop(el) {
 // Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
 // In credits, 1 credit = 1 sp.
 const coinUnits = () => (inCredits() ? { credits: 10 } : { gp: 100, sp: 10, cp: 1 });
+let moneyDraw = null; // the open Money window, redrawn when a payment arrives
 function openMoney() {
-  const m = modal('Money', { cls: 'money-modal' });
+  const m = modal('Money', { cls: 'money-modal', onClose: () => { moneyDraw = null; } });
   const COIN = coinUnits();
   const cr = 'credits' in COIN;
   let unit = cr ? 'credits' : 'gp';
@@ -1790,7 +1792,7 @@ function openMoney() {
       <div class="money-quick"><span class="lbl">Quick add</span>${(cr ? [10, 50, 100, 500, 1000] : [1, 5, 10, 50, 100]).map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} ${cr ? 'cr' : 'gp'}</button>`).join('')}</div>${PAGE.game === 'both' && !PAGE.money ? '<p class="muted small" style="margin:0">Starfinder prices are in credits: 1 credit = 1 sp.</p>' : ''}
       <details class="money-set"><summary>Set the exact amount</summary>
         <div class="money-set-row">${coins.map(([c, n]) => `<label class="field"><span>${c}</span><input type="number" class="num" min="0" step="${cr ? 0.1 : 1}" inputmode="${cr ? 'decimal' : 'numeric'}" data-set="${c}" value="${n}"></label>`).join('')}
-          <button type="button" class="btn" data-mset>Save</button></div></details>`;
+          <button type="button" class="btn" data-mset>Save</button></div></details>${giftLog(db, build)}`;
     const amt = $('.money-amt', m.body);
     // Credits can have a tenth (1 cp); coins are whole.
     const inCp = (v, k) => Math.max(0, cr ? Math.round((Number(v) || 0) * k) : Math.floor(Number(v) || 0) * k);
@@ -1810,6 +1812,7 @@ function openMoney() {
     if (next < 0) { toast(`Not enough money: you have ${formatMoney(build.money)}.`, 'error'); return; }
     build.money = next; saveBuild(); change(); toast(msg); draw();
   };
+  moneyDraw = draw;
   draw();
 }
 // The shop, in a panel over the sheet: search, filter by category and finer kind (itemcats.js) and by item level (up to the
@@ -2715,6 +2718,13 @@ function openCondition(i) {
 compute();
 render();
 if (followedParty) { saveBuild(); toast(`Your party plays ${GAMES[partyGameOf(charRec)]}: ${build.name || 'this character'} now does too.`, 'ok'); }
+// Money, items and messages from the GM land on the character while its sheet is open (or when it's next opened).
+if (!readOnly && !isLocal() && /^\d+$/.test(String(charRec.id))) {
+  watchGifts({ id: () => charRec.id, build, db, 
+    // Someone typing on the sheet keeps their place: the page redraws with their next change.
+    onNew: () => { change(!(document.activeElement && main.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))); if (moneyDraw) moneyDraw(); },
+    save: async () => { charRec.build = build; const r = await saveWithConflictCheck(store, charRec); showSaved(); return !!r && !r.pending && !charRec.pending; } });
+}
 // The account's favorite feats can arrive after the first render.
 onPrefsChange(() => { if (tab === 'feats' || tab === 'favorites') render(); });
 })().catch((e) => { console.error(e); const m = document.getElementById('main') || document.getElementById('list'); if (m && !m.querySelector('.bad')) m.insertAdjacentHTML('afterbegin', '<p class="bad">Something went wrong: ' + String(e.message || e).replace(/</g, '&lt;') + '</p>'); });
