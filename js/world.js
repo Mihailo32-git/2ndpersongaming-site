@@ -596,8 +596,12 @@ function mountMapPage(el, p, { live = false } = {}) {
       const z = $('[data-pzoom]', c); if (z) z.onclick = () => openGallery([{ id: pin.img }], 0, pinName(pin));
       const a = $('[data-paddpic]', c);
       if (a) a.onclick = async () => {
-        const id = await pinPicture(p.id, (on) => { a.disabled = on; a.lastChild.textContent = on ? 'Adding…' : 'Add picture'; });
-        if (id) savePins(p.id, (pins) => pins.map((x) => (x.id === pin.id ? { ...x, img: id } : x)), 'Picture added', pin.id);
+        const busy = (on) => { a.disabled = on; a.lastChild.textContent = on ? 'Adding…' : 'Add picture'; };
+        const got = await pinPicture(p.id, busy);
+        if (!got) return;
+        busy(true);
+        const both = await picToPage(pin.page, got.file);
+        savePins(p.id, (pins) => pins.map((x) => (x.id === pin.id ? { ...x, img: got.id } : x)), both ? 'Picture added here and to its page' : 'Picture added', pin.id);
       };
       const h = $('[data-phide]', c);
       if (h) h.onclick = () => savePins(p.id, (pins) => pins.map((x) => (x.id === pin.id ? { ...x, hide: !x.hide } : x)),
@@ -821,16 +825,40 @@ function savePins(mapId, change, msg, reopen = null, here = false) {
   }).catch(() => {});
   return pinQueue;
 }
-/** Lets the GM pick a picture for a pin and adds it to the map's files. Answers its id, or '' when nothing was added. */
+/** Lets the GM pick a picture for a pin and adds it to the map's files. Answers {id, file}, or null when nothing was added. */
 async function pinPicture(mapId, busy) {
   const file = (await pickFiles('image/*', false))[0];
-  if (!file) return '';
+  if (!file) return null;
   busy(true);
   try {
     const r = await api('world_upload', { party: partyId, page: mapId, data: await shrink(file, 1000) }, {}, 60000);
     if (W.usage) W.usage.bytes += r.bytes || 0;
-    return r.id;
-  } catch (e) { toast(e.message, 'error'); return ''; } finally { busy(false); }
+    return { id: r.id, file };
+  } catch (e) { toast(e.message, 'error'); return null; } finally { busy(false); }
+}
+/** Adds a pin's new picture to the page the pin opens as well, after the pictures it has (the first one is its cover).
+ *  Always on top of the page as last saved. Answers whether it was added; the page itself isn't drawn again here. */
+async function picToPage(pageId, file) {
+  let q = pageId && pages.get(pageId);
+  if (!q || q.category === 'map') return false;
+  try {
+    const im = await shrink(file, 2000, 480);
+    const a = await api('world_upload', { party: partyId, page: q.id, data: im.full }, {}, 60000);
+    const b = await api('world_upload', { party: partyId, page: q.id, data: im.small }, {}, 60000);
+    if (W.usage) W.usage.bytes += (a.bytes || 0) + (b.bytes || 0);
+    for (let tries = 0; ; tries++) {
+      const m = JSON.parse(JSON.stringify(media(q)));
+      m.pics.push({ id: a.id, t: b.id, cap: '', w: a.w || im.w, h: a.h || im.h, hide: false });
+      try {
+        const r = await api('world_save', { party: partyId, id: q.id, title: q.title, category: q.category, body: q.body || '', secret: q.secret || '', visible: !!q.visible, version: q.version, media: m });
+        pages.set(r.page.id, r.page); markSeen(r.page);
+        return true;
+      } catch (e) {
+        if (tries > 2 || !((e instanceof ConflictError || e.status === 409) && e.info && e.info.page)) throw e;
+        q = e.info.page; // changed elsewhere since it was loaded: add the picture to that version
+      }
+    }
+  } catch (e) { toast(`The picture was not added to “${q.title}”: ${e.message}`, 'error'); return false; }
 }
 /** The window for adding or changing a pin. */
 function editPin(map, pin, x, y) {
@@ -874,14 +902,14 @@ function editPin(map, pin, x, y) {
   attSel.onchange = () => { if (attSel.value) { att.push(attSel.value); drawAtt(); } };
   drawAtt();
   // Its picture, shown in the window beside the name and text.
-  let img = cur.img || '';
+  let img = cur.img || '', fresh = null; // fresh: the file picked just now, for the page it opens
   const picBox = $('.wpf-pic', f), submit = $('[type=submit]', f);
   const drawPic = () => {
     if (!picBox) return;
     picBox.innerHTML = `${img ? `<img src="${fileUrl(img)}" alt="">` : ''}<button type="button" class="btn small" data-pick>${img ? 'Change picture' : 'Add picture'}</button>${img ? '<button type="button" class="btn small ghost" data-nopic>Remove</button>' : ''}`;
     const b = $('[data-pick]', picBox), n = $('[data-nopic]', picBox);
-    b.onclick = async () => { const id = await pinPicture(map.id, (on) => { b.disabled = submit.disabled = on; b.textContent = on ? 'Adding…' : 'Add picture'; }); if (id) img = id; drawPic(); };
-    if (n) n.onclick = () => { img = ''; drawPic(); };
+    b.onclick = async () => { const got = await pinPicture(map.id, (on) => { b.disabled = submit.disabled = on; b.textContent = on ? 'Adding…' : 'Add picture'; }); if (got) { img = got.id; fresh = got.file; } drawPic(); };
+    if (n) n.onclick = () => { img = ''; fresh = null; drawPic(); };
   };
   drawPic();
   typeSel.onchange = () => { const t = pinType({ type: typeSel.value }); ico.style.setProperty('--c', t.color); ico.innerHTML = pinIcon(t.id); };
@@ -892,15 +920,18 @@ function editPin(map, pin, x, y) {
     m.close();
     savePins(map.id, (pins) => pins.filter((q) => q.id !== cur.id), 'Pin deleted');
   };
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault();
+    if (submit.disabled) return;
     const next = { ...cur, label: F('label').value.trim(), type: typeSel.value, page: F('page').value, map: mapSel ? mapSel.value : '', note: F('note').value.trim(), hide: F('hide').checked };
     // Pages this user can't see (none, for the GM) stay attached.
     next.pages = [...new Set(att.concat((cur.pages || []).filter((id) => !pages.has(id))))];
     if (!next.pages.length) delete next.pages;
     if (img) next.img = img; else delete next.img;
+    let both = false;
+    if (fresh && next.page) { submit.disabled = true; submit.textContent = 'Adding the picture…'; both = await picToPage(next.page, fresh); }
     m.close();
-    savePins(map.id, (pins) => (isNewPin ? pins.concat([next]) : pins.map((q) => (q.id === cur.id ? next : q))), isNewPin ? 'Pin added' : 'Pin saved', isNewPin ? null : cur.id);
+    savePins(map.id, (pins) => (isNewPin ? pins.concat([next]) : pins.map((q) => (q.id === cur.id ? next : q))), (isNewPin ? 'Pin added' : 'Pin saved') + (both ? ', picture added to its page too' : ''), isNewPin ? null : cur.id);
   };
   setTimeout(() => { if (isNewPin) F('label').focus(); }, 50);
 }
