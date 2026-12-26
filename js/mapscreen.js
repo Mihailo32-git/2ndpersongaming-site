@@ -36,11 +36,11 @@ function card(pin) {
   const pic = linked && linked.cover;
   const att = (pin.pages || []).filter((id) => id !== pin.page).map((id) => pages.get(id)).filter(Boolean);
   const groups = CATS.map(([id, label]) => [label, att.filter((q) => q.category === id).sort((a, b) => a.title.localeCompare(b.title))]).filter((g) => g[1].length);
-  const head = areaOpts(coverOf(page) || {}) ? pointHtml(pin, pinName(pin)) : `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
+  const head = areaOpts(coverOf(page) || {}) ? pointHtml(pin, pinName(pin), false, pin.img ? `<span class="hud-pic"><img src="${fileUrl(pin.img)}" alt=""></span>` : '') : `<div class="wmc-head"><span class="wmc-ico" style="--c:${t.color}">${pinIcon(t.id)}</span>
       <div class="wmc-ht"><div class="wmc-title">${esc(pinName(pin))}</div><div class="muted tiny">${esc(t.label)}</div></div></div>
     ${pin.note ? `<div class="wmc-note">${esc(pin.note).replace(/\n/g, '<br>')}</div>` : ''}`;
   return `${head}
-    ${pic ? `<img class="mscreen-cover" src="${fileUrl(pic.id)}" alt="">` : ''}
+    ${pic && !pin.img ? `<img class="mscreen-cover" src="${fileUrl(pic.id)}" alt="">` : ''}
     ${groups.map(([label, list]) => `<div class="wmc-att"><div class="wmc-att-h">${esc(label)}</div><div class="wmc-att-list">${list.map((q) => `<span class="wat">${q.cover ? `<img src="${fileUrl(q.cover.t || q.cover.id)}" alt="">` : ''}<span class="wat-t">${esc(q.title)}</span></span>`).join('')}</div></div>`).join('')}`;
 }
 

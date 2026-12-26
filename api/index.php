@@ -380,9 +380,9 @@ function worldPage(int $partyId, string $id): ?array {
 }
 /** A page's pictures and documents: {pics:[{id,t,cap,w,h,hide}], docs:[{id,name,pages,bytes,thumb,hide}]}.
  *  The first picture is the page's cover (on a map page: the map). `t` and `thumb` are small copies for lists;
- *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,pages,hide}]
+ *  `hide` (set by the GM) keeps one from the players. Map pages also have pins:[{id,x,y,type,label,note,page,map,pages,img,hide}]
  *  (x and y from 0 to 1 across the picture; page and map: the World page or other map the pin opens; pages: pages attached
- *  to the pin, such as the people and events of a city) and main
+ *  to the pin, such as the people and events of a city; img: the pin's own picture) and main
  *  (the map shown when the World opens). A map can also have areas (parts of it that light up and open, like a city's
  *  sections and districts): {geo, pic, items:{"K-9":{n,t,p,c}}}. geo: the file with their outlines; pic: the map picture they
  *  were drawn for; n, t, p: the GM's name, text and World page for an area; c: its close-up picture. Areas are put on a map
@@ -414,6 +414,7 @@ function worldMediaIds(array $m): array {
     $ids = [];
     foreach ($m['pics'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['t'] ?? ''; }
     foreach ($m['docs'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['thumb'] ?? ''; }
+    foreach ($m['pins'] ?? [] as $x) $ids[] = $x['img'] ?? '';
     if (!empty($m['areas'])) { $ids[] = $m['areas']['geo'] ?? ''; foreach ((array)($m['areas']['items'] ?? []) as $x) $ids[] = $x['c'] ?? ''; }
     return array_values(array_filter($ids));
 }
@@ -478,6 +479,7 @@ function worldMediaIn($in, int $partyId, string $pageId, bool $gm): array {
                 'label' => $text($x['label'] ?? '', 80), 'note' => $note, 'page' => $link($x['page'] ?? ''), 'map' => $link($x['map'] ?? ''),
                 'hide' => !empty($x['hide'])];
             if ($att) $pin['pages'] = $att;
+            if ($img($x['img'] ?? null)) $pin['img'] = $x['img']; // its picture
             $pins[] = $pin;
         }
         if ($pins) $out['pins'] = $pins;

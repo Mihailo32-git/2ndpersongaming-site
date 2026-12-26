@@ -2033,6 +2033,8 @@ span.wat { cursor: default; }
 .wpf-ico { width: 32px; height: 32px; }
 .wpf-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .wpf-btns { gap: 8px; }
+.wpf-pic { display: flex; align-items: center; flex-wrap: wrap; }
+.wpf-pic > * { margin-right: 8px; } .wpf-pic img { width: 64px; height: 64px; object-fit: cover; }
 /* areas of a map: sections of a city that glow and open, and the districts in them (--n: the area's neon colour, --k: map units per pixel) */
 .wmap-areas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; pointer-events: none; --k: 1; }
 .wmap-areas path { stroke-linejoin: round; fill: none; }
@@ -2097,10 +2099,12 @@ span.wat { cursor: default; }
 .wmap-lead circle { fill: var(--c); }
 .wmap-lead.in path { stroke-dasharray: 900; animation: huddraw .32s ease-out; }
 @keyframes huddraw { from { stroke-dashoffset: 900; } to { stroke-dashoffset: 600; } }
-.hud .wmap-card { width: 290px; padding: 14px 16px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); overflow: visible; max-height: none;
+.hud .wmap-card { width: 370px; padding: 14px 16px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink); overflow: visible; max-height: none;
   --ink: #dfe9f2; --ink2: #c3d0dd; --muted: #8fa3b8; --line: rgba(255, 255, 255, .16); --ov: 255, 255, 255; }
 .hud-in { display: grid; gap: 9px; max-height: min(430px, 56vh); overflow-y: auto; }
 .hud .wmc-link, .hud .wmc-gm .btn { border-radius: 0; }
+.hud .wmc-gm .btn:not(.primary) { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .28); color: #dfe9f2; }
+.hud .wmc-gm .btn:not(.primary):hover { background: rgba(255, 255, 255, .15); color: #fff; }
 .hud .wmap-card::before, .hud .wmap-card::after { content: ''; position: absolute; z-index: -1; -webkit-clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
 .hud .wmap-card::before { top: 0; right: 0; bottom: 0; left: 0; background: var(--c); }
 .hud .wmap-card::after { top: 1.5px; right: 1.5px; bottom: 1.5px; left: 1.5px; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 4px), #0a0e16; }
@@ -2110,14 +2114,15 @@ span.wat { cursor: default; }
 .hud .wmap-card-x { color: var(--c); }
 .hud.soft .wmap-card { pointer-events: none; }
 .hud.soft .wmap-card .wmap-card-x, .hud.soft .wmap-card .wmc-gm { display: none; }
-.hud-k, .hud-t { font-family: 'Chakra Petch', var(--font); }
-.hud-k { display: flex; align-items: center; color: var(--c); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
-.hud-k::before { content: ''; width: 8px; height: 8px; margin-right: 8px; background: var(--c); }
-.hud-k .wl-hidden { margin-left: 10px; color: #ffc46b; border-color: #ffc46b; letter-spacing: 0; }
-.hud-t { padding-right: 26px; font-size: 21px; font-weight: 700; line-height: 1.15; color: #fff; }
-.hud-n { font-size: 14px; line-height: 1.45; }
-.hud-r { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 13.5px; }
-.hud-r dt { color: #8fa3b8; } .hud-r dd { margin: 0; color: #fff; }
+.hud-main.has-pic { display: grid; grid-template-columns: 124px minmax(0, 1fr); grid-gap: 14px; gap: 14px; }
+.hud-pic { display: block; width: 124px; height: 124px; padding: 0; border: 1px solid var(--c); border-radius: 0; background: rgba(255, 255, 255, .04); color: #8fa3b8; font: inherit; font-size: 12.5px; overflow: hidden; cursor: pointer; }
+.hud-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hud-pic.none { border-style: dashed; border-color: rgba(255, 255, 255, .3); }
+.hud-pic.none:hover { border-color: var(--c); color: #fff; }
+.hud-pic.none svg { display: block; width: 28px; height: 28px; margin: 0 auto 6px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.hud-t { padding-right: 26px; font-family: 'Chakra Petch', var(--font); font-size: 21px; font-weight: 700; line-height: 1.15; color: #fff; }
+.hud-tx .wl-hidden { display: inline-block; margin: 6px 0 0; color: #ffc46b; border-color: #ffc46b; }
+.hud-n { margin-top: 7px; font-size: 14px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .hud .wpin::after, .wmap-lead.in path, .hud .wmap-card.in { animation: none; } }
 /* the 2nd screen: the map alone, players' view */
 .mscreen-map .wmap-acard { left: auto; right: 18px; bottom: 16px; width: 380px; font-size: 16px; }
@@ -2133,7 +2138,8 @@ span.wat { cursor: default; }
 .mscreen-map .wpin-label { font-size: 15px; max-width: 260px; }
 .mscreen-map .wmap-card { width: 360px; font-size: 16px; }
 .mscreen-map .wmc-title { font-size: 19px; }
-.mscreen-map .hud-t { font-size: 27px; } .mscreen-map .hud-k { font-size: 15px; } .mscreen-map .hud-n, .mscreen-map .hud-r { font-size: 17px; }
+.mscreen-map .hud .wmap-card, .mscreen-map .wmap.hud .wmap-card { width: 480px; } .mscreen-map .hud-t { font-size: 27px; } .mscreen-map .hud-n { font-size: 17px; }
+.mscreen-map .hud-main.has-pic { grid-template-columns: 170px minmax(0, 1fr); } .mscreen-map .hud-pic { width: 170px; height: 170px; cursor: default; }
 .mscreen-map .wmc-note { font-size: 16px; }
 .mscreen-map .wmap-card-x { display: none; }
 .mscreen-cover { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 8px; }

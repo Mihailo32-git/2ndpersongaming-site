@@ -22,6 +22,7 @@ const ICONS = {
   transport: '<rect x="6" y="4" width="12" height="13" rx="3"/><path d="M6 11h12M9 17l-2 4M15 17l2 4"/>',
   map: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
   other: '<circle cx="12" cy="12" r="3.5"/>',
+  picture: '<rect x="3" y="5" width="18" height="14"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 18l5-5 3 3 4-5 4 5"/>',
   page: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/>',
 };
 /** Types of pins, in the order they're offered. */
@@ -58,14 +59,13 @@ const NEON = {
   club: '#ffd35a', casino: '#ffb02e', food: '#5dff9b', market: '#4df0c0', home: '#8fc4ff', hotel: '#ff7d9c', church: '#b99bff', fight: '#ff5a4d', clinic: '#4fd8ff', crime: '#ff8c3b', work: '#dbe6ff', transport: '#5ff4ff',
   landmark: '#5ff4ff', location: '#5dff9b', city: '#ffd35a', event: '#ff5a4d', person: '#ff5fb4',
 };
-/** What stands in a glowing point's window. Lines of its note like “Open: all night” become a small table under the text. */
-export function pointHtml(p, name, hidden = false) {
-  const text = [], facts = [];
-  String(p.note || '').split('\n').forEach((l) => { const m = /^\s*([^:]{1,24}):\s+(\S.*)$/.exec(l); if (m) facts.push(m); else text.push(l); });
-  const note = text.join('\n').trim();
-  return `<div class="hud-k">${esc(pinType(p).label)}${hidden ? '<span class="wl-hidden">Hidden from players</span>' : ''}</div><div class="hud-t">${esc(name)}</div>
-    ${note ? `<div class="hud-n">${esc(note).replace(/\n/g, '<br>')}</div>` : ''}
-    ${facts.length ? `<dl class="hud-r">${facts.map((m) => `<dt>${esc(m[1].trim())}</dt><dd>${esc(m[2].trim())}</dd>`).join('')}</dl>` : ''}`;
+/** What stands in a glowing point's window: its name and a short text, with its picture beside them.
+ *  pic: HTML for the picture's place ('' when there is none). */
+export function pointHtml(p, name, hidden = false, pic = '') {
+  const note = String(p.note || '').trim();
+  return `<div class="hud-main ${pic ? 'has-pic' : ''}">${pic}<div class="hud-tx">
+    <div class="hud-t">${esc(name)}</div>${hidden ? '<div><span class="wl-hidden">Hidden from players</span></div>' : ''}
+    ${note ? `<div class="hud-n">${esc(note).replace(/\n/g, '<br>')}</div>` : ''}</div></div>`;
 }
 const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C15.6 37 2 28 2 17a15 15 0 0 1 30 0c0 11-13.6 20-15 26z"/></svg>';
 
