@@ -119,6 +119,9 @@ export function mountMap(host, opts) {
   const layer = root.querySelector('.wmap-pins'), card = root.querySelector('.wmap-card'), hint = root.querySelector('.wmap-hint');
   const lead = root.querySelector('.wmap-lead');
   if (opts.hud) root.classList.add('hud');
+  // The frosted glass of the box around the map would be worked out again on every frame while anything on the map moves.
+  const glass = host.closest ? host.closest('.card') : null;
+  if (glass) glass.classList.add('no-glass');
   imgs.forEach((im) => { im.style.width = W + 'px'; im.style.height = H + 'px'; });
   const markLoaded = () => { root.classList.add('loaded'); };
   if (full.complete && full.naturalWidth) markLoaded(); else full.addEventListener('load', markLoaded);
@@ -138,14 +141,24 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0, areas = null, flyRaf = 0;
+  let stateTimer = 0, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
+  // A mouse reports many moves between two frames: the map is drawn once for each frame.
+  const applySoon = () => { if (!soonRaf) soonRaf = requestAnimationFrame(apply); };
+  /** While the map moves, the points stop pulsing and sizes are only corrected now and then; once it is still it is drawn once more, exactly. */
+  function nowMoving() {
+    if (!moving) { moving = true; root.classList.add('moving'); }
+    clearTimeout(stillTimer);
+    stillTimer = setTimeout(() => { if (flyRaf || pts.size) { nowMoving(); return; } moving = false; root.classList.remove('moving'); apply(); }, 180);
+  }
   function apply() {
+    if (soonRaf) { cancelAnimationFrame(soonRaf); soonRaf = 0; nowMoving(); }
     clamp();
     const t = `translate(${tx}px, ${ty}px) scale(${s})`;
     imgs.forEach((im) => (im.style.transform = t));
     if (areas) areas.moved(t);
+    const byId = new Map(pins.map((p) => [p.id, p]));
     for (const el of layer.children) {
-      const p = pins.find((x) => x.id === el.dataset.pin);
+      const p = byId.get(el.dataset.pin);
       if (p) el.style.transform = `translate(${tx + p.x * W * s}px, ${ty + p.y * H * s}px)`;
     }
     placeCard();
@@ -167,7 +180,7 @@ export function mountMap(host, opts) {
     const ix = (px - tx) / s, iy = (py - ty) / s;
     s = Math.max(minS(), Math.min(maxS(), ns));
     tx = px - ix * s; ty = py - iy * s;
-    apply();
+    clamp(); applySoon();
   }
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stopFly = () => { if (flyRaf) cancelAnimationFrame(flyRaf); flyRaf = 0; };
@@ -182,7 +195,7 @@ export function mountMap(host, opts) {
       const u = Math.min(1, (n - t0) / 520), e = 1 - Math.pow(1 - u, 3);
       s = s1 * Math.exp(k * e); tx = x1 + (px - x1) * e - cx * s; ty = y1 + (py - y1) * e - cy * s;
       flyRaf = u < 1 ? requestAnimationFrame(step) : 0;
-      apply();
+      nowMoving(); apply();
     };
     flyRaf = requestAnimationFrame(step);
   }
@@ -265,10 +278,13 @@ export function mountMap(host, opts) {
     card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   /** The window stands beside its point, on the side with room, and a line runs from the point to it. */
+  let cardSize = null;
   function placeHud(p) {
     const px = tx + p.x * W * s, py = ty + p.y * H * s, low = vw < 560;
     card.classList.toggle('sheet', low);
-    const cw = card.offsetWidth || 290, ch = card.offsetHeight || 150;
+    // Its size is read when it opens and when the map is still, not on every frame.
+    if (!moving || !cardSize || cardSize.id !== p.id || cardSize.low !== low) cardSize = { id: p.id, low, w: card.offsetWidth || 370, h: card.offsetHeight || 150 };
+    const cw = cardSize.w, ch = cardSize.h;
     let line, end;
     if (low) {
       card.style.transform = '';
@@ -333,15 +349,15 @@ export function mountMap(host, opts) {
       const ns = Math.max(minS(), Math.min(maxS(), g.s0 * (dist(a, b) / g.d0)));
       const ix = (g.m0.x - g.tx0) / g.s0, iy = (g.m0.y - g.ty0) / g.s0;
       s = ns; tx = m.x - ix * s; ty = m.y - iy * s;
-      apply(); return;
+      applySoon(); return;
     }
     const dx = q.x - g.q0.x, dy = q.y - g.q0.y;
     if (!g.moved && Math.hypot(dx, dy) > 6) { g.moved = true; root.classList.add('dragging'); }
     if (!g.moved) return;
-    if (g.type === 'pan') { tx = g.tx0 + dx; ty = g.ty0 + dy; apply(); }
+    if (g.type === 'pan') { tx = g.tx0 + dx; ty = g.ty0 + dy; applySoon(); }
     else if (g.type === 'pin') {
       const p = pins.find((x) => x.id === g.pin);
-      if (p) { const f = frac(q); p.x = f.x; p.y = f.y; apply(); }
+      if (p) { const f = frac(q); p.x = f.x; p.y = f.y; applySoon(); }
     }
   });
   function end(e) {
@@ -532,7 +548,8 @@ export function mountMap(host, opts) {
         svg.style.transform = t;
         svg.classList.toggle('tight', vw < 560 && s < fit * 1.7); // a phone's whole map: codes only, names would run into each other
         const k = Z / (W * s);
-        if (Math.abs(k / (lastK || 1e9) - 1) > 0.02) {
+        // Names and lines keep their size on the screen; during a move they are allowed to be a little off.
+        if (Math.abs(k / (lastK || 1e9) - 1) > (moving ? 0.14 : 0.002)) {
           lastK = k; svg.style.setProperty('--k', k);
           names.style.fontSize = (vw < 560 ? 22 : 32) * k + 'px'; subNames.style.fontSize = (vw < 560 ? 12 : 14) * k + 'px'; marks.style.fontSize = (vw < 560 ? 10.5 : 13) * k + 'px';
         }
@@ -586,8 +603,10 @@ export function mountMap(host, opts) {
       if (ro) ro.disconnect(); else window.removeEventListener('resize', resized);
       document.removeEventListener('keydown', onEsc);
       document.documentElement.classList.remove('wmap-max-open');
-      clearTimeout(stateTimer);
+      clearTimeout(stateTimer); clearTimeout(stillTimer);
+      if (soonRaf) cancelAnimationFrame(soonRaf);
       if (viewRaf) cancelAnimationFrame(viewRaf);
+      if (glass) glass.classList.remove('no-glass');
       stopFly(); gone = true; if (opts.areas) opts.areas.onArea = null;
       opts.onView = null; opts.onCard = null;
     },

@@ -1922,10 +1922,11 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wmap.dragging .wmap-view { cursor: grabbing; }
 .wmap.editing .wmap-view { cursor: crosshair; }
 .wmap-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; -webkit-user-drag: none; }
+.card.no-glass, .wmap-max-open .card, .wmap-max-open .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .wmap-img.low { filter: blur(1px); }
 .wmap-img.full { opacity: 0; transition: opacity .25s ease; }
 .wmap.loaded .wmap-img.full { opacity: 1; }
-.wmap.loaded .wmap-img.low { visibility: hidden; }
+.wmap.loaded .wmap-img.low { visibility: hidden; filter: none; }
 .wmap-pins { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 .wpin { position: absolute; left: 0; top: 0; width: 30px; height: 40px; margin: -40px 0 0 -15px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .wpin-shape { position: absolute; left: 0; top: 0; width: 30px; height: 39px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
@@ -2084,6 +2085,7 @@ span.wat { cursor: default; }
 .hud .wpin::before, .hud .wpin::after { content: ''; position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
 .hud .wpin::before { width: 30px; height: 30px; margin: -15px 0 0 -15px; background: radial-gradient(circle, var(--c) 0, transparent 68%); opacity: .55; }
 .hud .wpin::after { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1.5px solid var(--c); animation: hudping 2.6s ease-out infinite; }
+.wmap.moving .wpin::after { animation-play-state: paused; }
 .hud .wpin:nth-child(3n)::after { animation-delay: -.9s; } .hud .wpin:nth-child(3n+1)::after { animation-delay: -1.7s; }
 .hud .wpd { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--c), 0 0 12px 3px var(--c); }
 .hud .wpin.on::after, .hud .wpin:hover::after { animation: none; transform: scale(1.25); opacity: 1; border-style: dashed; }
