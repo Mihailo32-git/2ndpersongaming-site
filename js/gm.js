@@ -4,7 +4,7 @@ import { Engine, normalizeBuild, moveOldArch } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
 import { mountAccount } from './account.js';
 import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, hpPad, esc } from './ui.js';
-import { signed, titleCase, uid } from './util.js';
+import { signed, titleCase, uid, formatPrice, MONEY, usePageMoney } from './util.js';
 import { slotRows, ordinal } from './casting.js';
 import { openCreatureEditor, blankCreature } from './creature-editor.js';
 import { loadCompanionData, companionSummary } from './companion-ui.js';
@@ -310,7 +310,7 @@ async function pollParty() {
   if (!store.user || !activeParty) return false;
   try {
     const r = await api('party', null, since ? { id: activeParty, since } : { id: activeParty }, 8000);
-    partyMeta = r.party; since = r.now;
+    partyMeta = r.party; since = r.now; usePageMoney(partyMeta.money);
     let changed = false;
     for (const id of [...members.keys()]) if (!r.ids.includes(id)) { members.delete(id); changed = true; }
     for (const c of r.members) {
@@ -901,13 +901,14 @@ function hazardHtml(sb, c, preview) {
   const defLine = [sb.ac ? `<b>AC</b> ${sb.ac + acR.total}` : '', saves].filter(Boolean).join('; ');
   const hpLine = [sb.hardness != null ? `<b>Hardness</b> ${sb.hardness}` : '', sb.hp ? `<b>HP</b> ${sb.hp}${sb.hpNote ? ' ' + esc(sb.hpNote) : ''}` : '',
     sb.immunities?.length ? `<b>Immunities</b> ${defs(sb.immunities)}` : '', sb.weaknesses?.length ? `<b>Weaknesses</b> ${defs(sb.weaknesses)}` : '', sb.resistances?.length ? `<b>Resistances</b> ${defs(sb.resistances)}` : ''].filter(Boolean).join('; ');
-  const credits = db.get('@creatures/' + sb.slug)?.sys === 'sf';
+  // A vehicle's price: credits in Starfinder's data, gp in Pathfinder's.
+  const sfv = db.get('@creatures/' + sb.slug)?.sys === 'sf', price = sb.price == null ? '' : Number.isFinite(Number(sb.price)) ? formatPrice(Number(sb.price) * (sfv ? 10 : 100), sfv ? { sys: 'sf' } : null) : `${sb.price} ${sfv ? 'credits' : 'gp'}`;
   return `
     <div class="sb-head"><h2>${esc(sb.name)}${c.tag ? ` <span class="gm-tag">${esc(c.tag)}</span>` : ''}</h2><span class="sb-type">${kindWord(sb)} ${sb.level}</span></div>
     <div class="sb-traits">${traitChips([SIZES[sb.size] && sb.kind === 'vehicle' ? sb.size : null, ...(sb.traits || [])].filter(Boolean).map((t) => (SIZES[t] ? SIZES[t].toLowerCase() : t)), sb.rarity)}</div>
     ${preview ? '' : sbHpBlock(c)}
     <div class="sb-body">
-      ${sb.kind === 'vehicle' ? [line('Price', sb.price != null ? `${sb.price} ${credits ? 'credits' : 'gp'}` : ''), line('Space', esc(sb.space || '')), line('Crew', esc(sb.crew || '')),
+      ${sb.kind === 'vehicle' ? [line('Price', esc(price)), line('Space', esc(sb.space || '')), line('Crew', esc(sb.crew || '')),
         line('Passengers', esc(sb.passengers || '')), line('Piloting Check', esc(sb.piloting || ''))].join('')
         : line('Stealth', sb.stealth != null ? `${signed(sb.stealth)} (DC ${sb.stealth + 10})${sb.stealthNote ? ' ' + esc(sb.stealthNote) : ''}${sb.complex ? ' · rolls initiative with Stealth' : ''}` : '')}
       ${sb.desc ? `<div class="sb-desc sb-hz-desc">${sb.desc}</div>` : ''}
@@ -1279,6 +1280,8 @@ async function openManage() {
       <label class="field"><span>Party name</span><input type="text" id="mName" maxlength="100" value="${esc(partyMeta.name)}"></label>
       <label class="field"><span>Game</span><select id="mGame"><option value="">Each character chooses</option>${Object.keys(GAMES).map((g) => `<option value="${g}" ${partyMeta.game === g ? 'selected' : ''}>${esc(GAMES[g])}</option>`).join('')}</select></label>
       <p class="muted small" style="margin:-4px 0 10px">The party's characters switch to this game when their players next open them.</p>
+      <label class="field"><span>Money</span><select id="mMoney"><option value="">Follow the game</option>${Object.keys(MONEY).map((k) => `<option value="${k}" ${partyMeta.money === k ? 'selected' : ''}>${esc(MONEY[k])}</option>`).join('')}</select></label>
+      <p class="muted small" style="margin:-4px 0 10px">What wallets and prices show for the whole party. 1 gp = 10 credits, so nobody gains or loses anything when you switch. Players see it when they next open their sheet.${partyMeta.money ? '' : ' Now: credits in a Starfinder game, coins in a Pathfinder one; a mixed game has coins, with Starfinder prices in credits.'}</p>
       <div class="gm-join">
         <div><span class="label">Join code</span><div class="gm-join-code">${esc(fmtCode(partyMeta.code))}</div></div>
         <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn small" id="mCopy">Copy code</button><button type="button" class="btn small" id="mLink">Copy join link</button><button type="button" class="btn small ghost" id="mNew">New code</button></div>
@@ -1289,9 +1292,10 @@ async function openManage() {
       ${mine.filter((c) => !inParty.has(c.id) && !String(c.id).startsWith('tmp-') && !String(c.id).startsWith('local-')).length ? `<h3 class="inv-h">Add one of your characters</h3>
         ${mine.filter((c) => !inParty.has(c.id) && !String(c.id).startsWith('tmp-') && !String(c.id).startsWith('local-')).map((c) => `<div class="gm-mem"><span>${esc(c.name || 'Unnamed')} <span class="muted small">level ${c.level || ''}</span></span><button type="button" class="btn small" data-addmine="${esc(c.id)}">Add</button></div>`).join('')}` : ''}
       <div class="row between" style="margin-top:16px"><button type="button" class="btn danger ghost" id="mDel">Delete party</button><button type="button" class="btn primary" data-close>Done</button></div>`;
-    const upd = async (data) => { try { partyMeta = (await api('party_update', { id: partyMeta.id, ...data })).party; await loadParties(); draw(); renderParty(); } catch (e) { toast(e.message, 'error'); } };
+    const upd = async (data) => { try { partyMeta = (await api('party_update', { id: partyMeta.id, ...data })).party; usePageMoney(partyMeta.money); await loadParties(); draw(); renderParty(); } catch (e) { toast(e.message, 'error'); } };
     $('#mName', m.body).onchange = (e) => upd({ name: e.target.value });
     $('#mGame', m.body).onchange = async (e) => { await upd({ game: e.target.value }); since = null; members.clear(); await pollParty(); render(); };
+    $('#mMoney', m.body).onchange = async (e) => { await upd({ money: e.target.value }); render(); };
     $('#mCopy', m.body).onclick = () => copy(fmtCode(partyMeta.code), 'Join code');
     $('#mLink', m.body).onclick = () => copy(link.replace(/join=.*/, 'join=' + partyMeta.code), 'Join link');
     $('#mNew', m.body).onclick = async () => { if (await confirmBox('Make a new join code? The old one stops working; players who already joined stay.')) upd({ newCode: true }); };

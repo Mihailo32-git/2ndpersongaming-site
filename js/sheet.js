@@ -8,7 +8,7 @@ import { attachPrefs, isFavFeat, toggleFavFeat, onPrefsChange } from './prefs.js
 import { SKILL_ACTIONS, CORE_BASIC, NEEDS_SPEED, BASIC_ROLLS, modeOf, costOf, originOf, ORIGIN_ORDER, skillActionRec, skillActionKey } from './actions.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { modal, toast, confirmBox, showRef, wireRefs, traitChips, traitLink, actionGlyph, rankBadge, hpPad, esc } from './ui.js';
-import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatBulk, walletCoins, PAGE } from './util.js';
+import { ATTRS, ATTR_NAMES, SKILLS, SAVES, RANKS, signed, titleCase, formatPrice, formatMoney, formatBulk, walletCoins, PAGE, inCredits, usePageMoney, partyMoneyOf } from './util.js';
 import { test, itemOptions } from './predicate.js';
 import { slotRows, ordinal, spellList, isCantrip, attrLabel, spellHolder, holderName } from './casting.js';
 import { openSpellPicker, rarityBadge } from './pickers.js';
@@ -47,6 +47,7 @@ try {
     // The GM opening a player's sheet from the GM screen: read-only, from the party.
     const r = await api('party', null, { id: gmView.party });
     charRec = r.members.find((m) => m.id === gmView.member);
+    if (charRec) charRec.partyMoney = r.party.money;
     if (!charRec) throw new Error('This character isn’t in your party any more.');
   }
   else if (params.get('id')) charRec = await store.get(params.get('id'));
@@ -65,6 +66,7 @@ const build = normalizeBuild(charRec.build);
 // A party whose GM set the game: the character follows it (saved below, once the page is up).
 const followedParty = !readOnly && setBuildGame(build, partyGameOf(charRec));
 await db.forBuild(build); // Starfinder's data too when the character plays it
+usePageMoney(partyMoneyOf(charRec), build);
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
   shieldHp: {}, used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
@@ -1656,7 +1658,7 @@ function openStaffEditor(id = null) {
     const ranks = [0, ...Array.from({ length: top }, (_, i) => i + 1)];
     m.body.innerHTML = `<div class="ps-form">
       <label class="field"><span>Name</span><input type="text" id="psName" maxlength="60" placeholder="Staff of the Glass Theatre" value="${esc(d.name || '')}"></label>
-      <label class="field"><span>Staff level</span><select id="psLevel">${PSTAFF.map(([l, g, t]) => `<option value="${l}" ${l === lvl ? 'selected' : ''}>Level ${l} · up to ${ordinal(t)}-rank spells · ${g.toLocaleString('en')} gp${l > ch.level ? ' (above your level)' : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>Staff level</span><select id="psLevel">${PSTAFF.map(([l, g, t]) => `<option value="${l}" ${l === lvl ? 'selected' : ''}>Level ${l} · up to ${ordinal(t)}-rank spells · ${formatPrice(g * 100)}${l > ch.level ? ' (above your level)' : ''}</option>`).join('')}</select></label>
       <p class="muted small">One cantrip and two spells of each rank. Put a lower-rank spell in a higher slot to cast it heightened, or the same spell at several ranks. You can only cast spells from it that are on your spell list.</p>
       <div class="ps-ranks">${ranks.map((r) => {
         const list = slots(r), n = r === 0 ? 1 : 2;
@@ -1665,7 +1667,7 @@ function openStaffEditor(id = null) {
           return `<span class="ps-slot ${sp ? 'on' : ''}"><button type="button" class="ps-pick" data-psr="${r}" data-psi="${i}">${sp ? esc(sp.name) + (sp.rank && sp.rank < r ? ` <span class="muted small">(heightened)</span>` : '') : '+ Choose'}</button>${sp ? `<button type="button" class="ps-x" data-psx="${r}:${i}" aria-label="Clear">×</button>` : ''}</span>`;
         }).join('')}</div></div>`;
       }).join('')}</div>
-      ${it ? '' : `<label class="check small"><input type="checkbox" id="psPay" ${pay ? 'checked' : ''}> Take the price (${gp.toLocaleString('en')} gp) from my money</label>`}
+      ${it ? '' : `<label class="check small"><input type="checkbox" id="psPay" ${pay ? 'checked' : ''}> Take the price (${formatPrice(gp * 100)}) from my money</label>`}
       <div class="row end" style="margin-top:12px">${it ? '' : ''}<button type="button" class="btn" id="psCancel">Cancel</button><button type="button" class="btn primary" id="psSave">${it ? 'Save staff' : 'Make staff'}</button></div>
     </div>`;
     $('#psName', m.body).oninput = (e) => { d.name = e.target.value; };
@@ -1767,8 +1769,8 @@ function wireRunesShop(el) {
 }
 // Money, without going to the builder: add or spend an amount in gp, sp or cp, quick +gp buttons, or set the exact total.
 // Money is kept in copper (build.money); the coins update as you go and the sheet saves each change.
-// A Starfinder game counts credits (1 credit = 1 sp).
-const coinUnits = () => (PAGE.game === 'sf' ? { credits: 10 } : { gp: 100, sp: 10, cp: 1 });
+// In credits, 1 credit = 1 sp.
+const coinUnits = () => (inCredits() ? { credits: 10 } : { gp: 100, sp: 10, cp: 1 });
 function openMoney() {
   const m = modal('Money', { cls: 'money-modal' });
   const COIN = coinUnits();
@@ -1778,32 +1780,34 @@ function openMoney() {
     const cp = build.money || 0;
     const coins = walletCoins(cp);
     m.body.innerHTML = `
-      <div class="inv-coins">${coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('')}</div>
-      <p class="muted small money-total">Total ${esc(formatPrice(cp))}</p>
+      <div class="inv-coins">${coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n.toLocaleString()}</span><span class="coin-l">${c}</span></div>`).join('')}</div>
+      <p class="muted small money-total">Total ${esc(formatMoney(cp))}</p>
       <div class="money-row">
-        <input type="number" class="num money-amt" min="0" step="1" inputmode="numeric" placeholder="Amount" aria-label="Amount">
+        <input type="number" class="num money-amt" min="0" step="${cr ? 0.1 : 1}" inputmode="${cr ? 'decimal' : 'numeric'}" placeholder="Amount" aria-label="Amount">
         <div class="money-unit" role="group" aria-label="Coin">${Object.keys(COIN).map((u) => `<button type="button" class="chipbtn" data-unit="${u}" aria-pressed="${u === unit}">${u}</button>`).join('')}</div>
       </div>
       <div class="money-actions"><button type="button" class="btn primary" data-madd>+ Add</button><button type="button" class="btn" data-mspend>− Spend</button></div>
-      <div class="money-quick"><span class="lbl">Quick add</span>${(cr ? [10, 50, 100, 500, 1000] : [1, 5, 10, 50, 100]).map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} ${cr ? 'cr' : 'gp'}</button>`).join('')}</div>${PAGE.game === 'both' ? '<p class="muted small" style="margin:0">Starfinder prices are in credits: 1 credit = 1 sp.</p>' : ''}
+      <div class="money-quick"><span class="lbl">Quick add</span>${(cr ? [10, 50, 100, 500, 1000] : [1, 5, 10, 50, 100]).map((n) => `<button type="button" class="chipbtn" data-mq="${n}">+${n} ${cr ? 'cr' : 'gp'}</button>`).join('')}</div>${PAGE.game === 'both' && !PAGE.money ? '<p class="muted small" style="margin:0">Starfinder prices are in credits: 1 credit = 1 sp.</p>' : ''}
       <details class="money-set"><summary>Set the exact amount</summary>
-        <div class="money-set-row">${coins.map(([c, n]) => `<label class="field"><span>${c}</span><input type="number" class="num" min="0" step="1" inputmode="numeric" data-set="${c}" value="${n}"></label>`).join('')}
+        <div class="money-set-row">${coins.map(([c, n]) => `<label class="field"><span>${c}</span><input type="number" class="num" min="0" step="${cr ? 0.1 : 1}" inputmode="${cr ? 'decimal' : 'numeric'}" data-set="${c}" value="${n}"></label>`).join('')}
           <button type="button" class="btn" data-mset>Save</button></div></details>`;
     const amt = $('.money-amt', m.body);
-    const amount = () => Math.max(0, Math.floor(Number(amt.value) || 0)) * COIN[unit];
+    // Credits can have a tenth (1 cp); coins are whole.
+    const inCp = (v, k) => Math.max(0, cr ? Math.round((Number(v) || 0) * k) : Math.floor(Number(v) || 0) * k);
+    const amount = () => inCp(amt.value, COIN[unit]);
     $$('[data-unit]', m.body).forEach((b) => (b.onclick = () => { unit = b.dataset.unit; $$('[data-unit]', m.body).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); amt.focus(); }));
     $('[data-madd]', m.body).onclick = () => { const v = amount(); if (v) apply(v, `Added ${formatPrice(v)}`); else amt.focus(); };
     $('[data-mspend]', m.body).onclick = () => { const v = amount(); if (v) apply(-v, `Spent ${formatPrice(v)}`); else amt.focus(); };
     amt.onkeydown = (e) => { if (e.key === 'Enter') $('[data-madd]', m.body).click(); };
     $$('[data-mq]', m.body).forEach((b) => (b.onclick = () => { const v = Number(b.dataset.mq) * (cr ? 10 : 100); apply(v, `Added ${formatPrice(v)}`); }));
     $('[data-mset]', m.body).onclick = () => {
-      const v = Object.entries(COIN).reduce((t, [c, k]) => t + Math.max(0, Math.floor(Number($(`[data-set="${c}"]`, m.body).value) || 0)) * k, 0);
-      build.money = v; saveBuild(); change(); toast(`Money set to ${formatPrice(v)}`); draw();
+      const v = Object.entries(COIN).reduce((t, [c, k]) => t + inCp($(`[data-set="${c}"]`, m.body).value, k), 0);
+      build.money = v; saveBuild(); change(); toast(`Money set to ${formatMoney(v)}`); draw();
     };
   };
   const apply = (delta, msg) => {
     const next = (build.money || 0) + delta;
-    if (next < 0) { toast(`Not enough money: you have ${formatPrice(build.money || 0)}.`, 'error'); return; }
+    if (next < 0) { toast(`Not enough money: you have ${formatMoney(build.money)}.`, 'error'); return; }
     build.money = next; saveBuild(); change(); toast(msg); draw();
   };
   draw();
@@ -1821,16 +1825,16 @@ function openShop() {
   // by its level, in the staff's own window).
   const MAKE = 'Make your own';
   items.unshift({ key: 'make:relic', name: 'Personal relic', level: 1, rec: db.get('@equipment/personal-relic'), group: MAKE, special: 'relic', meta: 'Name it and choose its gifts' },
-    { key: 'make:staff', name: 'Personal staff', level: 5, group: MAKE, special: 'staff', meta: 'Choose its spells · from 160 gp',
+    { key: 'make:staff', name: 'Personal staff', level: 5, group: MAKE, special: 'staff', meta: `Choose its spells · from ${formatPrice(16000)}`,
       rec: { slug: 'personal-staff', name: 'Personal staff', type: 'equipment', level: 5, traits: ['magical', 'staff'], usage: 'held-in-one-hand', price: 16000 } });
   for (const x of items) if (!x.group) x.group = 'Items';
-  const sub = () => `Money <b>${build.money ? esc(formatPrice(build.money)) : "0 gp"}</b> · <label class="check small" style="display:inline-flex"><input type="checkbox" data-free ${free ? 'checked' : ''}> Add without paying</label>`;
+  const sub = () => `Money <b>${esc(formatMoney(build.money))}</b> · <label class="check small" style="display:inline-flex"><input type="checkbox" data-free ${free ? 'checked' : ''}> Add without paying</label>`;
   const refreshSub = () => { const d = [...document.querySelectorAll('.drawer')].pop(); const s = d && d.querySelector('.dr-sub'); if (s) { s.innerHTML = sub(); const f = s.querySelector('[data-free]'); if (f) f.onchange = () => { free = f.checked; }; } };
   openDrawer({
     title: 'Shop', subtitle: sub(), items, db, placeholder: 'Search items…',
     levelFilter: { from: 0, to: ch.level, max: Math.max(ch.level, ...items.map((x) => x.level || 0)), label: 'Item level' },
     chips: shopChips(),
-    detail: (x) => x.special ? `<h3>${esc(x.name)}</h3><p class="muted small">${x.special === 'relic' ? 'Relic · grows with you · no price' : 'Staff · level 5 to 19 · 160 gp and up'}</p>${x.special === 'staff' ? '<p class="small">One cantrip and two spells of each rank it can hold, chosen by you. Prepare it at daily preparations and cast from it on the Spells tab.</p>' : ''}`
+    detail: (x) => x.special ? `<h3>${esc(x.name)}</h3><p class="muted small">${x.special === 'relic' ? 'Relic · grows with you · no price' : `Staff · level 5 to 19 · ${esc(formatPrice(16000))} and up`}</p>${x.special === 'staff' ? '<p class="small">One cantrip and two spells of each rank it can hold, chosen by you. Prepare it at daily preparations and cast from it on the Spells tab.</p>' : ''}`
       : `<h3>${esc(x.name)}</h3><p class="muted small">Level ${x.level} · ${esc(itemKind(x.rec) || titleCase(x.rec.type))} · ${esc(formatPrice(x.rec.price, x.rec))}${x.rec.per > 1 ? ' for ' + x.rec.per : ''} · ${x.rec.bulk ? esc(formatBulk(x.rec.bulk)) + ' bulk' : 'negligible bulk'}</p>${traitChips(x.rec.traits, x.rec.rarity)}`,
     textRef: (x) => (x.special === 'relic' ? '@equipment/personal-relic' : x.special ? null : x.key), canPick: () => true,
     pickLabel: (x) => (x.special ? `Make a ${x.name.toLowerCase()}…` : (free ? 'Add ' : 'Buy for ' + formatPrice(x.rec.price, x.rec) + ' · ') + x.name),
@@ -1969,9 +1973,9 @@ TAB_RENDER.equipment = (el) => {
   } else {
     const cp = build.money || 0;
     const coins = walletCoins(cp);
-    const coinHtml = coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n}</span><span class="coin-l">${c}</span></div>`).join('');
+    const coinHtml = coins.map(([c, n]) => `<div class="coin coin-${c}"><span class="coin-n">${n.toLocaleString()}</span><span class="coin-l">${c}</span></div>`).join('');
     pack = (readOnly ? `<div class="inv-coins">${coinHtml}</div>` : `<button type="button" class="inv-coins coins-btn" data-money aria-label="Add or spend money">${coinHtml}</button>`) + `
-      <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatPrice(cp))}${readOnly ? '' : ' · tap the coins to add or spend'}</div>
+      <div class="muted small" style="margin:6px 0 10px">Total ${esc(formatMoney(cp))}${readOnly ? '' : ' · tap the coins to add or spend'}</div>
       ${treasure.map(itemRow).join('') || '<p class="muted small">No gems or art objects.</p>'}`;
   }
 
@@ -1981,7 +1985,7 @@ TAB_RENDER.equipment = (el) => {
         <div class="inv-bar ${ch.bulk.total > ch.bulk.encumbered ? 'over' : ''}"><div style="width:${Math.min(100, (ch.bulk.total / Math.max(1, ch.bulk.encumbered + 5)) * 100)}%"></div><i style="left:${(ch.bulk.encumbered / (ch.bulk.encumbered + 5)) * 100}%"></i></div></div>
       <div class="inv-stat"><span class="label">Hands</span><b class="${hands > 2 ? 'bad' : ''}">${hands}</b><span class="muted">/ 2</span></div>
       <div class="inv-stat"><span class="label">Invested</span><b class="${invested > 10 ? 'bad' : ''}">${invested}</b><span class="muted">/ 10</span></div>
-      <div class="inv-stat"><span class="label">Money</span><b>${esc(formatPrice(build.money))}</b></div>
+      <div class="inv-stat"><span class="label">Money</span><b>${esc(formatMoney(build.money))}</b></div>
       ${readOnly ? '' : '<button type="button" class="btn small no-print" data-money>± Money</button><button type="button" class="btn small no-print" data-shop>Shop &amp; add items</button><button type="button" class="btn small no-print" data-pstaffnew>+ Personal staff</button>'}
     </div>
     ${ch.bulk.total > ch.bulk.encumbered ? (state.conditions.some((c) => c.slug === 'encumbered')
@@ -2124,7 +2128,7 @@ TAB_RENDER.inventory = (el) => {
         <div class="il-num">${r.bulk ? esc(formatBulk(Math.round(r.bulk * 10) / 10)) : '—'}</div>
         <div class="il-num">${r.value ? esc(formatPrice(r.value)) : '—'}</div>
       </div>`).join('') || '<p class="muted small" style="padding:10px">Nothing here.</p>';
-    $('.il-foot', el).innerHTML = `<span>${shown.length} item${shown.length === 1 ? '' : 's'}</span><span>Bulk <b>${esc(formatBulk(Math.round(tb * 10) / 10))}</b></span><span>Value <b>${esc(formatPrice(tv))}</b></span><span>Money <b>${esc(formatPrice(build.money))}</b></span>`;
+    $('.il-foot', el).innerHTML = `<span>${shown.length} item${shown.length === 1 ? '' : 's'}</span><span>Bulk <b>${esc(formatBulk(Math.round(tb * 10) / 10))}</b></span><span>Value <b>${esc(formatPrice(tv))}</b></span><span>Money <b>${esc(formatMoney(build.money))}</b></span>`;
     wireInv(el);
     wireRunesShop(el);
     wireItemFavs(el);

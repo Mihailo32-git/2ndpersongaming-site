@@ -109,7 +109,7 @@ function db(): PDO {
 
 /** Creates or upgrades the tables. Schema 2: character versions, password resets, attempt kinds. Schema 3: parties. Schema 4: saved encounters. Schema 5: homebrew (GM's own creatures). Schema 6: World pages and pictures. Schema 7: admins, last seen. Schema 8: account preferences (favorite feats). Schema 9: World page pictures and documents (PDF). */
 function ensureSchema(PDO $pdo): void {
-    $want = '10';
+    $want = '11';
     try {
         $v = $pdo->query("SELECT v FROM app_meta WHERE k = 'schema'")->fetchColumn();
         if ($v === $want) return;
@@ -159,6 +159,8 @@ function ensureSchema(PDO $pdo): void {
     if (!$hasCol('world_files', 'name')) $pdo->exec($lite ? "ALTER TABLE world_files ADD COLUMN name TEXT NOT NULL DEFAULT ''" : "ALTER TABLE world_files ADD COLUMN name VARCHAR(200) NOT NULL DEFAULT ''");
     // Schema 10: the game a party plays (pf, sf or both; empty: each character chooses), which its members' characters follow.
     if (!$hasCol('parties', 'game')) $pdo->exec($lite ? "ALTER TABLE parties ADD COLUMN game TEXT NOT NULL DEFAULT ''" : "ALTER TABLE parties ADD COLUMN game VARCHAR(4) NOT NULL DEFAULT ''");
+    // Schema 11: the money a party uses (gold or credits; empty: what goes with the game).
+    if (!$hasCol('parties', 'money')) $pdo->exec($lite ? "ALTER TABLE parties ADD COLUMN money TEXT NOT NULL DEFAULT ''" : "ALTER TABLE parties ADD COLUMN money VARCHAR(8) NOT NULL DEFAULT ''");
     $pdo->prepare($lite ? "INSERT OR REPLACE INTO app_meta (k, v) VALUES ('schema', ?)" : "REPLACE INTO app_meta (k, v) VALUES ('schema', ?)")->execute([$want]);
 }
 
@@ -293,6 +295,14 @@ function partyGameOf(int $charId): ?string {
     $g = array_values(array_filter($st->fetchAll(PDO::FETCH_COLUMN), fn($x) => in_array($x, GAMES, true)));
     return !$g ? null : (count($g) === 1 ? $g[0] : 'both');
 }
+const MONEY = ['gold', 'credits'];
+/** The money a character's parties use: null when none set it, or when they differ. */
+function partyMoneyOf(int $charId): ?string {
+    $st = db()->prepare('SELECT DISTINCT p.money FROM party_members m JOIN parties p ON p.id = m.party_id WHERE m.character_id = ?');
+    $st->execute([$charId]);
+    $m = array_values(array_filter($st->fetchAll(PDO::FETCH_COLUMN), fn($x) => in_array($x, MONEY, true)));
+    return count($m) === 1 ? $m[0] : null;
+}
 // ------------------------------------------------------------------ parties
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I to mix up
 function newCode(): string {
@@ -325,7 +335,7 @@ function partyOut(array $p): array {
     $st = db()->prepare('SELECT COUNT(*) FROM party_members WHERE party_id = ?');
     $st->execute([$p['id']]);
     return ['id' => (string)$p['id'], 'name' => $p['name'], 'code' => $p['code'], 'locked' => (bool)$p['locked'], 'members' => (int)$st->fetchColumn(),
-        'game' => in_array($p['game'] ?? '', GAMES, true) ? $p['game'] : ''];
+        'game' => in_array($p['game'] ?? '', GAMES, true) ? $p['game'] : '', 'money' => in_array($p['money'] ?? '', MONEY, true) ? $p['money'] : ''];
 }
 
 // ------------------------------------------------------------------ World
@@ -739,7 +749,7 @@ switch ("$method $route") {
     case 'GET character':
         $u = needUser();
         $c = ownChar((int)($_GET['id'] ?? 0), $u['id']);
-        ok(['character' => charOut($c) + ['partyGame' => partyGameOf((int)$c['id'])]]);
+        ok(['character' => charOut($c) + ['partyGame' => partyGameOf((int)$c['id']), 'partyMoney' => partyMoneyOf((int)$c['id'])]]);
 
     case 'POST character':
         $u = needUser();
@@ -806,7 +816,7 @@ switch ("$method $route") {
         $st->execute([$t]);
         $c = $st->fetch();
         if (!$c) fail(404, 'This sheet is no longer shared');
-        $out = charOut($c);
+        $out = charOut($c) + ['partyMoney' => partyMoneyOf((int)$c['id'])];
         unset($out['share_token']);
         ok(['character' => $out]);
 
@@ -834,7 +844,8 @@ switch ("$method $route") {
         $locked = isset($b['locked']) ? (int)(bool)$b['locked'] : (int)$p['locked'];
         $code = !empty($b['newCode']) ? newCode() : $p['code'];
         $game = isset($b['game']) && ($b['game'] === '' || in_array($b['game'], GAMES, true)) ? $b['game'] : ($p['game'] ?? '');
-        db()->prepare('UPDATE parties SET name=?, locked=?, code=?, game=?, updated_at=? WHERE id=?')->execute([$name, $locked, $code, $game, now(), $p['id']]);
+        $money = isset($b['money']) && ($b['money'] === '' || in_array($b['money'], MONEY, true)) ? $b['money'] : ($p['money'] ?? '');
+        db()->prepare('UPDATE parties SET name=?, locked=?, code=?, game=?, money=?, updated_at=? WHERE id=?')->execute([$name, $locked, $code, $game, $money, now(), $p['id']]);
         ok(['party' => partyOut(ownParty((int)$p['id'], $u['id']))]);
 
     case 'POST party_delete':
@@ -1026,7 +1037,7 @@ switch ("$method $route") {
         }
         $gmName = db()->prepare('SELECT name FROM users WHERE id = ?');
         $gmName->execute([$p['owner_id']]);
-        $out = ['party' => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => (string)$gmName->fetchColumn(), 'isGm' => $gm], 'me' => (string)$u['id'],
+        $out = ['party' => ['id' => (string)$p['id'], 'name' => $p['name'], 'gm' => (string)$gmName->fetchColumn(), 'isGm' => $gm, 'money' => in_array($p['money'] ?? '', MONEY, true) ? $p['money'] : ''], 'me' => (string)$u['id'],
             'people' => $people, 'ids' => array_map('strval', $ids->fetchAll(PDO::FETCH_COLUMN)), 'pages' => $pages, 'now' => iso(now())];
         if ($gm) {
             $st = db()->prepare('SELECT COALESCE(SUM(bytes), 0) FROM world_files WHERE party_id = ?');

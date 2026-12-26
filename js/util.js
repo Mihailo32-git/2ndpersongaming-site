@@ -27,7 +27,14 @@ export const partyGameOf = (rec) => (rec && GAMES[rec.partyGame] ? rec.partyGame
  * also counts as the Pathfinder slug, so rules keyed to it (Signature Spells, Cantrip Expansion…) work for both. */
 export const ownedSlugsOf = (items) => new Set((items || []).flatMap((i) => (i.rec.sys === 'sf' && /-sf$/.test(i.rec.slug) ? [i.rec.slug, i.rec.slug.slice(0, -3)] : [i.rec.slug])));
 /** The game the page's lists offer (set by DB.setGame): in a mixed game, Starfinder options get a badge. */
-export const PAGE = { game: 'pf' };
+export const PAGE = { game: 'pf', money: '' };
+/** What money can be kept in: the party's setting, else the character's own, else what goes with the game (credits in
+ *  Starfinder; in a mixed game coins, with Starfinder prices in credits). */
+export const MONEY = { gold: 'Gold, silver and copper', credits: 'Credits' };
+export const partyMoneyOf = (rec) => (rec && MONEY[rec.partyMoney] ? rec.partyMoney : null);
+export const usePageMoney = (partyMoney, build) => { const own = build?.options?.money; PAGE.money = MONEY[partyMoney] ? partyMoney : MONEY[own] ? own : ''; };
+/** Whether to show an amount in credits. rec: the item, for an item's price. */
+export const inCredits = (rec) => (PAGE.money ? PAGE.money === 'credits' : PAGE.game === 'sf' || rec?.sys === 'sf');
 const PF_SKILL_TABLE = {};
 /** A character's skills (with Starfinder's when its game has them), alphabetical. */
 export function skillsFor(game) {
@@ -65,10 +72,9 @@ export function signed(n) {
 export function rankBonus(rank, level) {
   return rank > 0 ? rank * 2 + level : 0;
 }
-/** A price (in copper) as coins, or in credits (1 credit = 1 sp) in a Starfinder game and for Starfinder items in a mixed
- * one. rec: the item, when it is an item's price. */
+/** A price (in copper) as coins or in credits (1 credit = 1 sp): see inCredits. rec: the item, when it is an item's price. */
 export function formatPrice(cp, rec) {
-  if (PAGE.game === 'sf' || (PAGE.game === 'both' && rec && rec.sys === 'sf')) return formatCredits(cp);
+  if (inCredits(rec)) return formatCredits(cp);
   cp = Math.round(cp || 0);
   if (cp === 0) return '—';
   const gp = Math.floor(cp / 100), sp = Math.floor((cp % 100) / 10), c = cp % 10;
@@ -84,8 +90,10 @@ export function formatCredits(cp) {
   const c = cp / 10;
   return (Number.isInteger(c) ? c.toLocaleString() : c.toLocaleString(undefined, { maximumFractionDigits: 1 })) + (c === 1 ? ' credit' : ' credits');
 }
-/** Money as the wallet shows it: credits in a Starfinder game, else gold, silver and copper. */
-export const walletCoins = (cp) => (PAGE.game === 'sf' ? [['credits', Math.floor((cp || 0) / 10)]] : [['gp', Math.floor((cp || 0) / 100)], ['sp', Math.floor(((cp || 0) % 100) / 10)], ['cp', (cp || 0) % 10]]);
+/** What someone has, with a zero that says so. */
+export const formatMoney = (cp) => (cp ? formatPrice(cp) : inCredits() ? '0 credits' : '0 gp');
+/** Money as the wallet shows it: credits (a leftover copper is 0.1), else gold, silver and copper. */
+export const walletCoins = (cp) => (inCredits() ? [['credits', Math.round(cp || 0) / 10]] : [['gp', Math.floor((cp || 0) / 100)], ['sp', Math.floor(((cp || 0) % 100) / 10)], ['cp', (cp || 0) % 10]]);
 /** What one unit of each wallet coin is worth, in copper. */
 export const COIN_CP = { gp: 100, sp: 10, cp: 1, credits: 10 };
 export function formatBulk(b) {

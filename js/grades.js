@@ -26,7 +26,7 @@ export const SHIELD_GRADES = {
   advanced: { level: 8, hardness: 3, hp: 56, credits: 3000 },
   superior: { level: 11, hardness: 3, hp: 68, credits: 9000 },
   elite: { level: 14, hardness: 5, hp: 80, credits: 25000 },
-  ultimate: { level: 18, hardness: 6, hp: 100, credits: 800000 },
+  ultimate: { level: 18, hardness: 6, hp: 100, credits: 80000 },
   paragon: { level: 20, hardness: 7, hp: 120, credits: 320000 },
 };
 const TABLE = { weapon: WEAPON_GRADES, armor: ARMOR_GRADES, shield: SHIELD_GRADES };

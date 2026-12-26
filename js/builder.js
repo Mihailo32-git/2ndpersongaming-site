@@ -9,7 +9,7 @@ import { Store } from './store.js';
 import { attachPrefs } from './prefs.js';
 import { mountAccount, syncLabel, saveWithConflictCheck, askConflict } from './account.js';
 import { toast, showRef, wireRefs, actionGlyph, rankBadge, esc, modal } from './ui.js';
-import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName } from './util.js';
+import { ATTRS, ATTR_NAMES, SKILLS, RANKS, signed, titleCase, formatPrice, formatBulk, uid, refParts, loreName, MONEY, PAGE, inCredits, usePageMoney, partyMoneyOf } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, openSpellPicker, rarityBadge, recDetail, wireShow } from './pickers.js';
 import { openDrawer } from './drawer.js';
 import { SHOP_CATS, shopCats, itemKind } from './itemcats.js';
@@ -44,6 +44,8 @@ const build = normalizeBuild(charRec.build);
 // A party whose GM set the game: the character follows it.
 const partyGame = partyGameOf(charRec);
 const followedParty = setBuildGame(build, partyGame);
+const partyMoney = partyMoneyOf(charRec);
+usePageMoney(partyMoney, build);
 await db.forBuild(build); // Starfinder's data too when the character plays it
 // Another device saved this character while this one still held unsent changes: settle it first.
 if (charRec.id && store.conflictFor(charRec.id)) {
@@ -924,17 +926,17 @@ RENDER.gear = (root) => {
     drawShop();
     function drawInv() {
       const money = build.money ?? 1500;
-      const cr = gameOf(build) === 'sf';
+      const cr = inCredits();
       invCol.innerHTML = `<div class="card"><h3>Money</h3><div class="row">${cr
-        ? `<label class="field"><span>Credits</span><input type="number" class="num" id="credits" min="0" value="${Math.floor(money / 10)}"></label>`
+        ? `<label class="field"><span>Credits</span><input type="number" class="num" id="credits" min="0" step="0.1" value="${money / 10}"></label>`
         : `<label class="field"><span>Gold</span><input type="number" class="num" id="gp" min="0" value="${Math.floor(money / 100)}"></label>
           <label class="field"><span>Silver</span><input type="number" class="num" id="sp" min="0" value="${Math.floor((money % 100) / 10)}"></label>
           <label class="field"><span>Copper</span><input type="number" class="num" id="cp" min="0" value="${money % 10}"></label>`}</div>
-          <p class="muted small" style="margin:0">${cr ? '1st-level characters usually start with 150 credits.' : '1st-level characters usually start with 15 gp.'} Ask your GM at higher levels.${gameOf(build) === 'both' ? ' Starfinder prices are in credits: 1 credit = 1 sp.' : ''}</p></div>
+          <p class="muted small" style="margin:0">${cr ? '1st-level characters usually start with 150 credits.' : '1st-level characters usually start with 15 gp.'} Ask your GM at higher levels.${gameOf(build) === 'both' && !PAGE.money ? ' Starfinder prices are in credits: 1 credit = 1 sp.' : ''}</p></div>
         <div class="card"><div class="section-title"><h3>Inventory</h3><span class="small muted">Bulk ${ch.bulk.total} / ${ch.bulk.encumbered} (max ${ch.bulk.max})</span></div>
         ${ch.inventory.length ? ch.inventory.map((it) => invRow(it)).join('') : '<p class="muted small">Nothing yet. Add items from the shop.</p>'}</div>
         ${formulaCard()}`;
-      const setMoney = () => { build.money = cr ? (Number($('#credits', invCol).value) || 0) * 10 : (Number($('#gp', invCol).value) || 0) * 100 + (Number($('#sp', invCol).value) || 0) * 10 + (Number($('#cp', invCol).value) || 0); markDirty(); };
+      const setMoney = () => { build.money = cr ? Math.max(0, Math.round((Number($('#credits', invCol).value) || 0) * 10)) : (Number($('#gp', invCol).value) || 0) * 100 + (Number($('#sp', invCol).value) || 0) * 10 + (Number($('#cp', invCol).value) || 0); markDirty(); };
       (cr ? ['#credits'] : ['#gp', '#sp', '#cp']).forEach((sel) => ($(sel, invCol).onchange = setMoney));
       const find = (id) => build.inventory.find((x) => x.id === id);
       const redraw = () => { update(false); drawInv(); };
@@ -1012,6 +1014,7 @@ RENDER.details = (root) => {
       <label class="field"><span>Notes</span><textarea id="notes" placeholder="Backstory, personality, anything else">${esc(build.details?.notes || '')}</textarea></label></div>`)}
     ${group('Table options', `<div class="pad">
       <label class="field" style="max-width:320px"><span>Game${partyGame ? ' (set by your party)' : ''}</span><select id="optGame" ${partyGame ? 'disabled' : ''}>${Object.keys(GAMES).map((g) => `<option value="${g}" ${gameOf(build) === g ? 'selected' : ''}>${esc(GAMES[g])}</option>`).join('')}</select></label>
+      <label class="field" style="max-width:320px"><span>Money${partyMoney ? ' (set by your party)' : ''}</span><select id="optMoney" ${partyMoney ? 'disabled' : ''}><option value="">Follow the game</option>${Object.keys(MONEY).map((k) => `<option value="${k}" ${(partyMoney || build.options.money) === k ? 'selected' : ''}>${esc(MONEY[k])}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="optFA" ${build.options.freeArchetype ? 'checked' : ''}><span><b>Free archetype</b><br><span class="muted small">An extra archetype feat at every even level.</span></span></label>
       <label class="check"><input type="checkbox" id="optAP" ${build.options.ancestryParagon ? 'checked' : ''}><span><b>Ancestry paragon</b><br><span class="muted small">Two ancestry feats at 1st level, then one at every odd level (11 in total).</span></span></label>
       <label class="check"><input type="checkbox" id="optAlt2" ${build.options.altAncestryBoosts ? 'checked' : ''}><span><b>Alternate ancestry boosts</b><br><span class="muted small">Two free boosts instead of your ancestry's usual boosts and flaw.</span></span></label>
@@ -1030,6 +1033,7 @@ RENDER.details = (root) => {
   $('#notes').oninput = (e) => { build.details.notes = e.target.value; markDirty(); };
   bind('#level', (t) => (build.level = Number(t.value)));
   $('#optGame').onchange = (e) => setGame(e.target.value);
+  bind('#optMoney', (t) => { if (t.value) build.options.money = t.value; else delete build.options.money; usePageMoney(partyMoney, build); });
   bind('#optFA', (t) => (build.options.freeArchetype = t.checked));
   bind('#optAP', (t) => (build.options.ancestryParagon = t.checked));
   bind('#optAlt2', (t) => (build.options.altAncestryBoosts = t.checked));

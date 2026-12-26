@@ -1,7 +1,7 @@
 // The Grade & upgrades window for a Starfinder weapon, armor or shield: pick its grade (commercial … paragon), and install
 // upgrades you carry (an upgrade stays in your inventory with in: <this item's id>).
 import { modal, esc, showRef } from './ui.js';
-import { formatCredits } from './util.js';
+import { formatPrice } from './util.js';
 import { GRADES, gradeTable, gradeOf, gradeExtraCp, gradeLevel, gradeSummary, upgradeHostType, upgradeNeedsMore, upgradeChoices, takesUpgrades, upgradeSlots, upgradeMisfit, hostKind } from './grades.js';
 
 /** Install an upgrade from your inventory into a host: one from a stack of several is split off first. */
@@ -35,12 +35,12 @@ export function openGradeManager({ db, it, inventory = [], level = 20, readOnly 
     const free = inventory.filter((x) => !inventory.some((h) => h.id === x.in)).map((x) => ({ x, r: db.get(x.ref) }))
       .filter((u) => u.r && upgradeHostType(u.r) === hostKind(rec)).map((u) => ({ ...u, why: upgradeMisfit(u.r, rec) }));
     const slots = upgradeSlots(it, rec), full = slots != null && mine.length >= slots;
-    const gradeHtml = table ? `<p class="small muted" style="margin-top:0">Starfinder gear is bought at a grade instead of taking runes. The prices are what each grade adds to the item: take them from your credits when you buy the upgrade. Ask your GM about grades above your level.</p>
+    const gradeHtml = table ? `<p class="small muted" style="margin-top:0">Starfinder gear is bought at a grade instead of taking runes. The prices are what each grade adds to the item: take them from your money when you buy the upgrade. Ask your GM about grades above your level.</p>
       <div class="grade-list" role="radiogroup" aria-label="Grade">${GRADES.filter((g, i) => i >= Math.max(0, base)).map((g) => {
         const lv = gradeLevel(rec, g), extra = gradeExtraCp(rec, g);
         return `<button type="button" role="radio" aria-checked="${g === cur}" class="grade-opt ${g === cur ? 'on' : ''} ${lv > level ? 'high' : ''}" data-g="${g}" ${readOnly ? 'disabled' : ''}>
           <span class="g-name">${esc(cap(g))}</span><span class="g-lvl">Lv ${lv}</span>
-          <span class="g-what small">${esc(gradeSummary(rec, g))}</span><span class="g-price small muted">${extra ? '+' + esc(formatCredits(extra)) : ''}</span></button>`;
+          <span class="g-what small">${esc(gradeSummary(rec, g))}</span><span class="g-price small muted">${extra ? '+' + esc(formatPrice(extra, rec)) : ''}</span></button>`;
       }).join('')}</div>` : '';
     const where = rec.type === 'weapon' ? 'They work while this weapon is wielded.' : rec.type === 'armor' ? 'They work while this armor is worn.' : '';
     const slotTxt = slots == null ? `${mine.length} installed` : `${mine.length} of ${slots} slot${slots === 1 ? '' : 's'} used`;

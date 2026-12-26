@@ -7,7 +7,7 @@
 import { Store, api, ConflictError, OfflineError } from './store.js';
 import { mountAccount, openAuth } from './account.js';
 import { modal, toast, confirmBox, esc } from './ui.js';
-import { uid } from './util.js';
+import { uid, usePageMoney } from './util.js';
 import { pickImage } from './portrait.js';
 import { pdfFacts, openPdf, formatBytes } from './pdfview.js';
 import { mountMap, PIN_TYPES, POINT_TYPES, pinType, pinIcon, pointHtml } from './worldmap.js';
@@ -77,6 +77,7 @@ async function openParty(id) {
 
 function apply(r, full) {
   W = { party: r.party, me: r.me, people: r.people || {}, usage: r.usage || null };
+  usePageMoney(r.party?.money); // item prices opened from a page
   if (full) pages = new Map();
   for (const p of r.pages || []) pages.set(p.id, p);
   if (r.ids) { const keep = new Set(r.ids); for (const k of [...pages.keys()]) if (!keep.has(k)) pages.delete(k); }
