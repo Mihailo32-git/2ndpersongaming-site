@@ -1785,6 +1785,15 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wl-chips .chip-btn[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .wl-list { overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
 .wl-group { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); padding: 10px 8px 4px; }
+.wl-fold { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.wl-fold:hover { background: rgba(var(--ov), .05); }
+.wl-fold svg { flex: none; width: 16px; height: 16px; margin-right: 8px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.wl-folder.open > .wl-fold svg { transform: rotate(90deg); }
+.wl-fold .wl-title { font-weight: 600; }
+.wl-n { min-width: 20px; color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: right; }
+.wl-in { margin: 0 0 8px 15px; padding-left: 8px; border-left: 1px solid var(--line); }
+.wl-part { padding: 10px 8px 2px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .wl-fold svg { transition: none; } }
 .wl-row { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; color: var(--ink); text-decoration: none; min-height: 40px; }
 .wl-row:hover { background: rgba(var(--ov), .05); color: var(--ink); }
 .wl-row.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
@@ -1820,6 +1829,7 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wp-ed-row { gap: 14px; flex-wrap: wrap; }
 .wp-ed-row label { display: inline-flex; align-items: center; gap: 6px; }
 .wp-ed-row select { min-height: 32px; padding: 3px 8px; font: inherit; }
+.wp-ed-row input[type="text"] { width: 190px; min-height: 32px; padding: 3px 8px; font: inherit; }
 .wp-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
 .wp-tabs button { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; }
 .wp-tabs button[aria-selected=true] { background: var(--glass-3, var(--panel3)); color: var(--ink); border-color: var(--line2); }

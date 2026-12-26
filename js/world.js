@@ -209,6 +209,32 @@ function visibleList() {
     && (!q || p.title.toLowerCase().includes(q) || p.body.toLowerCase().includes(q) || (p.secret || '').toLowerCase().includes(q) || extra(p).includes(q)));
 }
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
+/** The folder of a page, as [folder, part of it]: “Vampires/Clans” is the part Clans of the folder Vampires. */
+const folderOf = (p) => { const [a, ...b] = (media(p).grp || '').split('/').map((x) => x.trim()); return [a || '', b.join('/')]; };
+const bare = (s) => s.replace(/^the /i, '').toLowerCase();
+const byBare = (a, b) => bare(a.title).localeCompare(bare(b.title), undefined, { sensitivity: 'base', numeric: true });
+/** Which folders are open on this device. */
+const openKey = () => 'pf2e.world.folders.' + partyId;
+function openFolders() { try { return new Set(JSON.parse(localStorage.getItem(openKey()) || '[]')); } catch (e) { return new Set(); } }
+function toggleFolder(name, on) { const s = openFolders(); if (on) s.add(name); else s.delete(name); try { localStorage.setItem(openKey(), JSON.stringify([...s])); } catch (e) { /* private window */ } }
+let shutHere = '';           // the open page's folder, when it was closed by hand
+/** Folders first, by name; in each, the page the folder is named after comes first, and its parts come last. */
+function foldersHtml(list, row, open) {
+  const map = new Map();
+  list.forEach((p) => { const f = folderOf(p)[0]; if (f) map.set(f, (map.get(f) || []).concat(p)); });
+  const opened = openFolders(), all = !!filter.q.trim();
+  return [...map.keys()].sort((a, b) => bare(a).localeCompare(bare(b), undefined, { numeric: true })).map((f) => {
+    const items = map.get(f), has = items.some((p) => p.id === open), on = all || opened.has(f) || (has && shutHere !== open);
+    const hidden = isGm() && items.every((p) => !p.visible && p.author === W.me), fresh = !on && items.some(isNew);
+    const parts = new Map();
+    items.sort((a, b) => (bare(b.title) === bare(f)) - (bare(a.title) === bare(f)) || byBare(a, b)).forEach((p) => { const s = folderOf(p)[1]; parts.set(s, (parts.get(s) || []).concat(p)); });
+    const body = on ? [...parts.keys()].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0) || a.localeCompare(b)).map((s) => `${s ? `<div class="wl-part">${esc(s)}</div>` : ''}${parts.get(s).map((p) => row(p, hidden)).join('')}`).join('') : '';
+    return `<div class="wl-folder ${on ? 'open' : ''}"><button type="button" class="wl-fold" data-folder="${esc(f)}" aria-expanded="${on}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span class="wl-title">${esc(f)}</span>
+        <span class="wl-meta">${hidden ? '<span class="wl-hidden" title="Everything in this folder is hidden from players">Hidden</span>' : ''}${fresh ? '<span class="wl-new">New</span>' : ''}<span class="wl-n">${items.length}</span></span></button>
+      ${body ? `<div class="wl-in">${body}</div>` : ''}</div>`;
+  }).join('');
+}
 const byNewest = (a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0);
 
 /** keep: the list stays scrolled where it was (opening a page); a new search or type starts it from the top. */
@@ -216,14 +242,15 @@ function renderSide(keep = true) {
   const el = $('#wSide'); if (!el) return;
   const list = visibleList(), open = pageFromHash();
   const was = $('.wl-list', el), top = !keep ? 0 : was ? was.scrollTop : listTop;
-  const row = (p) => `<a href="#p=${p.id}" class="wl-row ${p.id === open ? 'on' : ''}">
+  const row = (p, inHidden) => `<a href="#p=${p.id}" class="wl-row ${p.id === open ? 'on' : ''}">
       <span class="wl-title">${esc(p.title)}</span>
       <span class="wl-meta">${p.author !== gmId() ? `<span class="wl-by">${esc(author(p))}</span>` : ''}
-        ${!p.visible ? `<span class="wl-hidden" title="${isGm() && p.author === W.me ? 'Hidden from players' : 'Only its author and the GM can see it'}">${isGm() && p.author === W.me ? 'Hidden' : 'Private'}</span>` : ''}
+        ${!p.visible && !inHidden ? `<span class="wl-hidden" title="${isGm() && p.author === W.me ? 'Hidden from players' : 'Only its author and the GM can see it'}">${isGm() && p.author === W.me ? 'Hidden' : 'Private'}</span>` : ''}
         ${isNew(p) ? '<span class="wl-new">New</span>' : ''}</span></a>`;
-  const groups = CATS.map((c) => {
-    const items = list.filter((p) => p.category === c.id).sort(c.id === 'session' ? byNewest : byTitle);
-    return items.length ? `${filter.cat === 'all' ? `<div class="wl-group">${c.label}</div>` : ''}${items.map(row).join('')}` : '';
+  const folders = foldersHtml(list, row, open);
+  const groups = folders + CATS.map((c) => {
+    const items = list.filter((p) => p.category === c.id && !folderOf(p)[0]).sort(c.id === 'session' ? byNewest : byTitle);
+    return items.length ? `${filter.cat === 'all' || folders ? `<div class="wl-group">${c.label}</div>` : ''}${items.map((p) => row(p)).join('')}` : '';
   }).join('');
   const count = (id) => [...pages.values()].filter((p) => id === 'all' || p.category === id).length;
   const usage = isGm() && W.usage ? `<div class="wl-usage muted tiny">Pictures and documents: ${(W.usage.bytes / 1048576).toFixed(1)} of ${Math.round(W.usage.limit / 1048576)} MB</div>` : '';
@@ -248,6 +275,13 @@ function renderSide(keep = true) {
   const q = $('#wQ', el);
   q.oninput = () => { filter.q = q.value; const pos = q.selectionStart; renderSide(false); const n = $('#wQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
   $$('[data-cat]', el).forEach((b) => (b.onclick = () => { filter.cat = b.dataset.cat; renderSide(false); }));
+  $$('[data-folder]', el).forEach((b) => (b.onclick = () => {
+    const f = b.dataset.folder, on = b.getAttribute('aria-expanded') !== 'true', here = open && pages.get(open);
+    toggleFolder(f, on);
+    if (here && folderOf(here)[0] === f) shutHere = on ? '' : open;
+    renderSide();
+    const n = $$('[data-folder]').find((x) => x.dataset.folder === f); if (n) n.focus();
+  }));
   $('#wNew', el).onclick = () => newPage();
 }
 
@@ -300,7 +334,7 @@ function renderMain() {
 // ------------------------------------------------------------------ pictures and documents on a page
 const media = (p) => {
   const m = (p && p.media) || {};
-  return { pics: Array.isArray(m.pics) ? m.pics : [], docs: Array.isArray(m.docs) ? m.docs : [], pins: Array.isArray(m.pins) ? m.pins : [], main: !!m.main, ...(m.areas && m.areas.geo ? { areas: m.areas } : {}) };
+  return { pics: Array.isArray(m.pics) ? m.pics : [], docs: Array.isArray(m.docs) ? m.docs : [], pins: Array.isArray(m.pins) ? m.pins : [], main: !!m.main, ...(m.grp ? { grp: String(m.grp) } : {}), ...(m.areas && m.areas.geo ? { areas: m.areas } : {}) };
 };
 /** Whether pictures and documents on this page can be hidden from the players one by one: the GM's own pages. */
 const canHide = (p) => isGm() && !!p && (p.isNew || p.author === W.me);
@@ -958,6 +992,8 @@ function renderEditor(el) {
       <input type="text" id="wTitle" class="wp-title-in" placeholder="Title (a name, a place, “Session 12”…)" maxlength="150" value="${esc(d.title)}" aria-label="Title">
       <div class="row wp-ed-row">
         <label class="small">Type <select id="wCat">${CATS.filter((c) => c.id !== 'map' || isGm() || d.category === 'map').map((c) => `<option value="${c.id}" ${d.category === c.id ? 'selected' : ''}>${c.one}</option>`).join('')}</select></label>
+        <label class="small" title="Pages in the same folder are listed together. Write Vampires/Clans for a part of a folder.">Folder <input type="text" id="wGrp" list="wGrps" maxlength="80" placeholder="None" value="${esc((d.media && d.media.grp) || '')}"></label>
+        <datalist id="wGrps">${[...new Set([...pages.values()].map((p) => media(p).grp).filter(Boolean))].sort().map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist>
         ${isGm() && mineOrNew
           ? `<label class="small wp-vis"><input type="checkbox" id="wVisIn" ${d.visible ? 'checked' : ''}> Players can see it</label>`
           : !isGm() ? `<label class="small">Who sees it <select id="wVisSel"><option value="1" ${d.visible ? 'selected' : ''}>The whole party</option><option value="0" ${d.visible ? '' : 'selected'}>Only me and the GM</option></select></label>` : ''}
@@ -987,6 +1023,7 @@ function renderEditor(el) {
   const grow = (x) => { if (!x) return; x.style.height = 'auto'; x.style.height = Math.max(x === sec ? 90 : 220, x.scrollHeight + 4) + 'px'; };
   [ta, sec].forEach((x) => { if (!x) return; grow(x); x.oninput = () => { dirty = true; collect(); grow(x); }; x.onfocus = () => (lastTa = x); });
   $('#wTitle', el).oninput = () => { dirty = true; collect(); };
+  $('#wGrp', el).oninput = () => { dirty = true; collect(); };
   $('#wCat', el).onchange = () => { dirty = true; collect(); drawMediaEd(); drawPinsEd(); };
   const vi = $('#wVisIn', el), vs = $('#wVisSel', el);
   if (vi) vi.onchange = () => { dirty = true; collect(); };
@@ -1054,6 +1091,7 @@ function collect() {
   const v = (s) => { const x = $(s); return x ? x.value : null; };
   if (v('#wTitle') != null) d.title = v('#wTitle');
   if (v('#wCat') != null) d.category = v('#wCat');
+  if (v('#wGrp') != null) d.media = { ...(d.media || media(d)), grp: v('#wGrp') };
   if (v('#wBody') != null) d.body = v('#wBody');
   if (v('#wSecret') != null) d.secret = v('#wSecret');
   const vi = $('#wVisIn'), vs = $('#wVisSel');

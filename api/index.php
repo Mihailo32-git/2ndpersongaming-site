@@ -376,6 +376,7 @@ function worldMedia(?string $json): array {
     $o = ['pics' => $list('pics'), 'docs' => $list('docs')];
     if ($list('pins')) $o['pins'] = $list('pins');
     if (!empty($m['main'])) $o['main'] = true;
+    if (is_string($m['grp'] ?? null) && $m['grp'] !== '') $o['grp'] = $m['grp']; // the folder it is listed in
     if (is_array($m['areas'] ?? null) && !empty($m['areas']['geo'])) $o['areas'] = $m['areas'];
     return $o;
 }
@@ -386,6 +387,7 @@ function worldMediaFor(array $m, bool $gm): array {
     $o = ['pics' => array_values(array_filter($m['pics'], $show)), 'docs' => array_values(array_filter($m['docs'], $show))];
     if (!empty($m['pins'])) $o['pins'] = array_values(array_filter($m['pins'], $show));
     if (!empty($m['main'])) $o['main'] = true;
+    if (!empty($m['grp'])) $o['grp'] = $m['grp'];
     // Outlines and close-ups belong to the map picture: without it, there are none.
     if (!empty($m['areas']) && in_array($m['areas']['pic'] ?? '', array_column($o['pics'], 'id'), true)) $o['areas'] = $m['areas'];
     return $o;
@@ -1051,6 +1053,9 @@ switch ("$method $route") {
             $media = worldMediaIn($b['media'], (int)$p['id'], $id, $gm);
             $areas = $old ? worldAreasIn($gm ? ($b['media']['areas'] ?? null) : null, worldMedia($old['media'] ?? null)['areas'] ?? null) : null;
             if ($areas) $media['areas'] = $areas;
+            // Its folder: kept when an older copy of the app doesn't send one.
+            $grp = array_key_exists('grp', $b['media']) ? mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($b['media']['grp']) ? $b['media']['grp'] : '')), 0, 80) : ($old ? worldMedia($old['media'] ?? null)['grp'] ?? '' : '');
+            if ($grp !== '') $media['grp'] = $grp;
             if (!$gm && $old) {
                 $was = worldMedia($old['media'] ?? null);
                 foreach (['pics', 'docs'] as $k) foreach ($was[$k] as $x) if (!empty($x['hide'])) $media[$k][] = $x;
