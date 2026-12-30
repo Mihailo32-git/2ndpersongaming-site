@@ -23,6 +23,8 @@ import { openRuneManager } from './runes-ui.js';
 import { shieldStats, shieldBlock, repairHp } from './shields.js';
 import { watchGifts, giftLog } from './gifts.js';
 import { gradeOf, upgradeHostType } from './grades.js';
+import { isMythic, hasTrait, mythicPoints, atMythic } from './mythic.js';
+import { mythicPips, spendBtn, renderMythic } from './mythic-ui.js';
 import { ammoKind, isPower, rechargeable, chargesOf, chargesMax, magazine, fire, reloadChoices, tooStrong, reload, unload, recharge, drained } from './ammo.js';
 
 // Wrapped in an async function instead of top-level await so older tablet browsers (Chrome 80+) can run it.
@@ -68,6 +70,7 @@ const build = normalizeBuild(charRec.build);
 const followedParty = !readOnly && setBuildGame(build, partyGameOf(charRec));
 await db.forBuild(build); // Starfinder's data too when the character plays it
 usePageMoney(partyMoneyOf(charRec), build);
+PAGE.mythic = isMythic(build);
 const state = Object.assign({ hp: null, temp: 0, hero: 1, focus: null, dying: 0, wounded: 0, conditions: [], effects: [], raging: false, unleashed: false, shieldRaised: false,
   shieldHp: {}, used: {}, prep: {}, innateUsed: {}, dailyUsed: {}, notes: '', companions: {}, freqUsed: {}, situational: {}, favEffects: [], favActions: [], favItems: [], alchemy: {}, toggles: {}, staff: null, wandUsed: {} }, charRec.state || {});
 // Maps saved by older versions of the server can come back as lists ({} became []): turn them back into maps.
@@ -192,7 +195,7 @@ function takeDamage(d) {
   if (!d) return;
   const fromTemp = Math.min(state.temp, d); state.temp -= fromTemp; d -= fromTemp;
   state.hp = Math.max(0, state.hp - d);
-  if (state.hp === 0 && !state.dying) { state.dying = 1 + state.wounded; toast('Down! Dying ' + state.dying, 'error'); }
+  if (state.hp === 0 && !state.dying) { setDying(1 + state.wounded); if (state.dying) toast('Down! Dying ' + state.dying, 'error'); }
   change();
 }
 function healHp(h) {
@@ -202,6 +205,28 @@ function healHp(h) {
   if (wasDown && state.dying) { state.dying = 0; state.wounded = Math.min(3, state.wounded + 1); toast('Back up — wounded ' + state.wounded); }
   change();
 }
+// Dying this high is death (Diehard: 5), less your doomed value.
+const doomedNow = () => (state.conditions.find((c) => c.slug === 'doomed') || {}).value || 0;
+const dyingCap = () => (ch.ownedSlugs.has('diehard') ? 5 : 4);
+/** A mythic character who would die from dying gets doomed +1 instead and is stable at 0 HP; doomed 4 kills. */
+function setDying(n) {
+  state.dying = Math.max(0, Math.min(dyingCap(), n));
+  if (!ch.mythic || !state.dying || state.dying < dyingCap() - doomedNow() || doomedNow() >= 4) return;
+  const d = state.conditions.find((c) => c.slug === 'doomed');
+  if (d) d.value = (d.value || 0) + 1; else state.conditions.push({ slug: 'doomed', value: 1 });
+  if (doomedNow() >= 4) { state.dying = dyingCap(); toast('Doomed 4: this death is final.', 'error'); return; }
+  state.dying = 0; state.wounded = Math.min(3, state.wounded + 1); // you lost the dying condition
+  toast(`Mythic: you don\u2019t die. Doomed ${doomedNow()}, stable at 0 HP.`, 'error');
+}
+/** Spends a Mythic Point on something. note: the number to roll. */
+function spendMythic(what, note = '') {
+  const n = mythicPoints(state);
+  if (!n) { toast('No Mythic Points left', 'error'); return; }
+  state.mythic = n - 1;
+  change();
+  toast(`${what}: 1 Mythic Point spent${note ? `. Roll ${note}` : ''} (${n - 1} left)`, 'ok');
+}
+const heroPips = () => `<div class="pip-row"><span class="pip-label">Hero</span>${[1, 2, 3].map((i) => `<button type="button" class="pip ${state.hero >= i ? 'on' : ''}" data-hero="${i}" aria-label="Hero point ${i}" aria-pressed="${state.hero >= i}"></button>`).join('')}</div>`;
 function setTemp(t) { state.temp = Math.max(state.temp, t); change(); }
 // Phones: attributes, speed, languages… fold away under the header so the tabs start higher.
 let heroMore = localStorage.getItem('pf2e.heroMore') === '1';
@@ -290,13 +315,14 @@ function statModal(key) {
     m.body.innerHTML = `<table class="stat-table"><tr><td>${esc(label)}</td><td class="mod">${isDC ? value : signed(value)}</td></tr>
       ${(stat.mods || []).map((x) => `<tr class="${x.situational ? 'sit-mod' : ''}"><td>${esc(x.label)} <span class="muted small">${esc(x.type)}${x.situational ? ' · situational, on' : ''}</span></td><td class="mod">${signed(x.value)}</td></tr>`).join('')}
       <tr><th>Total</th><th class="mod">${isDC ? stat.total : signed(stat.total)}</th></tr></table>
+      ${myLine(key, stat, isDC, title)}
       ${(stat.degree || []).length ? `<div class="degree-notes">${stat.degree.map((d) => `<p class="small"><b>${esc(d.label)}.</b> ${esc(d.text)}${d.conditional ? ' <span class="muted">(only in some cases)</span>' : ''}</p>`).join('')}</div>` : ''}
       ${notes.length ? `<h4 style="margin-top:14px">Situational</h4>
         <p class="muted small" style="margin-top:0">${readOnly ? 'Ticked ones are on.' : 'Tick one while it applies: it counts until you untick it.'}</p>
         <div class="sit-list">${notes.map((n) => `<label class="sit-row ${n.on ? 'on' : ''}"><input type="checkbox" data-sit="${esc(n.id)}" ${n.on ? 'checked' : ''} ${readOnly ? 'disabled' : ''}>
           <span><b class="mono">${signed(n.value)}</b> ${esc(n.type)} <span class="muted">from</span> ${esc(n.label)}${n.source && n.source !== n.label ? ` <span class="muted small">(${esc(n.source)})</span>` : ''}</span></label>`).join('')}</div>` : ''}
       ${foot}${attrPick}`;
-    wireTl(m.body, draw);
+    wireTl(m.body, draw); wireSpend(m.body);
     const ao = $('[data-altopen]', m.body); if (ao) ao.onclick = () => { showPick = true; draw(); };
     $$('[data-attr]', m.body).forEach((b) => (b.onclick = () => {
       const a = b.dataset.attr;
@@ -313,6 +339,8 @@ function statModal(key) {
   };
   draw();
 }
+// A mythic character's line in a stat window: the number at mythic proficiency, and the point it costs.
+const myLine = (key, st, isDC, title) => (!ch.mythic || key === 'ac' ? '' : `<div class="my-line"><span>At mythic proficiency <span class="muted small">10 + level</span></span><b class="mono">${signed(atMythic(st, ch.level))}</b>${readOnly ? '' : spendBtn(title, signed(atMythic(st, ch.level)))}</div>`);
 const sitOn = (st) => (st?.notes || []).some((n) => n.on);
 function breakdown(title, base, stat) {
   const m = modal(title);
@@ -458,10 +486,10 @@ function render() {
     </div>
     <div class="hero-right">
     <div class="pip-col">
-      <div class="pip-row"><span class="pip-label">Hero</span>${[1, 2, 3].map((i) => `<button type="button" class="pip ${state.hero >= i ? 'on' : ''}" data-hero="${i}" aria-label="Hero point ${i}" aria-pressed="${state.hero >= i}"></button>`).join('')}</div>
+      ${ch.mythic ? mythicPips(state) : heroPips()}
       ${focusMax ? `<div class="pip-row"><span class="pip-label">Focus</span>${Array.from({ length: focusMax }, (_, i) => `<button type="button" class="pip sq ${state.focus > i ? 'on' : ''}" data-focus="${i + 1}" aria-label="Focus point ${i + 1}" aria-pressed="${state.focus > i}"></button>`).join('')}</div>` : ''}
       ${ch.resources?.vitalityNetwork ? vitalityRow(ch.resources.vitalityNetwork) : ''}
-      <div class="pip-row"><span class="pip-label">Dying</span>${[1, 2, 3, 4].map((i) => `<button type="button" class="pip dy ${state.dying >= i ? 'on' : ''}" data-dying="${i}" aria-label="Dying ${i}" aria-pressed="${state.dying >= i}"></button>`).join('')}</div>
+      <div class="pip-row"><span class="pip-label">Dying</span>${Array.from({ length: dyingCap() }, (_, i) => i + 1).map((i) => `<button type="button" class="pip dy ${state.dying >= i ? 'on' : ''}" data-dying="${i}" aria-label="Dying ${i}" aria-pressed="${state.dying >= i}"></button>`).join('')}</div>
       <div class="pip-row"><span class="pip-label">Wounded</span>${[1, 2, 3].map((i) => `<button type="button" class="pip dy ${state.wounded >= i ? 'on' : ''}" data-wounded="${i}" aria-label="Wounded ${i}" aria-pressed="${state.wounded >= i}"></button>`).join('')}</div>
     </div>
       <div class="hero-info">
@@ -522,6 +550,7 @@ function TABS() {
     { id: 'skills', label: 'Skills', phone: true }, // phones only: the Skills column sits beside the tabs on wider screens
     ...(hasAlchemy(ch) ? [{ id: 'alchemy', label: 'Alchemy' }] : []),
     ...(ch.spellcasting.any ? [{ id: 'spells', label: 'Spells' }] : []),
+    ...(ch.mythic ? [{ id: 'mythic', label: 'Mythic' }] : []),
     { id: 'feats', label: 'Feats & features' },
     { id: 'equipment', label: 'Equipment' },
     { id: 'inventory', label: 'Inventory' },
@@ -575,7 +604,7 @@ function actionGroups() {
   const aRefs = limitedActionRefs(ch);
   const limited = (rec) => !!effectiveFreq(rec, ch) && !isActionDup(rec, aRefs);
   const special = [...ch.actions.map((a) => ({ rec: a.rec, src: a.source || '' })),
-    ...ch.feats.filter((f) => (f.rec.action && f.rec.action !== 'passive') || limited(f.rec)).map((f) => ({ rec: f.rec, slot: f.slot, src: f.slot ? `${f.slot.label.replace(/ feat$/, '')} ${f.slot.level}` : f.source || 'Feat' })),
+    ...ch.feats.filter((f) => (f.rec.action && f.rec.action !== 'passive') || limited(f.rec)).map((f) => ({ rec: f.rec, slot: f.slot, src: f.slot ? `${f.slot.mythic ? (hasTrait(f.rec, 'mythic') ? 'Mythic' : 'Archetype') : f.slot.label.replace(/ feat$/, '')} ${f.slot.level}` : f.source || 'Feat' })),
     ...ch.features.filter((f) => (f.rec.action && f.rec.action !== 'passive') || limited(f.rec)).map((f) => ({ rec: f.rec, src: f.source && f.source !== f.rec.name ? f.source : 'Class feature' })),
     ...(ch.itemActions || []).map((a) => ({ rec: a.rec, src: a.source && a.source !== a.rec.name ? a.source : 'Activate' }))]
     .filter((x) => !skillActionKey(x.rec) && !['basic', 'exploration', 'downtime'].includes(x.rec.grp) && !seen.has(x.rec.slug) && seen.add(x.rec.slug))
@@ -665,7 +694,13 @@ const actRight = (x) => {
 const actFavBtn = (x) => { const r = refOf(x.rec), on = state.favActions.includes(r); return readOnly && !on ? '' : `<button type="button" class="act-fav ${on ? 'on' : ''}" data-afav="${esc(r)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(x.rec.name) + ' from favorites' : 'Add ' + esc(x.rec.name) + ' to favorites'}" ${readOnly ? 'disabled' : ''}>${on ? '★' : '☆'}</button>`; };
 const actRow = (x) => `<div class="act-row ${x.cant ? 'cant' : ''}" data-row-show="${esc(refOf(x.rec))}" role="button" tabindex="0">${actFavBtn(x)}
   <span class="glyph" title="${esc(COSTS.find((c) => c.id === costOf(x.rec))?.title || '')}">${actionGlyph(x.rec) || '<span class="muted">—</span>'}</span>
-  <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${actRight(x)}${actUsesPips(x.rec)}</div>`;
+  <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${actRight(x)}${myCost(x.rec)}${actUsesPips(x.rec)}</div>`;
+// What costs a Mythic Point, for a mythic character: a button that spends it (dashed when the point is optional).
+const myCost = (rec) => (ch.mythic && rec.mp && !readOnly ? spendBtn(rec.name).replace('my-spend', rec.mp === 2 ? 'my-spend opt' : 'my-spend') : '');
+/** The buttons that spend a Mythic Point, wherever they are. */
+function wireSpend(root) {
+  $$('[data-myspend]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (!readOnly) spendMythic(b.dataset.myspend, b.dataset.mynote || ''); }));
+}
 // Limited uses: one pip per use; tap to mark one used (tap again when all are used to clear them).
 function actUsesPips(rec) {
   const fr = !isActionDup(rec, limitedActionRefs(ch)) && parseFreq(effectiveFreq(rec, ch));
@@ -700,6 +735,7 @@ function wireActList(list, redraw) {
     if (!state.freqUsed[slug]) delete state.freqUsed[slug];
     saveState(); redraw();
   }));
+  wireSpend(list);
   $$('[data-ureset]', list).forEach((b) => (b.onclick = () => {
     const t = Number(b.dataset.ureset);
     for (const x of limitedList(ch, state)) if (x.tier <= t) delete state.freqUsed[x.slug];
@@ -1045,6 +1081,7 @@ function fillFeatureSummaries(el) {
   }
 }
 
+TAB_RENDER.mythic = (el) => (ch.mythic ? renderMythic(el, { ch, state, db, readOnly, change, toast, featEntry, wireShow, wireFavs: wireFeatFavs }) : TAB_RENDER.actions(el));
 TAB_RENDER.feats = (el) => {
   const group = (f) => (!f.slot ? 'Other feats' : { ancestry: 'Ancestry feats', class: 'Class feats', archetype: 'Archetype feats', skill: 'Skill feats', general: 'General feats' }[f.slot.type]);
   const groups = {};
@@ -1133,7 +1170,7 @@ function spellRow(s, { extra = '', cast = false, actions = '', rank = null, unle
   // On narrow screens the columns are hidden and the line under the name shows range, area and defense instead.
   const wide = [r?.target && 'Targets ' + r.target, r?.duration].filter(Boolean);
   const narrow = [dmg && dmg + (plus ? ` +${plus} (unleashed)` : ''), fs && `+${fs.two} ${fs.note}`, r?.range && 'Range ' + r.range, r?.area, r?.target && 'Targets ' + r.target, r?.save ? titleCase(r.save) : r?.vs ? 'vs ' + titleCase(r.vs) : '', r?.duration].filter(Boolean);
-  return `<div class="spell-line ${cast ? 'cast' : ''}"><span class="glyph">${actionGlyph(r)}</span><span class="sp-name"><span class="name" data-show="${esc(s.ref)}">${esc(r?.name || s.ref)}</span>${fs && fs.d10 ? ` <span class="badge accent" title="${fs.feat}: d10s instead of d8s">${fs.feat}</span>` : ''}${extra}</span>
+  return `<div class="spell-line ${cast ? 'cast' : ''}"><span class="glyph">${actionGlyph(r)}</span><span class="sp-name"><span class="name" data-show="${esc(s.ref)}">${esc(r?.name || s.ref)}</span>${fs && fs.d10 ? ` <span class="badge accent" title="${fs.feat}: d10s instead of d8s">${fs.feat}</span>` : ''}${ch.mythic && hasTrait(r, 'mythic') ? ' ' + spendBtn(r.name) : ''}${extra}</span>
     <span class="sp-col sp-dmg" title="${dmg ? `Damage when cast at rank ${rk}${plus ? `, +${plus} status from Unleash Psyche` : ''}` : ''}">${dmg ? esc(dmg) + (plus ? ` <span class="sp-plus">+${plus}</span>` : '') + (fs ? `<span class="sp-two">+${fs.two} ${fs.note}</span>` : '') : '<span class="faint">—</span>'}</span><span class="sp-col sp-def">${def ? esc(def) : '<span class="faint">—</span>'}</span><span class="sp-col sp-reach">${reach ? esc(reach) : '<span class="faint">—</span>'}</span><span class="sp-act">${actions}</span>
     ${wide.length ? `<div class="sub sub-wide">${esc(wide.join(' · '))}</div>` : ''}${narrow.length ? `<div class="sub sub-narrow">${esc(narrow.join(' · '))}</div>` : ''}</div>`;
 }
@@ -1490,7 +1527,7 @@ const rowRef = (it) => (heldSpell(it) ? refOf(heldSpell(it)) : it.ref);
 function spellPicker({ rank, title, subtitle, selected, fits = () => true, pickLabel, onPick }) {
   const TRADS = ['arcane', 'divine', 'occult', 'primal'];
   const ok = (r) => !(r.traits || []).includes('focus') && !r.ritual
-    && (rank === 0 ? isCantrip(r) : !isCantrip(r) && (r.rank || 0) >= 1 && (r.rank || 0) <= rank) && fits(r);
+    && (rank === 0 ? isCantrip(r) : !isCantrip(r) && (r.rank || 0) >= 1 && (r.rank || 0) <= rank) && fits(r) && (ch.mythic || !hasTrait(r, 'mythic'));
   const items = db.list('spells').filter(ok).map((r) => ({
     key: r.slug, name: r.name, level: rank === 0 ? 0 : r.rank, rarity: r.rarity, rec: r,
     group: rank === 0 ? 'Cantrips' : r.rank === rank ? `${ordinal(rank)}-rank spells` : `Lower ranks (cast heightened to ${ordinal(rank)})`,
@@ -2523,6 +2560,7 @@ TAB_RENDER.notes = (el) => {
 function wireShow(root) {
   $$('[data-show]', root).forEach((e) => (e.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); showRef(db, e.dataset.show, { extras: actionExtras }); }));
   wireRefs(db, root);
+  wireSpend(root);
   if (readOnly && root !== main) $$('.no-print', root).forEach((b) => b.remove());
 }
 function wire() {
@@ -2602,7 +2640,8 @@ function wire() {
   $$('[data-hero]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.hero); state.hero = state.hero >= i ? i - 1 : i; change(); }));
   $$('[data-vn]', main).forEach((b) => (b.onclick = () => vitalityAct(b.dataset.vn)));
   $$('[data-focus]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.focus); state.focus = state.focus >= i ? i - 1 : i; change(); }));
-  $$('[data-dying]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.dying); state.dying = state.dying >= i ? i - 1 : i; change(); }));
+  $$('[data-dying]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.dying); setDying(state.dying >= i ? i - 1 : i); change(); }));
+  $$('[data-mythic]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mythic), n = mythicPoints(state); state.mythic = n >= i ? i - 1 : i; change(); }));
   $$('[data-wounded]', main).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.wounded); state.wounded = state.wounded >= i ? i - 1 : i; change(); }));
   $$('[data-amt]', main).forEach((b) => (b.onclick = () => { const inp = $('#hpAmt'); inp.value = (Number(inp.value) || 0) + Number(b.dataset.amt); }));
   const rage = $('#rageBtn');
@@ -2634,7 +2673,8 @@ function wire() {
     for (const arr of Object.values(state.alchemy.prep)) for (const x of Array.isArray(arr) ? arr : []) if (x) x.used = false;
     state.dying = 0; state.wounded = 0;
     state.conditions = state.conditions.filter((c) => !['frightened', 'off-guard', 'sickened', 'stunned', 'slowed', 'quickened', 'fatigued'].includes(c.slug));
-    const d = state.conditions.find((c) => c.slug === 'drained'); if (d) { d.value -= 1; if (d.value <= 0) state.conditions = state.conditions.filter((c) => c !== d); }
+    for (const slug of ['drained', 'doomed']) { const d = state.conditions.find((c) => c.slug === slug); if (d) { d.value -= 1; if (d.value <= 0) state.conditions = state.conditions.filter((c) => c !== d); } }
+    delete state.mythicDaily; // the Calling's critical success counts again; Mythic Points themselves come back with a new session
     toast((hasAlchemy(ch) ? 'Rested: HP, vials and focus restored. Your alchemy picks are ready again; change them on the Alchemy tab.' : 'Rested: HP, slots and focus restored. Prepared spells stay — change them on the Spells tab.')
       + (shortGone ? ` ${shortGone} short ${shortGone === 1 ? 'effect' : 'effects'} ended.` : ''), 'ok');
     change();

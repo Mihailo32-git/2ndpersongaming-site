@@ -27,7 +27,7 @@ export const partyGameOf = (rec) => (rec && GAMES[rec.partyGame] ? rec.partyGame
  * also counts as the Pathfinder slug, so rules keyed to it (Signature Spells, Cantrip Expansion…) work for both. */
 export const ownedSlugsOf = (items) => new Set((items || []).flatMap((i) => (i.rec.sys === 'sf' && /-sf$/.test(i.rec.slug) ? [i.rec.slug, i.rec.slug.slice(0, -3)] : [i.rec.slug])));
 /** The game the page's lists offer (set by DB.setGame): in a mixed game, Starfinder options get a badge. */
-export const PAGE = { game: 'pf', money: '' };
+export const PAGE = { game: 'pf', money: '', mythic: false }; // mythic: a mythic character's page
 /** What money can be kept in: the party's setting, else the character's own, else what goes with the game (credits in
  *  Starfinder; in a mixed game coins, with Starfinder prices in credits). */
 export const MONEY = { gold: 'Gold, silver and copper', credits: 'Credits' };

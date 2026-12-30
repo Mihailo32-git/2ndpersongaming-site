@@ -111,6 +111,11 @@ export function convertPathbuilder(data, db, engine) {
   const feats = (pb.feats || []).filter((f) => Array.isArray(f) && f.length >= 4);
   const usesFA = feats.some((f) => /free archetype/i.test(f[4] || ''));
   b.options.freeArchetype = usesFA;
+  // Mythic characters: the Calling is among the special abilities or the feats, and mythic feats have a type of their own.
+  const callings = db.listAll('classfeatures').filter((r) => r.cat === 'calling');
+  const callingOf = (x) => callings.find((c) => norm(c.name) === norm(String(x || '').replace(/^[^:]+:\s*/, '')));
+  const calling = [...(pb.specials || []), ...feats.map((f) => f[0]), ...feats.map((f) => f[1])].map(callingOf).find(Boolean);
+  if (calling || feats.some((f) => /mythic/i.test(f[2] || ''))) { b.options.mythic = true; if (calling) b.calling = calling.slug; }
   const ancFeats = feats.filter((f) => f[2] === 'Ancestry Feat' && !(f[5] === 'childChoice'));
   const normalAnc = (cls?.ancestryFeatLevels || [1, 5, 9, 13, 17]).filter((l) => l <= b.level).length;
   if (ancFeats.length > normalAnc) b.options.ancestryParagon = true;
@@ -194,15 +199,16 @@ export function convertPathbuilder(data, db, engine) {
       if (rec) awarded.push({ name, extra, rec });
       continue;
     }
-    if (/mythic/i.test(type)) { notes.push(`Mythic feat skipped: ${name}`); continue; }
+    if (callingOf(name)) continue;
+    const mythic = b.options.mythic && (/mythic/i.test(type) || ((rec && rec.traits) || []).includes('mythic'));
     if (!rec) { missing('Feat', name); continue; }
-    const t = typeFromLoc(loc || '', type);
+    const t = mythic ? 'archetype' : typeFromLoc(loc || '', type);
     const lv = Number(level) || 1;
     if (t === 'grant') { grantFeats.push({ name, rec }); continue; }
     let slot = slots.find((s) => !used.has(s.id) && s.type === t && s.level === lv)
       || slots.find((s) => !used.has(s.id) && s.type === t && s.level <= lv && s.level >= lv - 1)
       || (t === 'class' ? slots.find((s) => !used.has(s.id) && s.type === 'archetype' && s.level === lv) : null)
-      || (t === 'archetype' ? slots.find((s) => !used.has(s.id) && s.type === 'class' && s.level === lv) : null);
+      || (t === 'archetype' && !mythic ? slots.find((s) => !used.has(s.id) && s.type === 'class' && s.level === lv) : null);
     if (!slot) {
       // Often a feat another feat or feature gives you (General Training, Natural Ambition…): fine if it's already there.
       if (!engine.compute(b).feats.some((x) => x.rec.slug === rec.slug)) notes.push(`No free ${t || 'feat'} slot at level ${lv} for ${name}`);

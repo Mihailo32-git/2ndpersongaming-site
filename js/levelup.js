@@ -6,7 +6,7 @@ import { Store } from './store.js';
 import { attachPrefs } from './prefs.js';
 import { mountAccount, saveWithConflictCheck } from './account.js';
 import { modal, toast, showRef, wireRefs, actionGlyph, esc } from './ui.js';
-import { ATTRS, SKILLS, RANKS, signed, titleCase, deepClone, refParts, loreName } from './util.js';
+import { ATTRS, SKILLS, RANKS, signed, titleCase, deepClone, refParts, loreName, PAGE } from './util.js';
 import { choiceRows, wireChoiceRows, openFeatDrawer, rarityBadge } from './pickers.js';
 import { renderSpellsEditor } from './spellsui.js';
 import { ordinal } from './casting.js';
@@ -32,6 +32,7 @@ try {
 const sheetUrl = 'sheet.html?id=' + encodeURIComponent(charRec.id);
 $('#backLink').href = sheetUrl;
 const build = normalizeBuild(charRec.build);
+PAGE.mythic = !!build.options.mythic;
 await db.forBuild(build); // Starfinder's data too when the character plays it
 const L0 = build.level, L1 = L0 + 1;
 $('#ctx').textContent = build.name || 'Unnamed';
@@ -102,7 +103,7 @@ function choiceList() {
     const rec = slug ? db.get('@feats/' + slug) : null;
     const pend = rec ? after.choices.filter((c) => c.key.startsWith('feat:' + s.id) && c.value === null) : [];
     list.push({ id: 'slot:' + s.id, kind: `${s.label} · level ${L1}`, done: !!rec && !pend.length, value: rec ? rec.name : null, rec,
-      hint: rec ? (rec.arch ? titleCase(rec.arch) + ' archetype' : (rec.traits || []).filter((t) => t !== 'general' && t !== 'skill').slice(0, 2).map(titleCase).join(' · ')) : (s.type === 'archetype' ? 'Free archetype slot' : ''),
+      hint: rec ? (rec.arch ? titleCase(rec.arch) + ((rec.traits || []).includes('mythic') && !(rec.traits || []).includes('archetype') ? ' destiny' : ' archetype') : (rec.traits || []).filter((t) => t !== 'general' && t !== 'skill').slice(0, 2).map(titleCase).join(' · ')) : (s.mythic ? (s.fa ? 'An archetype feat or a mythic feat' : 'Mythic feat slot') : s.type === 'archetype' ? 'Free archetype slot' : ''),
       button: { slot: s.id, label: rec ? 'Change' : 'Choose' }, sub: rec ? choiceRows(after, ['feat:' + s.id]) : '' });
   }
   for (const f of (after.class?.items || []).filter((i) => i.level === L1)) {

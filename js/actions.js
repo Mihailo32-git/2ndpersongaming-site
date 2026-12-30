@@ -86,6 +86,7 @@ export function costOf(rec) {
 export function originOf(x) {
   const r = x.rec;
   const slotType = x.slot?.type;
+  if (((r.traits || []).includes('mythic') || r.grp === 'mythic') && ['feats', 'actions', 'classfeatures'].includes(r._pack)) return 'Mythic';
   if (slotType === 'archetype' || r.arch || r.grp === 'archetype') return 'Archetype';
   if (slotType === 'ancestry' || ['ancestry', 'heritage'].includes(r.grp) || r._pack === 'ancestryfeatures' || r._pack === 'heritages') return 'Ancestry & heritage';
   if (slotType === 'skill') return 'Skill feats';
@@ -96,4 +97,4 @@ export function originOf(x) {
   if (r._pack === 'feats') return r.cat === 'skill' ? 'Skill feats' : r.cat === 'general' ? 'General feats' : r.cat === 'ancestry' ? 'Ancestry & heritage' : r.cat === 'class' ? 'Class' : 'Other';
   return 'Other';
 }
-export const ORIGIN_ORDER = ['Class', 'Archetype', 'Ancestry & heritage', 'Skill feats', 'General feats', 'Background', 'Items', 'Other'];
+export const ORIGIN_ORDER = ['Class', 'Mythic', 'Archetype', 'Ancestry & heritage', 'Skill feats', 'General feats', 'Background', 'Items', 'Other'];

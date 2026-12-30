@@ -62,6 +62,14 @@ export function openCheatSheet({ db, partyLevel = 1, threats = [], xpByDiff = {}
         <li>Back above 0 HP: lose dying, gain <b>wounded 1</b> (or +1). Wounded goes away with 10 minutes of rest and full HP, or Treat Wounds.</li>
         <li><b>Hero points</b> spend all (at least 1) to lose dying, stay at 0 HP, wounded doesn't go up.</li>
       </ul>`)}
+    ${sec('mythic', 'Mythic characters', `
+      <ul class="cs-list">
+        <li><b>3 Mythic Points</b> each session, never more than 3. While they have any, they gain no Hero Points.</li>
+        <li><b>Mythic proficiency</b> level + 10 in place of the proficiency bonus, when an ability says so (usually for 1 point).</li>
+        <li><b>Points back</b> acting on their Calling’s edicts +1 · slaying a mythic foe +2 for the killer, +1 for the rest · a mythic deed +3 each · a legendary act or sacrifice +1 or more, your call.</li>
+        <li><b>Breaking their anathema</b> loses them all their points.</li>
+        <li><b>Dying</b> when dying would kill them: doomed +1 and stable at 0 HP. Only doomed 4 is death.</li>
+      </ul>`)}
     ${sec('cond', 'Conditions', `<div class="cs-conds">${CONDITIONS.map(([slug, n, d]) => `<div class="cs-cond"><button type="button" class="linkish" data-cond="${esc(slug)}">${esc(n)}</button><span>${esc(d)}</span></div>`).join('')}</div>
       <p class="cs-sub">Tap a name for the full rules.</p>`)}
     ${sec('combat', 'Combat', `

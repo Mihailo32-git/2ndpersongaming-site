@@ -18,6 +18,7 @@ import { loadRunes, runeKind, itemRunes, materialLabel } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
 import { REINFORCING, reinforcingOf } from './shields.js';
 import { gradeOf, gradeExtraCp, upgradeHostType } from './grades.js';
+import { isMythic, hasTrait } from './mythic.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
 import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions, holderName } from './casting.js';
 
@@ -46,6 +47,7 @@ const partyGame = partyGameOf(charRec);
 const followedParty = setBuildGame(build, partyGame);
 const partyMoney = partyMoneyOf(charRec);
 usePageMoney(partyMoney, build);
+PAGE.mythic = isMythic(build);
 await db.forBuild(build); // Starfinder's data too when the character plays it
 // Another device saved this character while this one still held unsent changes: settle it first.
 if (charRec.id && store.conflictFor(charRec.id)) {
@@ -273,10 +275,10 @@ function featRow(s) {
   const problem = ch.prereqProblems.find((p) => p.slot.id === s.id);
   const ded = (ch.dedicationProblems || []).find((p) => p.id === s.id);
   const granted = rec ? ch.items.filter((i) => i.key.startsWith('feat:' + s.id + '>') && !['actions', 'deities'].includes(i.pack) && i.key.split('>').length === 2) : [];
-  const note = rec ? [actionGlyph(rec) ? `<span style="color:var(--accent)">${actionGlyph(rec)}</span>` : '', rec.arch && s.type !== 'archetype' ? esc(titleCase(rec.arch) + ' archetype') : '',
-    granted.length ? 'grants ' + granted.map((g) => esc(g.rec.name)).join(', ') : '', problem ? 'Prerequisites not met' : '',
+  const note = rec ? [actionGlyph(rec) ? `<span style="color:var(--accent)">${actionGlyph(rec)}</span>` : '', hasTrait(rec, 'mythic') && !hasTrait(rec, 'archetype') ? esc(rec.arch ? titleCase(rec.arch) + ' destiny' : 'Mythic feat') : rec.arch && s.type !== 'archetype' ? esc(titleCase(rec.arch) + ' archetype') : '',
+    granted.length ? 'grants ' + granted.map((g) => esc(g.rec.name)).join(', ') : '', problem ? esc((problem.results.find((r) => r.ok === false && /mythic|destiny|^Needs /i.test(r.text)) || {}).text || 'Prerequisites not met') : '',
     ded ? esc(`Too soon: take two more ${ded.prevName} feats first (you have ${ded.have})`) : ''].filter(Boolean).join(' · ') : '';
-  return crow({ label: s.label, value: rec ? esc(rec.name) + rarityBadge(rec) : 'Choose…', note, noteBad: !!(problem || ded), todo: !rec, icon: rec ? (s.type[0] || 'F').toUpperCase() : '!', act: { t: 'feat', slot: s.id }, clear: rec ? { t: 'feat', slot: s.id } : null })
+  return crow({ label: s.label, value: rec ? esc(rec.name) + rarityBadge(rec) : 'Choose…', note, noteBad: !!(problem || ded), todo: !rec, icon: rec ? (hasTrait(rec, 'mythic') ? 'M' : (s.type[0] || 'F').toUpperCase()) : '!', act: { t: 'feat', slot: s.id }, clear: rec ? { t: 'feat', slot: s.id } : null })
     + (rec ? choiceRows(ch, ['feat:' + s.id]) : '');
 }
 function featureRows(levelN) {
@@ -321,6 +323,7 @@ function act(a) {
     if (slot) openFeatDrawer({ engine, db, build, slot, showRare: build.options.showRare, onTake: (slug) => { build.feats[slot.id] = slug; update(); } });
   } else if (a.t === 'ancestry') pickAncestry();
   else if (a.t === 'heritage') pickHeritage();
+  else if (a.t === 'calling') pickCalling();
   else if (a.t === 'background') pickBackground();
   else if (a.t === 'class') pickClass();
   else if (a.t === 'skills') pickTraining('class', 1);
@@ -350,6 +353,12 @@ function pickAncestry(q) {
       if (!build.heritage) setTimeout(pickHeritage, 250);
     },
   });
+}
+function pickCalling() {
+  const items = db.list('classfeatures').filter((r) => r.cat === 'calling').map((r) => ({ key: r.slug, name: r.name, rarity: r.rarity, rec: r, badge: r.rarity === 'rare' ? rarityBadge(r) : '', meta: esc(r.src.replace(/^Pathfinder /, '')) }))
+    .sort((a, b) => (a.rarity === 'rare') - (b.rarity === 'rare') || a.name.localeCompare(b.name));
+  openDrawer({ title: 'Mythic Calling', subtitle: `${items.length} Callings`, db, items, selected: build.calling || null, detail: (it) => recDetail(it.rec), textRef: (it) => refOf(it.rec), pickLabel: (it) => 'Choose ' + it.name,
+    onPick: (it) => { build.calling = it.key; update(); } });
 }
 function pickHeritage(q) {
   if (!build.ancestry) { pickAncestry(); return; }
@@ -785,6 +794,10 @@ function levelSection(n) {
       const cur = (build.languages || []).filter(Boolean);
       rows += crow({ label: `Languages — ${ch.languageSlots} more`, value: cur.length ? esc(cur.map(titleCase).join(', ')) : 'Choose…', todo: langsLeft() > 0, icon: langsLeft() ? '!' : 'L', act: { t: 'langs' } });
     }
+    if (ch.mythic) {
+      const c = ch.mythic.calling;
+      rows += subhead('Mythic') + crow({ label: 'Calling', value: c ? esc(c.name) + (c.rarity === 'rare' ? rarityBadge(c) : '') : 'Choose…', todo: !c, icon: c ? 'M' : '!', act: { t: 'calling' }, clear: c ? { t: 'calling' } : null, note: 'Mythic feats are at even levels' }) + choiceRows(ch, ['calling']);
+    }
     const feats = ch.slots.filter((s) => s.level === 1);
     if (feats.length) rows += subhead('Feats') + feats.map(featRow).join('');
     const sp = spellRows(1);
@@ -848,6 +861,7 @@ function renderPlanner(root) {
   $$('[data-clear]', root).forEach((b) => (b.onclick = () => {
     const c = JSON.parse(b.dataset.clear);
     if (c.t === 'feat') delete build.feats[c.slot];
+    else if (c.t === 'calling') delete build.calling;
     else if (c.t === 'rep') {
       const e = ch.spellcasting.entries.find((x) => x.id === c.e);
       const st = storeFor(build, e);
@@ -1016,6 +1030,7 @@ RENDER.details = (root) => {
       <label class="field" style="max-width:320px"><span>Game${partyGame ? ' (set by your party)' : ''}</span><select id="optGame" ${partyGame ? 'disabled' : ''}>${Object.keys(GAMES).map((g) => `<option value="${g}" ${gameOf(build) === g ? 'selected' : ''}>${esc(GAMES[g])}</option>`).join('')}</select></label>
       <label class="field" style="max-width:320px"><span>Money${partyMoney ? ' (set by your party)' : ''}</span><select id="optMoney" ${partyMoney ? 'disabled' : ''}><option value="">Follow the game</option>${Object.keys(MONEY).map((k) => `<option value="${k}" ${(partyMoney || build.options.money) === k ? 'selected' : ''}>${esc(MONEY[k])}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" id="optFA" ${build.options.freeArchetype ? 'checked' : ''}><span><b>Free archetype</b><br><span class="muted small">An extra archetype feat at every even level.</span></span></label>
+      <label class="check"><input type="checkbox" id="optMythic" ${isMythic(build) ? 'checked' : ''}><span><b>Mythic character</b><br><span class="muted small">A Calling, Mythic Points instead of Hero Points, and mythic feats at even levels${build.options.freeArchetype ? ' in the same slots as Free archetype: each level takes one or the other' : ''}. For this character only. Ask your GM.</span></span></label>
       <label class="check"><input type="checkbox" id="optAP" ${build.options.ancestryParagon ? 'checked' : ''}><span><b>Ancestry paragon</b><br><span class="muted small">Two ancestry feats at 1st level, then one at every odd level (11 in total).</span></span></label>
       <label class="check"><input type="checkbox" id="optAlt2" ${build.options.altAncestryBoosts ? 'checked' : ''}><span><b>Alternate ancestry boosts</b><br><span class="muted small">Two free boosts instead of your ancestry's usual boosts and flaw.</span></span></label>
       <label class="check"><input type="checkbox" id="optRare" ${build.options.showRare ? 'checked' : ''}><span><b>Show uncommon and rare options</b><br><span class="muted small">Ask your GM before taking them.</span></span></label>
@@ -1035,6 +1050,7 @@ RENDER.details = (root) => {
   $('#optGame').onchange = (e) => setGame(e.target.value);
   bind('#optMoney', (t) => { if (t.value) build.options.money = t.value; else delete build.options.money; usePageMoney(partyMoney, build); });
   bind('#optFA', (t) => (build.options.freeArchetype = t.checked));
+  bind('#optMythic', (t) => { if (t.checked) build.options.mythic = true; else delete build.options.mythic; PAGE.mythic = t.checked; if (t.checked && !build.calling) setTimeout(pickCalling, 50); });
   bind('#optAP', (t) => (build.options.ancestryParagon = t.checked));
   bind('#optAlt2', (t) => (build.options.altAncestryBoosts = t.checked));
   bind('#optRare', (t) => (build.options.showRare = t.checked));

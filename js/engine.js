@@ -13,6 +13,7 @@ import { checkAll } from './prereq.js';
 import { refOf, kineticGear } from './data.js';
 import { CASTERS, buildSpellcasting } from './casting.js';
 import { runeSlots, runeKind, runeRef } from './runes.js';
+import { isMythic, hasTrait, mythicProblem } from './mythic.js';
 
 export const BOOST_LEVELS = [5, 10, 15, 20];
 const FEAT_PACKS = ['feats', 'classfeatures', 'ancestryfeatures'];
@@ -250,7 +251,10 @@ export class Engine {
       // Ancestry Paragon (optional rule): a second ancestry feat at 1st, then one at every odd level the class doesn't already give one.
       if (build.options?.ancestryParagon && [1, 3, 7, 11, 15, 19].includes(l)) slots.push({ id: 'paragon-' + l, type: 'ancestry', level: l, label: 'Ancestry feat (paragon)' });
       if (cls.classFeatLevels.includes(l)) slots.push({ id: 'class-' + l, type: 'class', level: l, label: 'Class feat' });
-      if (build.options?.freeArchetype && l % 2 === 0) slots.push({ id: 'archetype-' + l, type: 'archetype', level: l, label: 'Archetype feat' });
+      // Free Archetype and mythic progression both give a feat at every even level: a mythic character has one slot for the
+      // two, for an archetype feat or a mythic feat (only mythic ones without Free Archetype).
+      const fa = !!build.options?.freeArchetype, my = isMythic(build);
+      if ((fa || my) && l % 2 === 0) slots.push({ id: 'archetype-' + l, type: 'archetype', level: l, label: fa && my ? 'Archetype or mythic feat' : my ? 'Mythic feat' : 'Archetype feat', ...(my ? { mythic: true, fa } : {}) });
       if (cls.skillFeatLevels.includes(l)) {
         // Investigator's Skillful Lessons (odd levels from 3rd): a feat for an Intelligence-, Wisdom- or Charisma-based skill.
         const lessons = cls.slug === 'investigator' && l >= 3 && l % 2 === 1;
@@ -302,6 +306,8 @@ export class Engine {
             : `Your ${i.name} at level ${i.level} needs two ${rec.name.replace(/ Dedication$/, '')} feats before it`);
         }
       }
+      const myth = pre.ok || hasTrait(rec, 'destiny') ? mythicProblem(rec, slot, build, { ...build.feats, [slot.id]: rec.slug }, db) : null;
+      if (myth) reasons.push(myth);
       if (slot.mentalSkill && !mentalSkillFeat(rec)) reasons.push('Skillful Lessons: needs an Int, Wis or Cha skill');
       const via = this._viaArchetype(rec, slot, ch);
       if (via && !(rec.traits || []).includes(ch.class?.slug)) {
@@ -327,12 +333,15 @@ export class Engine {
     const t = rec.traits || [];
     const via = this._viaArchetype(rec, slot, ch);
     if (rec.level > slot.level && !via) return false;
+    if (t.includes('mythic') && !ch.mythic) return false;
     switch (slot.type) {
       case 'ancestry':
         return rec.cat === 'ancestry' && t.some((x) => ch.ancestryTraits.has(x));
       case 'class':
         return (rec.level <= slot.level && rec.cat === 'class' && (t.includes(ch.class?.slug) || t.includes('archetype'))) || !!via;
       case 'archetype':
+        if (slot.mythic && t.includes('mythic')) return true;
+        if (slot.mythic && !slot.fa) return false;
         return (rec.level <= slot.level && t.includes('archetype')) || !!via;
       case 'skill':
         return rec.cat === 'skill';
@@ -346,7 +355,7 @@ export class Engine {
   /** An archetype's "additional feat" (Quick Draw for a dual-weapon warrior, at 4th) that this slot can take: the
    *  archetype it comes through, once you have that archetype's dedication and the slot is at its level. */
   _viaArchetype(rec, slot, ch) {
-    if (!rec.addArch || (slot.type !== 'archetype' && slot.type !== 'class')) return null;
+    if (!rec.addArch || (slot.type !== 'archetype' && slot.type !== 'class') || (slot.mythic && !slot.fa)) return null;
     if (!this._dedSets) this._dedSets = new WeakMap();
     let have = this._dedSets.get(ch);
     if (!have) {
@@ -470,6 +479,14 @@ export class Engine {
       for (const it of ch.class.items || []) if (it.level <= L && !ch.options.has('suppressed:' + refParts(it.ref)[1])) { ch._lvl = it.level || 1; this._grant(ch, it.ref, 'class', ch.class.name, 1, 'cf:' + refParts(it.ref)[1]); }
       ch._lvl = undefined;
     }
+    // A mythic character's Calling, and Rewrite Fate (three Callings don't list it, but every mythic character has it).
+    ch.mythic = null;
+    if (isMythic(build)) {
+      const calling = db.get('@classfeatures/' + build.calling);
+      ch.mythic = { calling: calling && calling.cat === 'calling' ? calling : null, prof: 10 + L };
+      if (ch.mythic.calling) this._item(ch, calling, 'calling', null, 0);
+      if (!ch.items.some((i) => i.rec.slug === 'rewrite-fate')) this._grant(ch, '@actions/rewrite-fate', 'mythic', 'Mythic', 1);
+    }
     // Feats in slots
     ch.slots = this.featSlots(build, ch.class);
     const slotIds = new Set(ch.slots.map((s) => s.id));
@@ -481,7 +498,7 @@ export class Engine {
       const inst = this._item(ch, rec, 'feat:' + s.id, null, 0, s);
       if (inst) ch.feats.push({ rec, slot: s, key: inst.key, granted: false });
     }
-    for (const id of Object.keys(build.feats || {})) if (!slotIds.has(id) && build.feats[id] && Number(id.split('-').pop()) <= L) ch.warnings.push(`Feat in slot ${id} no longer has a slot (check the free archetype and ancestry paragon settings)`);
+    for (const id of Object.keys(build.feats || {})) if (!slotIds.has(id) && build.feats[id] && Number(id.split('-').pop()) <= L) ch.warnings.push(`Feat in slot ${id} no longer has a slot (check the free archetype, mythic and ancestry paragon settings)`);
 
     // Gear and effects: no level of their own (the proficiency timeline shows them as "now").
     ch._lvl = null;
@@ -1875,6 +1892,8 @@ export class Engine {
         let res = checkAll(f.rec.prereq, ch, db, f.rec);
         const art = this._artifactArch(f.rec);
         if (art && !(ch.build.inventory || []).some((it) => it.ref === art.ref)) res = { ...res, ok: false, results: [{ text: `The ${art.name} invested`, ok: false }, ...res.results] };
+        const myth = mythicProblem(f.rec, f.slot, ch.build, inBuild, db);
+        if (myth) res = { ...res, ok: false, results: [{ text: myth, ok: false }, ...res.results] };
         if (!res.ok) ch.prereqProblems.push({ feat: f.rec.name, slot: f.slot, results: res.results });
       }
     }

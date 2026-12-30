@@ -94,7 +94,9 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   const cls = db.get('@classes/' + build.class);
   const current = build.feats[slot.id] || null;
   // An archetype's additional feat that isn't one of your own class feats (Quick Draw for a dual-weapon warrior fighter).
-  const archGroup = (a) => (a === 'shared-archetype-feats' ? 'Shared archetype feats' : titleCase(a) + ' archetype');
+  const isMyth = (rec) => (rec.traits || []).includes('mythic') && !(rec.traits || []).includes('archetype');
+  const destinies = new Set(db.listAll('feats').filter((r) => (r.traits || []).includes('destiny')).map((r) => r.arch));
+  const archGroup = (a) => (a === 'shared-archetype-feats' ? 'Shared archetype feats' : titleCase(a) + (destinies.has(a) ? ' destiny' : ' archetype'));
   const viaArch = (x) => !!x.via && !(x.rec.traits || []).includes(build.class);
   const canTake = (x) => x.ok || (build.options?.ignorePrereqs && x.reasons.every((r) => r === 'Prerequisites not met'));
   const all = engine.featOptions(build, slot).filter((x) => showRare || x.rec.rarity === 'common' || x.rec.slug === current);
@@ -103,7 +105,7 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
     return {
       key: x.rec.slug, name: x.rec.name, level: viaArch(x) ? (x.rec.addArch.find((a) => a.a === x.via)?.l ?? x.rec.level) : x.rec.level, rarity: x.rec.rarity, rec: x.rec, x, disabled: !ok,
       badge: rarityBadge(x.rec) + (x.rec.action && x.rec.action !== 'passive' ? ` <span style="color:var(--accent);font-size:12px">${actionGlyph(x.rec)}</span>` : ''),
-      group: !ok ? 'Not available' : ((x.via || x.rec.arch) && (slot.type === 'archetype' || slot.type === 'class') && (x.via ? viaArch(x) : true)) ? archGroup(x.via || x.rec.arch) : 'Level ' + x.rec.level,
+      group: !ok ? 'Not available' : ((x.via || x.rec.arch) && (slot.type === 'archetype' || slot.type === 'class') && (x.via ? viaArch(x) : true)) ? archGroup(x.via || x.rec.arch) : isMyth(x.rec) ? `Mythic feats · level ${x.rec.level}` : 'Level ' + x.rec.level,
       meta: ok ? (x.pre.unknown ? 'Check prerequisites with your GM' : x.via && viaArch(x) ? 'Available · additional feat' : (x.rec.arch && slot.type !== 'archetype' ? 'Available · archetype' : 'Available')) : esc(x.reasons.join(' · ')),
       metaClass: ok ? (x.pre.unknown ? 'warn' : 'ok') : 'bad',
     };
@@ -116,6 +118,7 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
   const counted = (label, test) => { const n = items.filter((i) => !i.disabled && test(i)).length; return `${label} · ${n}`; };
   const dedChip = { id: 'ded', label: counted('Dedications', isDed), test: isDed };
   const archChip = { id: 'arch', label: counted('Archetype feats', (i) => isArch(i) && !isDed(i)), test: (i) => isArch(i) && !isDed(i) };
+  const mythChip = { id: 'myth', label: counted(slot.level === 12 ? 'Mythic destinies' : 'Mythic feats', (i) => isMyth(i.rec)), test: (i) => isMyth(i.rec) };
   // Favorites: feats the player starred (on any character), for this slot.
   const favChip = { id: 'fav', label: '★ Favorites', cls: 'fav-chip', test: (i) => isFavFeat(i.key),
     count: (all) => all.filter((i) => !i.disabled && isFavFeat(i.key)).length,
@@ -124,13 +127,13 @@ export function openFeatDrawer({ engine, db, build, slot, onTake, showRare = tru
       : 'No favorites for this slot yet. Tap ☆ next to a feat to keep it here, on every character.') };
   const chips = [...(slot.type === 'class' ? [{ id: 'all', label: 'All' }, { id: 'class', label: cls?.name || 'Class', test: (i) => !isArch(i) }, dedChip, archChip]
     : slot.type === 'general' ? [{ id: 'all', label: 'All' }, { id: 'general', label: 'General', test: (i) => i.rec.cat === 'general' }, { id: 'skill', label: 'Skill', test: (i) => i.rec.cat === 'skill' }]
-    : slot.type === 'archetype' ? [dedChip, archChip] : [{ id: 'all', label: 'All' }]), favChip];
+    : slot.type === 'archetype' ? [...(slot.mythic ? [mythChip] : []), ...(slot.mythic && !slot.fa ? [] : [dedChip, archChip])] : [{ id: 'all', label: 'All' }]), favChip];
   // Open on the tab holding the current choice; for an empty archetype slot, on archetype feats once you have some to take.
   const cur = items.find((i) => i.key === current);
   const chip = slot.type !== 'archetype' ? (cur && slot.type === 'class' && isArch(cur) ? (isDed(cur) ? 'ded' : 'arch') : undefined)
-    : cur ? (isDed(cur) ? 'ded' : 'arch') : (items.some((i) => !i.disabled && isArch(i) && !isDed(i)) ? 'arch' : 'ded');
+    : slot.mythic && (!slot.fa || !cur || isMyth(cur.rec)) ? 'myth' : cur ? (isDed(cur) ? 'ded' : 'arch') : (items.some((i) => !i.disabled && isArch(i) && !isDed(i)) ? 'arch' : 'ded');
   return openDrawer({
-    title: `${SLOT_TITLE[slot.type] || slot.label} · level ${slot.level}`, subtitle: `${items.filter((i) => !i.disabled).length} available`,
+    title: `${(slot.mythic ? slot.label : SLOT_TITLE[slot.type]) || slot.label} · level ${slot.level}`, subtitle: `${items.filter((i) => !i.disabled).length} available`,
     db, items, selected: current, chips, chip, hideDisabled: true, placeholder: 'Search feats…', onClose,
     fav: { has: (k) => isFavFeat(k), toggle: (k) => toggleFavFeat(k) },
     detail: (it) => {
@@ -156,7 +159,7 @@ export function openSpellPicker(db, opts, onPick) {
   else recs = spellList(db, { trad: opts.trad, rank: opts.rank, maxRank: opts.maxRank, cantrips: !!opts.cantrips, includeUncommon: opts.showRare !== false, focus: !!opts.focus });
   // Spells offered besides the list (a bloodline's granted spells for a sorcerer archetype).
   for (const r of opts.also || []) { const s = db.get(r); if (s && !recs.includes(s)) recs.push(s); }
-  recs = recs.filter((s) => !exclude.has(refOf(s)));
+  recs = recs.filter((s) => !exclude.has(refOf(s)) && (opts.only || PAGE.mythic || !(s.traits || []).includes('mythic'))); // mythic spells take a Mythic Point to cast
   const items = recs.map((s) => ({
     key: refOf(s), name: s.name, level: isCantrip(s) ? 'C' : s.rank, rarity: s.rarity, rec: s,
     badge: rarityBadge(s) + ` <span style="color:var(--accent);font-size:12px">${actionGlyph(s)}</span>`,

@@ -1,4 +1,5 @@
 // GM screen: party on the left, the encounter and initiative order in the middle, the selected creature's statblock on the right.
+import { mythicPoints } from './mythic.js';
 import { DB, bucketOf, gameOf, hasSf, GAMES, setBuildGame } from './data.js';
 import { Engine, normalizeBuild, moveOldArch } from './engine.js';
 import { Store, api, OfflineError } from './store.js';
@@ -426,7 +427,7 @@ function partyHtml() {
       <div class="gm-hp-line"><span class="mono"><b>${h.cur}</b>/${h.max}${h.temp ? ` <span class="gm-temp">+${h.temp}</span>` : ''}</span>${p.state.dying ? `<span class="gm-cond bad">Dying ${p.state.dying}</span>` : ''}</div>
       ${bar(h.cur, h.max, h.temp)}
       <div class="gm-mini">${['fortitude', 'reflex', 'will'].map((s) => `<span>${s[0].toUpperCase()}<b>${signed(ch.saves[s].total)}</b></span>`).join('')}<span>Per<b>${signed(ch.perception.total)}</b></span></div>
-      <div class="gm-res">${p.state.hero ? `<span title="Hero points">★ ${p.state.hero}</span>` : ''}${fmax ? `<span title="Focus points">◆ ${p.state.focus ?? fmax}/${fmax}</span>` : ''}${slotsLeft(p).map((e, i) => (i === 0
+      <div class="gm-res">${ch.mythic ? `<span class="gm-myth" title="Mythic Points${ch.mythic.calling ? ' · ' + esc(ch.mythic.calling.name) : ''}">✹ ${mythicPoints(p.state)}/3</span>` : p.state.hero ? `<span title="Hero points">★ ${p.state.hero}</span>` : ''}${fmax ? `<span title="Focus points">◆ ${p.state.focus ?? fmax}/${fmax}</span>` : ''}${slotsLeft(p).map((e, i) => (i === 0
         ? Object.entries(e.ranks).slice(-3).map(([r, [l, t]]) => `<span title="${esc(e.label)}: ${ordinal(r)} rank">${ordinal(r)} ${l}/${t}</span>`).join('')
         : (() => { const v = Object.values(e.ranks); return `<span title="${esc(e.label)}: spell slots left">${esc(e.label.replace(/ archetype$/, ''))} ${v.reduce((a, x) => a + x[0], 0)}/${v.reduce((a, x) => a + x[1], 0)}</span>`; })())).join('')}</div>
       ${spentLine(p)}
@@ -466,7 +467,7 @@ function openPc(p) {
         <div class="gm-dcs"><span><small>AC</small><b>${ch.ac.total}</b></span><span><small>Fortitude</small><b>${signed(ch.saves.fortitude.total)}</b></span><span><small>Reflex</small><b>${signed(ch.saves.reflex.total)}</b></span><span><small>Will</small><b>${signed(ch.saves.will.total)}</b></span><span><small>Perception</small><b>${signed(ch.perception.total)}</b></span>${spellE ? `<span><small>Spell DC</small><b>${spellE.dc}</b></span>` : ch.classDC ? `<span><small>Class DC</small><b>${ch.classDC.total}</b></span>` : ''}</div>
         <p class="small muted">Speed ${ch.speed?.total ?? '—'} ft</p></div>
       <div><h3 class="inv-h">Resources</h3>
-        <p class="small">Hero points <b>${p.state.hero || 0}</b>${fmax ? ` · Focus <b>${p.state.focus ?? fmax}/${fmax}</b>` : ''}</p>
+        <p class="small">${ch.mythic ? `Mythic Points <b>${mythicPoints(p.state)}/3</b>${ch.mythic.calling ? ` · <a class="ref" data-ref="classfeatures/${esc(ch.mythic.calling.slug)}">${esc(ch.mythic.calling.name)}</a>` : ''}` : `Hero points <b>${p.state.hero || 0}</b>`}${fmax ? ` · Focus <b>${p.state.focus ?? fmax}/${fmax}</b>` : ''}</p>
         ${res.map((e) => `<p class="small"><span class="muted">${esc(e.label)}</span><br>${Object.entries(e.ranks).map(([r, [l, t]]) => `<span class="gm-slot ${l ? '' : 'out'}">${ordinal(r)} <b>${l}</b>/${t}</span>`).join(' ')}</p>`).join('') || (ch.spellcasting?.any || !alchemyInfo(ch, p.state || {}).vials ? '<p class="muted small">No spell slots.</p>' : '')}
         ${innateGroups(ch, p.state).map((g) => `<p class="small"><span class="muted">${esc(g.source)} spells (${g.spells.some((x) => x.max > 1) ? 'casts left today' : 'once a day each'})</span><br>${g.spells.map((x) => `<span class="gm-slot ${x.used ? 'out' : ''}" title="${x.used ? 'Used today' : x.max > 1 ? `${x.left} of ${x.max} left today` : 'Available'}">${x.rank ? ordinal(x.rank) + ' ' : ''}${esc(x.name)}${x.max > 1 ? ` <b>${x.left}</b>/${x.max}` : ''}</span>`).join(' ')}${g.unpicked.map((r) => ` <span class="gm-slot out" title="Not chosen yet: the player picks it in the builder (Spells step)">${ordinal(r)} not chosen</span>`).join('')}</p>`).join('')}
         ${daily.map((d) => `<p class="small"><span class="muted">${esc(d.label)}</span> <b>${d.left}</b>/${d.max} left</p>`).join('')}

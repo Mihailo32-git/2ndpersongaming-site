@@ -75,7 +75,7 @@ function checkOne(text, ch, db, rec = null) {
   if (m) return ch.level >= Number(m[1]);
 
   if (/^(?:spellcasting class feature|ability to cast spells|the ability to cast spells)/.test(t)) return (ch.spellcasting?.entries?.length || 0) > 0;
-  if (/^(?:focus pool|a focus pool|ability to cast focus spells|the ability to cast focus spells)/.test(t)) return ch.focusMax > 0;
+  if (/^(?:(?:you have )?(?:a )?focus pool|ability to cast focus spells|the ability to cast focus spells)/.test(t)) return ch.focusMax > 0;
   if (/^(darkvision|low-light vision|scent|imprecise scent)$/.test(t)) return ch.senses.some((s) => s.type === sluggify(t.replace('imprecise ', '')));
 
   // Named item: feat, class feature, heritage...

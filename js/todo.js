@@ -35,6 +35,7 @@ export function todosAt(ch, build, n) {
     if (!build.class) t.push('Class');
     if (ch.class && classSkillsLeft(ch, build)) t.push('Class skills');
     if (langsLeft(ch, build)) t.push('Languages');
+    if (ch.mythic && !ch.mythic.calling) t.push('Mythic Calling');
   }
   for (const s of boostSlotsAt(ch, n)) if (!boostDone(build, s)) t.push(s.label);
   if (intLeft(ch, build, n)) t.push('Intelligence skills');
