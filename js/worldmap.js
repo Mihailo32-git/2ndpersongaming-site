@@ -83,7 +83,7 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   areas (parts of the map that light up and open, like a city's sections and, inside them, districts):
  *     { load() → Promise of the outlines, name(id) → the GM's name for it or '', close(id) → address of its close-up picture or '',
  *       list (an element for buttons to the big areas), card(id, info) → HTML for its card, wireCard(el, id), onArea(id or null), open (id to start in) }.
- *     km (in the outlines, optional): how many kilometres the picture is wide.
+ *     km (in the outlines, optional): how many kilometres the picture is wide; roads (optional): its main roads, see roadNet.
  *     The outlines: { size, what, top:[{id,c,w,s,d,x,y,b}], sub:[{id,s,t,d,x,y,b}], marks:[{t,x,y}] }: size: the width the outlines
  *     are drawn in; d: outline; x,y: where its name goes; b: its box; c: colour; w, s, t: where it is, about it, its kind;
  *     sub.s: the section it's in.
@@ -146,7 +146,7 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0, rule = null, km = 0, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
+  let stateTimer = 0, rule = null, km = 0, roads = null, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
   // A mouse reports many moves between two frames: the map is drawn once for each frame.
   const applySoon = () => { if (!soonRaf) soonRaf = requestAnimationFrame(apply); };
   /** While the map moves, the points stop pulsing and sizes are only corrected now and then; once it is still it is drawn once more, exactly. */
@@ -456,13 +456,50 @@ export function mountMap(host, opts) {
   const kmBetween = (a, b) => Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) * km / W;
   const kmText = (d) => (d < 0.995 ? Math.round(d * 100) * 10 + ' m' : d < 9.95 ? d.toFixed(1) + ' km' : Math.round(d) + ' km');
   const timeText = (h) => { let m = Math.max(1, Math.round(h * 60)); if (m > 60) m = Math.round(m / 5) * 5; return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
-  /** Roads are longer than a straight line (a quarter more); 5 km/h on foot, 45 by car, and by air 400 plus ten minutes to get up and down. */
-  function ways(d) {
+  /** The ways to get there: 5 km/h on foot (through the side streets, so a third longer than a straight line), the drive from roadTrip,
+   *  and by air 400 km/h plus ten minutes to get up and down. */
+  function ways(d, h) {
     const o = [];
-    if (d <= 12) o.push(['On foot', d * 1.25 / 5]);
-    o.push(['By car', d * 1.25 / 45]);
-    if (d >= 20) o.push(['By air', 1 / 6 + d / 400]);
-    return o.map(([n, h]) => `<span>${n} <b>${timeText(h)}</b></span>`).join('');
+    if (d <= 12) o.push(['On foot', d * 1.35 / 5]);
+    o.push(['By car', h]);
+    if (d >= 40) o.push(['By air', 1 / 6 + d / 400]);
+    return o.map(([n, x]) => `<span>${n} <b>${timeText(x)}</b></span>`).join('');
+  }
+  /** The main roads as points and the ways between them. geo.roads: { side: speed in the small streets, sp: [speed per kind of road],
+   *  j: [kinds that can only be entered where they meet another road], l: [[kind, x, y, x, y, …], …] }; roads that meet share a point. */
+  function roadNet(geo) {
+    const R = geo.roads, Z = geo.size || W, k1 = km / Z, ids = {}, net = { v: [], to: [], open: [], side: R.side };
+    const node = (x, y) => { const k = x + ' ' + y; if (!(k in ids)) { ids[k] = net.v.length; net.v.push({ x: x / Z, y: y / (Z * H / W) }); net.to.push([]); net.open.push(false); } return ids[k]; };
+    R.l.forEach((l) => {
+      const v = R.sp[l[0]], open = (R.j || []).indexOf(l[0]) < 0;
+      for (let i = 1, a = -1; i < l.length - 1; i += 2) {
+        const b = node(l[i], l[i + 1]);
+        if (open) net.open[b] = true;
+        if (a >= 0 && a !== b) { const d = Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]) * k1; net.to[a].push([b, d, d / v]); net.to[b].push([a, d, d / v]); }
+        a = b;
+      }
+    });
+    return net;
+  }
+  /** The quickest drive: { d (km), h (hours), p (points on the way) }. Small streets to a main road, along the main roads, and small streets
+   *  again; or small streets all the way. A map without roads gets an estimate: slow for the first 15 km, faster after that. */
+  function roadTrip(a, b) {
+    const f = 1.35, w = kmBetween(a, b) * f;
+    if (!roads) return { d: w, h: Math.min(w, 15) / 25 + Math.max(0, w - 15) / 50, p: [] };
+    const n = roads.v.length, T = new Float64Array(n), D = new Float64Array(n), from = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { D[i] = kmBetween(a, roads.v[i]) * f; T[i] = roads.open[i] ? D[i] / roads.side : Infinity; }
+    let best = w / roads.side, bd = w, end = -1;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && (u < 0 || T[i] < T[u])) u = i;
+      if (u < 0 || T[u] >= best) break;
+      done[u] = 1;
+      if (roads.open[u]) { const e = kmBetween(roads.v[u], b) * f; if (T[u] + e / roads.side < best) { best = T[u] + e / roads.side; bd = D[u] + e; end = u; } }
+      roads.to[u].forEach(([j, d, h]) => { if (T[u] + h < T[j]) { T[j] = T[u] + h; D[j] = D[u] + d; from[j] = u; } });
+    }
+    const p = [];
+    for (let u = end; u >= 0; u = from[u]) p.unshift(roads.v[u]);
+    return { d: bd, h: best, p };
   }
   function setRuler(on) {
     if (!ruleSvg || !!rule === on || (on && !km)) return;
@@ -483,6 +520,7 @@ export function mountMap(host, opts) {
     if (q.x < tx || q.y < ty || q.x > tx + W * s || q.y > ty + H * s) return;
     const p = ruleSnap(q), last = rule.at[rule.at.length - 1];
     if (last && kmBetween(last, p) * W / km * s < 6) return;
+    if (last) p.trip = roadTrip(last, p);
     rule.at.push(p); rule.next = null;
     ruleBox(); drawRule();
   }
@@ -490,9 +528,9 @@ export function mountMap(host, opts) {
   function ruleBox() {
     distBox.hidden = !rule;
     if (!rule) { distBox.innerHTML = ''; return; }
-    const l = rule.at, d = ruleSum(l), a = l[0], b = l[l.length - 1];
+    const l = rule.at, d = ruleSum(l), a = l[0], b = l[l.length - 1], go = (k) => l.slice(1).reduce((n, p) => n + p.trip[k], 0);
     distBox.innerHTML = l.length < 2 ? `<div class="wd-hint">${l.length ? `${a.n ? 'From ' + esc(a.n) + '. ' : ''}Tap where it goes` : 'Tap the first place'}</div>`
-      : `<div class="wd-km">${kmText(d)}</div>${a.n || b.n ? `<div class="wd-ft">${esc(a.n || 'a place')} → ${esc(b.n || 'a place')}${l.length > 2 ? `, ${l.length - 2} ${l.length > 3 ? 'stops' : 'stop'}` : ''}</div>` : ''}<div class="wd-w">${ways(d)}</div>`;
+      : `<div class="wd-km">${kmText(go('d'))}</div><div class="wd-ft">by road, ${kmText(d)} in a straight line</div>${a.n || b.n ? `<div class="wd-ft">${esc(a.n || 'a place')} → ${esc(b.n || 'a place')}${l.length > 2 ? `, ${l.length - 2} ${l.length > 3 ? 'stops' : 'stop'}` : ''}</div>` : ''}<div class="wd-w">${ways(d, go('h'))}</div>`;
     if (l.length) {
       distBox.insertAdjacentHTML('beforeend', `<div class="wd-b">${l.length > 1 ? '<button type="button" data-r="back">Undo</button>' : ''}<button type="button" data-r="new">New</button></div>`);
       distBox.querySelectorAll('[data-r]').forEach((x) => (x.onclick = () => { if (!rule) return; if (x.dataset.r === 'back') rule.at.pop(); else rule.at = []; rule.next = null; ruleBox(); drawRule(); }));
@@ -500,7 +538,7 @@ export function mountMap(host, opts) {
   }
   function drawRule() {
     const on = (p) => [tx + p.x * W * s, ty + p.y * H * s], l = rule.at.map(on), P = ruleSvg.querySelectorAll('path'), tt = ruleSvg.querySelector('text');
-    const d = l.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
+    const d = l.map((q, i) => (i ? rule.at[i].trip.p.map(on).concat([q]).map((c) => 'L' + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('') : 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1))).join('');
     P[0].setAttribute('d', d || 'M0 0'); P[1].setAttribute('d', d || 'M0 0');
     const nx = rule.next && l.length ? on(rule.next) : null, z = l[l.length - 1];
     P[2].setAttribute('d', nx ? `M${z[0]} ${z[1]}L${nx[0]} ${nx[1]}` : 'M0 0');
@@ -635,6 +673,7 @@ export function mountMap(host, opts) {
       if (gone || !geo || !Array.isArray(geo.top)) return;
       areas = mountAreas(geo);
       km = Number(geo.km) > 0 ? Number(geo.km) : 0;
+      roads = opts.ruler && km && geo.roads && geo.roads.l ? roadNet(geo) : null;
       const rb = root.querySelector('[data-act="ruler"]'); if (rb) rb.hidden = !km;
       apply();
       if (areaWanted) areas.go(areaWanted, true, true);
