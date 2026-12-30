@@ -610,7 +610,7 @@ function mountMapPage(el, p, { live = false } = {}) {
     state: mapStates[p.id], onState: (st) => { mapStates[p.id] = st; },
     focus: focusPin, open: live ? reopenPin : null,
     list: live ? $('.wmap-places', el) : null,
-    areas: areaOpts(el, p, live),
+    areas: areaOpts(el, p, live), ruler: live && canHide(p),
     onPlace: (x, y) => editPin(p, null, x, y),
     onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
     onEditPin: (pin) => editPin(p, pin),

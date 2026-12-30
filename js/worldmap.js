@@ -83,9 +83,11 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *   areas (parts of the map that light up and open, like a city's sections and, inside them, districts):
  *     { load() → Promise of the outlines, name(id) → the GM's name for it or '', close(id) → address of its close-up picture or '',
  *       list (an element for buttons to the big areas), card(id, info) → HTML for its card, wireCard(el, id), onArea(id or null), open (id to start in) }.
+ *     km (in the outlines, optional): how many kilometres the picture is wide.
  *     The outlines: { size, what, top:[{id,c,w,s,d,x,y,b}], sub:[{id,s,t,d,x,y,b}], marks:[{t,x,y}] }: size: the width the outlines
  *     are drawn in; d: outline; x,y: where its name goes; b: its box; c: colour; w, s, t: where it is, about it, its kind;
  *     sub.s: the section it's in.
+ *   ruler (true: a ruler button, on maps whose outlines say how wide they are in km: tap places to measure between them).
  * Returns { setEdit(on), focus(id), openCard(id), closeCard(), setView(v), getView(), showArea(id, fly), getArea(), destroy() }.
  */
 export function mountMap(host, opts) {
@@ -100,15 +102,18 @@ export function mountMap(host, opts) {
         <img class="wmap-img full" src="${esc(opts.src)}" alt="" draggable="false">
         ${opts.areas ? '<svg class="wmap-areas" aria-hidden="true"></svg>' : ''}
         ${opts.hud ? '<svg class="wmap-lead" aria-hidden="true"><path class="ld-g"/><path class="ld"/><circle r="3.5"/></svg>' : ''}
+        ${opts.ruler ? '<svg class="wmap-rule" aria-hidden="true"><path class="rl-g"/><path class="rl"/><path class="rl next"/><g></g><text></text></svg>' : ''}
         <div class="wmap-pins"></div>
         <div class="wmap-card" hidden></div>
         <div class="wmap-hint" hidden></div>
       </div>
       ${opts.areas ? '<div class="wmap-abar" hidden><button type="button" class="wmap-aback"></button><b></b></div><div class="wmap-acard" hidden></div>' : ''}
+      ${opts.ruler ? '<div class="wmap-dist" role="status" hidden></div>' : ''}
       <div class="wmap-ctl" ${opts.controls === false ? 'hidden' : ''}>
         <button type="button" data-act="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-act="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" data-act="fit" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+        ${opts.ruler ? '<button type="button" data-act="ruler" aria-pressed="false" title="Measure a distance" aria-label="Measure a distance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l3 3M13 6.5l2 2"/></svg></button>' : ''}
         <button type="button" data-act="labels" aria-pressed="${labels}" title="Names on pins">Aa</button>
         ${opts.onEditToggle ? '<button type="button" data-act="edit" aria-pressed="false" title="Edit pins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>' : ''}
         <button type="button" data-act="max" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 21H3v-7M21 3l-7 7M3 21l7-7"/></svg></button>
@@ -141,7 +146,7 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
+  let stateTimer = 0, rule = null, km = 0, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
   // A mouse reports many moves between two frames: the map is drawn once for each frame.
   const applySoon = () => { if (!soonRaf) soonRaf = requestAnimationFrame(apply); };
   /** While the map moves, the points stop pulsing and sizes are only corrected now and then; once it is still it is drawn once more, exactly. */
@@ -162,6 +167,7 @@ export function mountMap(host, opts) {
       if (p) el.style.transform = `translate(${tx + p.x * W * s}px, ${ty + p.y * H * s}px)`;
     }
     placeCard();
+    if (rule) drawRule();
     clearTimeout(stateTimer);
     stateTimer = setTimeout(() => opts.onState && opts.onState({ s, tx, ty, vw, vh }), 200);
     if (opts.onView && ready && !viewRaf) viewRaf = requestAnimationFrame(() => { viewRaf = 0; opts.onView(getView()); });
@@ -305,9 +311,9 @@ export function mountMap(host, opts) {
   }
   if (opts.hud) {
     const leave = () => { if (soft) { clearTimeout(softTimer); softTimer = setTimeout(() => { if (soft) closeCard(); }, 180); } };
-    layer.addEventListener('pointerover', (e) => { const el = e.target.closest('.wpin'); if (!el || e.pointerType !== 'mouse' || edit || pts.size || (cardFor && !soft)) return; openCard(el.dataset.pin, true); });
+    layer.addEventListener('pointerover', (e) => { const el = e.target.closest('.wpin'); if (!el || e.pointerType !== 'mouse' || edit || rule || pts.size || (cardFor && !soft)) return; openCard(el.dataset.pin, true); });
     layer.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse') leave(); });
-    layer.addEventListener('focusin', (e) => { const el = e.target.closest('.wpin'); if (el && el.matches(':focus-visible') && !edit) openCard(el.dataset.pin); });
+    layer.addEventListener('focusin', (e) => { const el = e.target.closest('.wpin'); if (el && el.matches(':focus-visible') && !edit && !rule) openCard(el.dataset.pin); });
   }
   function focus(id, { zoom = true } = {}) {
     const p = pins.find((x) => x.id === id);
@@ -379,6 +385,7 @@ export function mountMap(host, opts) {
     }
     if (done.moved || e.type === 'pointercancel' || Date.now() - done.t0 > 500) return;
     // a tap
+    if (rule) { rulePoint(done.q0); return; }
     if (done.pin) { if (cardFor === done.pin && !soft) closeCard(); else openCard(done.pin); lastTap = null; return; }
     const q = done.q0;
     if (edit) { if (opts.onPlace) { const f = frac(q); if (q.x >= tx && q.y >= ty && q.x <= tx + W * s && q.y <= ty + H * s) opts.onPlace(f.x, f.y); } return; }
@@ -402,6 +409,7 @@ export function mountMap(host, opts) {
     else if (k === '0') showAll();
     else if (k === 'ArrowLeft') { tx += 80; apply(); } else if (k === 'ArrowRight') { tx -= 80; apply(); }
     else if (k === 'ArrowUp') { ty += 80; apply(); } else if (k === 'ArrowDown') { ty -= 80; apply(); }
+    else if (k === 'Escape' && rule) { setRuler(false); e.stopPropagation(); }
     else if (k === 'Escape' && root.classList.contains('max')) setMax(false);
     else if (k === 'Escape' && cardFor) closeCard();
     else if (k === 'Escape' && areas && areas.current()) areas.up();
@@ -437,10 +445,73 @@ export function mountMap(host, opts) {
       labels = !labels; root.classList.toggle('no-labels', !labels); b.setAttribute('aria-pressed', String(labels));
       try { localStorage.setItem('pf2e.map.labels', labels ? '1' : '0'); } catch (e) { /* ignore */ }
     } else if (a === 'max') setMax(!root.classList.contains('max'));
+    else if (a === 'ruler') setRuler(!rule);
     else if (a === 'edit' && opts.onEditToggle) opts.onEditToggle();
   }));
-  const onEsc = (e) => { if (e.key === 'Escape' && root.classList.contains('max') && !document.querySelector('.modal-back')) setMax(false); };
+  const onEsc = (e) => { if (e.key === 'Escape' && rule) { setRuler(false); return; } if (e.key === 'Escape' && root.classList.contains('max') && !document.querySelector('.modal-back')) setMax(false); };
   document.addEventListener('keydown', onEsc);
+
+  // ---- the ruler: each tap adds a place (one on a point takes that point), and the way between them is measured
+  const ruleSvg = root.querySelector('.wmap-rule'), distBox = root.querySelector('.wmap-dist');
+  const kmBetween = (a, b) => Math.hypot((a.x - b.x) * W, (a.y - b.y) * H) * km / W;
+  const kmText = (d) => (d < 0.995 ? Math.round(d * 100) * 10 + ' m' : d < 9.95 ? d.toFixed(1) + ' km' : Math.round(d) + ' km');
+  const timeText = (h) => { let m = Math.max(1, Math.round(h * 60)); if (m > 60) m = Math.round(m / 5) * 5; return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+  /** Roads are longer than a straight line (a quarter more); 5 km/h on foot, 45 by car, and by air 400 plus ten minutes to get up and down. */
+  function ways(d) {
+    const o = [];
+    if (d <= 12) o.push(['On foot', d * 1.25 / 5]);
+    o.push(['By car', d * 1.25 / 45]);
+    if (d >= 20) o.push(['By air', 1 / 6 + d / 400]);
+    return o.map(([n, h]) => `<span>${n} <b>${timeText(h)}</b></span>`).join('');
+  }
+  function setRuler(on) {
+    if (!ruleSvg || !!rule === on || (on && !km)) return;
+    if (on && edit && opts.onEditToggle) opts.onEditToggle();
+    if (on) closeCard();
+    rule = on ? { at: [], next: null } : null;
+    root.classList.toggle('ruling', on);
+    root.querySelector('[data-act="ruler"]').setAttribute('aria-pressed', String(on));
+    ruleSvg.style.display = on ? 'block' : '';
+    ruleBox(); if (on) drawRule();
+  }
+  const ruleSnap = (q) => {
+    let best = null, bd = 24;
+    pins.forEach((p) => { const d = Math.hypot(tx + p.x * W * s - q.x, ty + p.y * H * s - q.y); if (d < bd) { bd = d; best = p; } });
+    return best ? { x: best.x, y: best.y, n: nameOf(best) } : { ...frac(q), n: '' };
+  };
+  function rulePoint(q) {
+    if (q.x < tx || q.y < ty || q.x > tx + W * s || q.y > ty + H * s) return;
+    const p = ruleSnap(q), last = rule.at[rule.at.length - 1];
+    if (last && kmBetween(last, p) * W / km * s < 6) return;
+    rule.at.push(p); rule.next = null;
+    ruleBox(); drawRule();
+  }
+  const ruleSum = (l) => l.slice(1).reduce((n, p, i) => n + kmBetween(l[i], p), 0);
+  function ruleBox() {
+    distBox.hidden = !rule;
+    if (!rule) { distBox.innerHTML = ''; return; }
+    const l = rule.at, d = ruleSum(l), a = l[0], b = l[l.length - 1];
+    distBox.innerHTML = l.length < 2 ? `<div class="wd-hint">${l.length ? `${a.n ? 'From ' + esc(a.n) + '. ' : ''}Tap where it goes` : 'Tap the first place'}</div>`
+      : `<div class="wd-km">${kmText(d)}</div>${a.n || b.n ? `<div class="wd-ft">${esc(a.n || 'a place')} → ${esc(b.n || 'a place')}${l.length > 2 ? `, ${l.length - 2} ${l.length > 3 ? 'stops' : 'stop'}` : ''}</div>` : ''}<div class="wd-w">${ways(d)}</div>`;
+    if (l.length) {
+      distBox.insertAdjacentHTML('beforeend', `<div class="wd-b">${l.length > 1 ? '<button type="button" data-r="back">Undo</button>' : ''}<button type="button" data-r="new">New</button></div>`);
+      distBox.querySelectorAll('[data-r]').forEach((x) => (x.onclick = () => { if (!rule) return; if (x.dataset.r === 'back') rule.at.pop(); else rule.at = []; rule.next = null; ruleBox(); drawRule(); }));
+    }
+  }
+  function drawRule() {
+    const on = (p) => [tx + p.x * W * s, ty + p.y * H * s], l = rule.at.map(on), P = ruleSvg.querySelectorAll('path'), tt = ruleSvg.querySelector('text');
+    const d = l.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
+    P[0].setAttribute('d', d || 'M0 0'); P[1].setAttribute('d', d || 'M0 0');
+    const nx = rule.next && l.length ? on(rule.next) : null, z = l[l.length - 1];
+    P[2].setAttribute('d', nx ? `M${z[0]} ${z[1]}L${nx[0]} ${nx[1]}` : 'M0 0');
+    ruleSvg.querySelector('g').innerHTML = l.map((q) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5"/>`).join('');
+    tt.textContent = nx ? kmText(ruleSum(rule.at.concat(rule.next))) : '';
+    if (nx) { const left = nx[0] > vw - 90; tt.setAttribute('x', nx[0] + (left ? -14 : 14)); tt.setAttribute('y', nx[1] - 12); tt.setAttribute('text-anchor', left ? 'end' : 'start'); }
+  }
+  if (ruleSvg) {
+    view.addEventListener('pointermove', (e) => { if (!rule || e.pointerType !== 'mouse' || pts.size || !rule.at.length) return; rule.next = ruleSnap(at(e)); drawRule(); });
+    view.addEventListener('pointerleave', () => { if (rule && rule.next) { rule.next = null; drawRule(); } });
+  }
 
   // ---- areas: a section glows under the mouse; a tap flies in and shows its districts; a tap on one of those flies closer
   function mountAreas(geo) {
@@ -535,7 +606,7 @@ export function mountMap(host, opts) {
     bar.querySelector('button').onclick = up;
     // The mouse only: a finger's tap goes straight in.
     svg.addEventListener('pointerover', (e) => {
-      if (e.pointerType !== 'mouse' || edit || pts.size) return;
+      if (e.pointerType !== 'mouse' || edit || rule || pts.size) return;
       const id = areaAt(e), a = id && id !== current() ? all[id] : null;
       if (a === over) return;
       over = a; glow(hover, a);
@@ -563,6 +634,8 @@ export function mountMap(host, opts) {
     opts.areas.load().then((geo) => {
       if (gone || !geo || !Array.isArray(geo.top)) return;
       areas = mountAreas(geo);
+      km = Number(geo.km) > 0 ? Number(geo.km) : 0;
+      const rb = root.querySelector('[data-act="ruler"]'); if (rb) rb.hidden = !km;
       apply();
       if (areaWanted) areas.go(areaWanted, true, true);
     }).catch(() => { /* the map still works without them */ });
@@ -588,6 +661,7 @@ export function mountMap(host, opts) {
   }
   const api = {
     setEdit(on) {
+      if (on && rule) setRuler(false);
       edit = !!on; root.classList.toggle('editing', edit);
       const eb = root.querySelector('[data-act="edit"]'); if (eb) eb.setAttribute('aria-pressed', String(edit));
       hint.hidden = !edit;
