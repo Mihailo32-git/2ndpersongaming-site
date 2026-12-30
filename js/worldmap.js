@@ -146,7 +146,7 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0, rule = null, km = 0, roads = null, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
+  let stateTimer = 0, rule = null, km = 0, roads = null, direct = false, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
   // A mouse reports many moves between two frames: the map is drawn once for each frame.
   const applySoon = () => { if (!soonRaf) soonRaf = requestAnimationFrame(apply); };
   /** While the map moves, the points stop pulsing and sizes are only corrected now and then; once it is still it is drawn once more, exactly. */
@@ -460,6 +460,7 @@ export function mountMap(host, opts) {
    *  and by air 400 km/h plus ten minutes to get up and down. */
   function ways(d, h) {
     const o = [];
+    if (direct) return d >= 40 ? `<span>By air <b>${timeText(1 / 6 + d / 400)}</b></span>` : '';
     if (d <= 12) o.push(['On foot', d * 1.35 / 5]);
     o.push(['By car', h]);
     if (d >= 40) o.push(['By air', 1 / 6 + d / 400]);
@@ -524,13 +525,21 @@ export function mountMap(host, opts) {
     rule.at.push(p); rule.next = null;
     ruleBox(); drawRule();
   }
+  try { direct = localStorage.getItem('pf2e.map.ruler') === 'direct'; } catch (e) { /* ignore */ }
   const ruleSum = (l) => l.slice(1).reduce((n, p, i) => n + kmBetween(l[i], p), 0);
   function ruleBox() {
     distBox.hidden = !rule;
     if (!rule) { distBox.innerHTML = ''; return; }
     const l = rule.at, d = ruleSum(l), a = l[0], b = l[l.length - 1], go = (k) => l.slice(1).reduce((n, p) => n + p.trip[k], 0);
-    distBox.innerHTML = l.length < 2 ? `<div class="wd-hint">${l.length ? `${a.n ? 'From ' + esc(a.n) + '. ' : ''}Tap where it goes` : 'Tap the first place'}</div>`
-      : `<div class="wd-km">${kmText(go('d'))}</div><div class="wd-ft">by road, ${kmText(d)} in a straight line</div>${a.n || b.n ? `<div class="wd-ft">${esc(a.n || 'a place')} → ${esc(b.n || 'a place')}${l.length > 2 ? `, ${l.length - 2} ${l.length > 3 ? 'stops' : 'stop'}` : ''}</div>` : ''}<div class="wd-w">${ways(d, go('h'))}</div>`;
+    const tabs = `<div class="wd-m" role="group" aria-label="How to measure">${[['1', 'Direct'], ['', 'By road']].map(([v, n]) => `<button type="button" data-m="${v}" aria-pressed="${!!v === direct}">${n}</button>`).join('')}</div>`;
+    distBox.innerHTML = tabs + (l.length < 2 ? `<div class="wd-hint">${l.length ? `${a.n ? 'From ' + esc(a.n) + '. ' : ''}Tap where it goes` : 'Tap the first place'}</div>`
+      : `<div class="wd-km">${kmText(direct ? d : go('d'))}</div><div class="wd-ft">${direct ? `in a straight line, ${kmText(go('d'))} by road` : `by road, ${kmText(d)} in a straight line`}</div>${a.n || b.n ? `<div class="wd-ft">${esc(a.n || 'a place')} → ${esc(b.n || 'a place')}${l.length > 2 ? `, ${l.length - 2} ${l.length > 3 ? 'stops' : 'stop'}` : ''}</div>` : ''}<div class="wd-w">${ways(d, go('h'))}</div>`);
+    distBox.querySelectorAll('[data-m]').forEach((x) => (x.onclick = () => {
+      if (!rule || direct === !!x.dataset.m) return;
+      direct = !!x.dataset.m;
+      try { localStorage.setItem('pf2e.map.ruler', direct ? 'direct' : 'road'); } catch (e) { /* ignore */ }
+      ruleBox(); drawRule(); distBox.querySelector(`[data-m="${x.dataset.m}"]`).focus({ preventScroll: true });
+    }));
     if (l.length) {
       distBox.insertAdjacentHTML('beforeend', `<div class="wd-b">${l.length > 1 ? '<button type="button" data-r="back">Undo</button>' : ''}<button type="button" data-r="new">New</button></div>`);
       distBox.querySelectorAll('[data-r]').forEach((x) => (x.onclick = () => { if (!rule) return; if (x.dataset.r === 'back') rule.at.pop(); else rule.at = []; rule.next = null; ruleBox(); drawRule(); }));
@@ -538,7 +547,7 @@ export function mountMap(host, opts) {
   }
   function drawRule() {
     const on = (p) => [tx + p.x * W * s, ty + p.y * H * s], l = rule.at.map(on), P = ruleSvg.querySelectorAll('path'), tt = ruleSvg.querySelector('text');
-    const d = l.map((q, i) => (i ? rule.at[i].trip.p.map(on).concat([q]).map((c) => 'L' + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('') : 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1))).join('');
+    const d = l.map((q, i) => (i ? (direct ? [] : rule.at[i].trip.p).map(on).concat([q]).map((c) => 'L' + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('') : 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1))).join('');
     P[0].setAttribute('d', d || 'M0 0'); P[1].setAttribute('d', d || 'M0 0');
     const nx = rule.next && l.length ? on(rule.next) : null, z = l[l.length - 1];
     P[2].setAttribute('d', nx ? `M${z[0]} ${z[1]}L${nx[0]} ${nx[1]}` : 'M0 0');
