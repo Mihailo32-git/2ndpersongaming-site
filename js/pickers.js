@@ -55,7 +55,7 @@ export function openChoiceDrawer(db, c, onPick) {
     const rec = typeof o.value === 'string' && o.value.startsWith('@') ? db.get(o.value) : null;
     return { key: valueKey(o.value), value: o.value, name: o.label, rec, level: o.level ?? (rec && rec._pack === 'feats' ? rec.level : null), rarity: o.rarity || rec?.rarity,
       group: rec?._pack === 'deities' ? titleCase(rec.cat || 'deity') : null, disabled: o.available === false,
-      meta: o.available === false ? 'Not available' : rec?._pack === 'deities' ? esc([(rec.font || []).map(titleCase).join('/'), (rec.domains || []).slice(0, 4).map(titleCase).join(', ')].filter(Boolean).join(' · ')) : '', metaClass: o.available === false ? 'bad' : '' };
+      meta: o.available === false ? 'Not available' : rec?._pack === 'deities' ? esc([(rec.font || []).map(titleCase).join('/'), (rec.domains || []).slice(0, 4).map((x) => db.get('@domains/' + x)?.name || titleCase(x)).join(', ')].filter(Boolean).join(' · ')) : '', metaClass: o.available === false ? 'bad' : '' };
   });
   if (items.some((i) => i.group)) items.sort((a, b) => (a.group || '').localeCompare(b.group || '') || a.name.localeCompare(b.name));
   const hasRecs = items.some((i) => i.rec);
@@ -82,7 +82,7 @@ export function deityFacts(db, d) {
       ${fact('Divine attribute', esc((d.attribute || []).map((a) => a.toUpperCase()).join(' or ')))}
       ${fact('Divine skill', esc((d.skill || []).map(titleCase).join(', ')))}
       ${fact('Favored weapon', esc((d.weapons || []).map(titleCase).join(', ')))}</div>
-    ${d.domains?.length ? `<p class="small"><b>Domains</b> ${dom(d.domains)}${d.altDomains?.length ? ` · <span class="muted">alternate: ${dom(d.altDomains)}</span>` : ''}</p>` : ''}
+    ${d.domains?.length ? `<p class="small"><b>Domains</b> ${dom(d.domains)}${d.altDomains?.length ? ` · <span class="muted">alternate${d.altHouse ? ' (house rule)' : ''}: ${dom(d.altDomains)}</span>` : ''}</p>` : ''}
     ${spells ? `<p class="small"><b>Cleric spells</b> ${spells}</p>` : ''}`;
 }
 
