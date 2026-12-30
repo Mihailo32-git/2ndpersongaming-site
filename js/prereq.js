@@ -8,7 +8,8 @@ const RANK_WORD = { untrained: 0, trained: 1, expert: 2, master: 3, legendary: 4
 const ATTR_WORD = { strength: 'str', str: 'str', dexterity: 'dex', dex: 'dex', constitution: 'con', con: 'con',
   intelligence: 'int', int: 'int', wisdom: 'wis', wis: 'wis', charisma: 'cha', cha: 'cha' };
 const SUFFIXES = [' research field', ' subconscious mind', ' conscious mind', ' methodology', ' instinct', ' muse',
-  ' patron', ' order', ' bloodline', ' doctrine', ' mystery', ' cause', ' racket', ' style', ' innovation', ' implement'];
+  ' patron', ' order', ' bloodline', ' doctrine', ' mystery', ' cause', ' racket', ' style', ' innovation', ' implement',
+  ' hybrid study', ' exocortex', ' fatal method'];
 const KNOWN_PACKS = ['feats', 'classfeatures', 'ancestryfeatures', 'heritages', 'ancestries', 'backgrounds', 'actions'];
 
 // Feats that let one skill's rank stand in for others when meeting skill feat prerequisites.
@@ -48,6 +49,21 @@ function rankOfTarget(target, ch, rec = null) {
   return null;
 }
 
+/** Prerequisites about divine fonts: true, false, null (can't tell yet) or undefined (not about a font). */
+function fontCheck(t, ch) {
+  const m = t.match(/^(healing|harmful) font$/);
+  if (m) {
+    const chosen = (ch.items || []).find((i) => i.rec.slug === 'divine-font')?.sel?.divineFont;
+    if (!chosen) return null;
+    return chosen === (m[1] === 'healing' ? 'heal' : 'harm') || ch.ownedSlugs.has('versatile-font');
+  }
+  const fonts = ch.deity?.font;
+  if (/^deity that allows clerics to have both fonts$/.test(t)) return fonts ? fonts.includes('heal') && fonts.includes('harm') : null;
+  const d = t.match(/^deity who grants (heal|harm) divine font$/) || t.match(/^worship a deity with a divine font that grants (heal|harm)$/);
+  if (d) return fonts ? fonts.includes(d[1]) : null;
+  return undefined;
+}
+
 function checkOne(text, ch, db, rec = null) {
   let t = text.toLowerCase().trim().replace(/\.$/, '').replace(/\s+/g, ' ');
   if (!t) return true;
@@ -77,6 +93,17 @@ function checkOne(text, ch, db, rec = null) {
   if (/^(?:spellcasting class feature|ability to cast spells|the ability to cast spells)/.test(t)) return (ch.spellcasting?.entries?.length || 0) > 0;
   if (/^(?:(?:you have )?(?:a )?focus pool|ability to cast focus spells|the ability to cast focus spells)/.test(t)) return ch.focusMax > 0;
   if (/^(darkvision|low-light vision|scent|imprecise scent)$/.test(t)) return ch.senses.some((s) => s.type === sluggify(t.replace('imprecise ', '')));
+
+  // A cleric's divine font ("healing font"): the one chosen, or both with Versatile Font.
+  const font = fontCheck(t, ch);
+  if (font !== undefined) return font;
+
+  // "dokkaebi goblin heritage": the heritage by name. One the site doesn't know stays a question for the GM.
+  m = t.match(/^(.+) heritage$/);
+  if (m) {
+    const slug = [sluggify(m[1]), sluggify(m[1]) + '-sf'].find((x) => db.maps.heritages?.has(x));
+    if (slug) return ch.ownedSlugs.has(slug);
+  }
 
   // Named item: feat, class feature, heritage...
   const candidates = [t.replace(/^the /, '')];
