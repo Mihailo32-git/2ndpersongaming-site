@@ -10,14 +10,20 @@ const isRanged = (rec) => !!rec.range && (!isThrown(rec.traits || []) || rec.gro
 
 /** What the modification lists ask about the chosen weapon ("weapon-innovation:melee", "…:trait:agile", "…:usage:hands:1"). */
 export function weaponOptions(rec, prefix) {
-  const o = [`category:${rec.cat}`, isRanged(rec) ? 'ranged' : 'melee', 'usage:hands:' + (/two-hands/.test(rec.usage || '') ? 2 : 1)];
-  if (isThrown(rec.traits || [])) o.push('thrown');
-  if (rec.damage && rec.damage.type) o.push('damage:type:' + rec.damage.type);
-  for (const t of rec.traits || []) {
+  // A bow takes one hand to hold and another to shoot, so it's not a one-handed weapon.
+  const o = [`category:${rec.cat}`, isRanged(rec) ? 'ranged' : 'melee', 'usage:hands:' + (/two-hands/.test(rec.usage || '') ? 2 : /one-plus/.test(rec.usage || '') ? '1-plus' : 1)];
+  // A combination weapon is both: melee modifications go on its melee half (and ask about that half), ranged ones on the other.
+  const m = rec.melee, mine = rec.traits || [], all = m ? [...new Set([...mine.filter((t) => !/^versatile-/.test(t)), ...(m.traits || [])])] : mine;
+  if (m) o.push('melee');
+  if (isThrown(all)) o.push('thrown');
+  const type = (m && m.type) || (rec.damage && rec.damage.type);
+  if (type) o.push('damage:type:' + type);
+  for (const t of all) {
     o.push('trait:' + t);
-    const m = t.match(/^(.+?)-(?:d?\d+|d\d+)$/); // deadly-d8 → deadly, two-hand-d10 → two-hand
-    if (m) o.push('trait:' + m[1]);
+    const b = t.match(/^(.+?)-d?\d+$/); // deadly-d8 → deadly, two-hand-d10 → two-hand
+    if (b) o.push('trait:' + b[1]);
   }
+  if (rec.range) o.push('range-increment:' + rec.range);
   return o.map((x) => `${prefix}:${x}`);
 }
 
@@ -31,7 +37,8 @@ const ADD = {
 };
 
 /** The weapon with its modifications. `sel(slug)` gives the choices made for a modification (which versatile trait, which deadly die). */
-export function modifiedWeapon(rec, mods, sel = () => ({})) {
+export function modifiedWeapon(rec, mods, sel) {
+  sel = sel || (() => ({}));
   const has = new Set(mods), traits = [...(rec.traits || [])], notes = [], baseDie = rec.damage && rec.damage.die;
   const thrown = isThrown(traits), note = (label, text) => notes.push({ label, text });
   let range = rec.range, dieUp = 0;
@@ -50,7 +57,12 @@ export function modifiedWeapon(rec, mods, sel = () => ({})) {
       dieUp = 1;
       for (const t of [sel(m).complexSimplicityFirstTrait, sel(m).complexSimplicitySecondTrait]) if (t) add(t, m);
     } else if (m === 'enhanced-damage') dieUp = 1;
-    else if (m === 'dynamic-weighting') { if (baseDie) traits.push('two-hand-' + step(baseDie, 1)); if (thrown) add('tethered', m); }
+    else if (m === 'dynamic-weighting') {
+      // A weapon that already has a two-hand die (bastard sword) keeps the bigger of the two.
+      const i = traits.findIndex((t) => /^two-hand-d\d+$/.test(t)), up = baseDie && step(baseDie, 1);
+      if (up && i < 0) traits.push('two-hand-' + up); else if (up && DIES.indexOf(up) > DIES.indexOf(traits[i].slice(9))) traits[i] = 'two-hand-' + up;
+      if (thrown) add('tethered', m);
+    }
     else if (m === 'rope-shot') { if (thrown) add('tethered', m); }
     else if (m === 'deadly-strike') {
       const i = traits.findIndex((t) => /^deadly-d\d+$/.test(t)), now = i < 0 ? null : traits[i].slice(7);
@@ -75,6 +87,19 @@ export function modifiedWeapon(rec, mods, sel = () => ({})) {
 /** Modifications on a weapon innovation, in the order they were picked. */
 const weaponMods = (ch) => ch.items.filter((i) => i.pack === 'classfeatures' && (i.rec.tags || []).includes('weapon-innovation-modification')).map((i) => i.rec.slug);
 
+// Which half of a combination weapon a modification goes on, when it isn't both.
+const MELEE_ONLY = ['aerodynamic-construction', 'dynamic-weighting', 'entangling-form', 'extensible-weapon', 'hampering-spikes', 'hefty-composition', 'inconspicuous-appearance', 'pacification-tools', 'razor-prongs'];
+const RANGED_ONLY = ['advanced-rangefinder', 'blunt-shot', 'omnirange-stabilizers', 'rope-shot'];
+/** A weapon innovation, both halves of it if it's a combination weapon. */
+function innovate(rec, mods, sel) {
+  const m = rec.melee;
+  if (!m) return modifiedWeapon(rec, mods, sel);
+  const not = (list) => mods.filter((x) => !list.includes(x)), thrown = (ts) => (mods.includes('tangle-line') && !isThrown(ts || []) ? ['tangle-line'] : []);
+  const gun = modifiedWeapon(rec, not([...MELEE_ONLY, ...thrown(rec.traits)]), sel);
+  const half = modifiedWeapon({ name: rec.name, cat: rec.cat, bulk: rec.bulk, traits: m.traits || [], range: null, damage: { dice: 1, die: m.die, type: m.type || (rec.damage && rec.damage.type) } }, not([...RANGED_ONLY, ...thrown(m.traits)]), sel);
+  return { ...gun, melee: { ...m, traits: half.traits, innovNotes: half.innovNotes }, innovDieUp: Math.max(gun.innovDieUp, half.innovDieUp) };
+}
+
 /** Marks the innovation in the computed inventory and puts its modifications on it. Returns {kind, ref, name, have}. */
 export function applyInnovation(inv, ch, db) {
   const feat = (slug) => ch.items.find((i) => i.rec.slug === slug);
@@ -89,11 +114,11 @@ export function applyInnovation(inv, ch, db) {
   const it = { ...inv[i], innovation: true };
   if (feat('rune-capacity')) it.extraRune = 1;
   if (w) {
-    it.rec = modifiedWeapon(it.rec, weaponMods(ch), (s) => (feat(s) || {}).sel || {});
+    it.rec = innovate(it.rec, weaponMods(ch), (s) => (feat(s) || {}).sel || {});
     const dual = feat('dual-form-weapon'), dRec = dual && dual.sel && dual.sel.dualWeapon && db.get(dual.sel.dualWeapon);
     if (dRec) {
       const ms = [dual.sel.dualInitial, dual.sel.dualBreakthrough, dual.sel.dualRevolutionary].filter(Boolean).map((r) => r.split('/')[1]);
-      it.secondForm = modifiedWeapon(dRec, ms);
+      it.secondForm = innovate(dRec, ms);
     }
   } else if (feat('heavy-construction') && it.rec.slug === 'power-suit') {
     it.rec = { ...it.rec, name: it.rec.name, cat: 'heavy', ac: 5, dexCap: 1, checkPen: -2, speedPen: -10, str: 3, bulk: 3, noSpeedPenIfStrong: true, traits: [...new Set([...(it.rec.traits || []), 'bulwark', 'entrench-melee', 'entrench-ranged'])] };

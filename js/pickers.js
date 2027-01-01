@@ -45,6 +45,11 @@ export function choiceRows(ch, prefixes, { exclude = [] } = {}) {
 export function wireChoiceRows(root, ch, db, setChoice) {
   $$('[data-choice-key]', root).forEach((b) => (b.onclick = () => {
     const c = ch.choices.find((x) => x.key === b.dataset.choiceKey && x.flag === b.dataset.choiceFlag);
+    // Tapped before the list of weapons arrived: open it as soon as it's here.
+    if (c && !c.options.length && ch.needsEquipment && !db.has('equipment')) {
+      db.load(['equipment']).then(() => setTimeout(() => { const n = $$('[data-choice-key]', document).find((x) => x.dataset.choiceKey === c.key && x.dataset.choiceFlag === c.flag); if (n) n.click(); }, 60));
+      return;
+    }
     if (c) openChoiceDrawer(db, c, (v) => setChoice(c.key, c.flag, v));
   }));
 }

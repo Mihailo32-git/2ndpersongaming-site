@@ -59,6 +59,8 @@ if (charRec.id && store.conflictFor(charRec.id)) {
 if ((build.inventory || []).length || (build.formulas || []).length) await db.load(['equipment']);
 await loadRunes(db);
 let ch = engine.compute(build);
+// A choice of a weapon, armor or shield (an inventor's innovation, a thaumaturge's implement, an exemplar's ikon) needs the equipment list.
+if (ch.needsEquipment) { await db.load(['equipment']); ch = engine.compute(build); }
 db.formulaVars = (p) => characterValues(ch)(p);
 // "Guide" buttons (the Class row, the class picker): open the class guide on top of whatever is open.
 document.addEventListener('click', (e) => {
@@ -114,6 +116,7 @@ sheetLink();
 
 function update(rerender = true) {
   ch = engine.compute(build);
+  if (ch.needsEquipment) db.load(['equipment']).then(() => { ch = engine.compute(build); render(); }).catch(() => toast('Couldn\u2019t load the equipment list. Check your connection.', 'error'));
   markDirty();
   if (rerender) render(); else { renderChrome(); }
 }

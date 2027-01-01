@@ -105,6 +105,7 @@ class UnionSet {
   *[Symbol.iterator]() { yield* this.a; yield* this.b; }
 }
 
+const MAGIC = ['magical', 'arcane', 'divine', 'occult', 'primal'];
 // Rules a worn item may add to the character (no choices, nothing that changes proficiency).
 const WORN_RULES = ['FlatModifier', 'BaseSpeed', 'Sense', 'Resistance', 'Immunity', 'Weakness', 'Strike'];
 // Attacks that gear gives (claws, jaws, horns), where the item's text says more than its data: damage, group, the potency
@@ -814,6 +815,7 @@ export class Engine {
     const c = r.choices;
     const annotate = (list) => list;
     if (Array.isArray(c)) {
+      if (!db.has('equipment') && c.some((x) => x && typeof x.value === 'string' && x.value.startsWith('@equipment/'))) ch.needsEquipment = true;
       return annotate(c.map((x) => {
         if (x && typeof x === 'object' && 'value' in x) {
           const rec = typeof x.value === 'string' && x.value.startsWith('@') ? db.get(x.value) : null;
@@ -858,6 +860,8 @@ export class Engine {
         const packs = type === 'feat' ? FEAT_PACKS : type === 'spell' ? ['spells'] : type === 'ancestry' ? ['ancestries']
           : type === 'heritage' ? ['heritages'] : type === 'background' ? ['backgrounds'] : type === 'action' ? ['actions'] : type === 'deity' ? ['deities']
           : ['weapon', 'armor', 'shield', 'equipment', 'consumable'].includes(type) ? ['equipment'] : [];
+        // Weapons, armor and shields load later than the rest: the page is told to fetch them for this list.
+        if (packs[0] === 'equipment' && !db.has('equipment')) { ch.needsEquipment = true; return []; }
         const filter = this._subst(c.filter || [], ch, inst);
         const cacheKey = type + '|' + (c.slugsAsValues ? 's' : 'r') + '|' + JSON.stringify(filter);
         if (this._choiceCache && this._choiceCache.has(cacheKey)) return this._choiceCache.get(cacheKey);
@@ -869,7 +873,9 @@ export class Engine {
           if (!db.has(p)) continue;
           for (const rec of db.list(p)) {
             if (p === 'equipment' && rec.type !== type) continue;
-            if (!test(quick, new UnionSet(itemOptions(rec, p), ch.options))) continue;
+            const magical = p === 'equipment' && (MAGIC.some((t) => (rec.traits || []).includes(t)) || Number(rec.runes?.potency) > 0 || Number(rec.runes?.resilient) > 0) ? ['item:magical'] : [];
+            const facts = p === 'equipment' ? new UnionSet(itemOptions(rec, p), new Set([...(type === 'weapon' ? weaponOptions(rec, 'item') : []), ...magical])) : itemOptions(rec, p);
+            if (!test(quick, new UnionSet(facts, ch.options))) continue;
             out.push({ value: c.slugsAsValues ? rec.slug : refOf(rec), label: rec.name, level: rec.level ?? rec.rank, rarity: rec.rarity, ref: refOf(rec), available: true });
           }
         }
@@ -2034,7 +2040,9 @@ export class Engine {
     const spec = feats.has('greater-weapon-specialization') || feats.has('greater-weapon-specialization-barbarian') ? [0, 0, 4, 6, 8]
       : (feats.has('weapon-specialization') || feats.has('psychic-weapon-specialization')) ? [0, 0, 2, 3, 4] : [0, 0, 0, 0, 0];
     const weapons = [];
-    for (const it of inv) {
+    // Dual-Form Weapon: the innovation's other shape too, with its own modifications and the same runes.
+    const forms = inv.filter((x) => x.secondForm && x.equipped).map((x) => ({ ...x, rec: { ...x.secondForm, name: x.secondForm.name + ' (second form)' } }));
+    for (const it of [...inv, ...forms]) {
       if (!(it.rec.type === 'weapon' && (it.equipped || (it.rec.traits || []).includes('bomb'))) || isHandwraps(it.rec)) continue;
       const m = it.rec.melee;
       if (!m) { weapons.push({ rec: it.staff?.name ? { ...it.rec, name: it.staff.name } : it.rec, item: it }); continue; }
@@ -2042,11 +2050,9 @@ export class Engine {
       // traits; runes and potency are shared. Melee first, so Double Slice picks it.
       const th = (m.traits || []).find((t) => /^thrown-\d+$/.test(t));
       weapons.push({ rec: { ...it.rec, name: it.rec.name + ' (melee)', group: m.group || it.rec.group, traits: [...new Set(['combination', ...(m.traits || [])])],
-        damage: { dice: it.rec.damage?.dice || 1, die: m.die, type: m.type || it.rec.damage?.type }, range: th ? Number(th.split('-')[1]) : null, reload: null, melee: null, rangedUse: { group: it.rec.group, traits: ['combination', ...(it.rec.traits || [])] } }, item: it });
+        damage: { dice: it.rec.damage?.dice || 1, die: m.die, type: m.type || it.rec.damage?.type }, range: th ? Number(th.split('-')[1]) : null, reload: null, melee: null, ...(m.innovNotes ? { innovNotes: m.innovNotes } : {}), rangedUse: { group: it.rec.group, traits: ['combination', ...(it.rec.traits || [])] } }, item: it });
       weapons.push({ rec: { ...it.rec, name: it.rec.name + ' (ranged)' }, item: it });
     }
-    // Dual-Form Weapon: the innovation's other shape, with its own modifications and the same runes.
-    for (const it of inv) if (it.secondForm && it.equipped) weapons.push({ rec: { ...it.secondForm, name: it.secondForm.name + ' (second form)' }, item: it, source: 'Dual-Form Weapon' });
     // Versatile vials thrown as bombs, and bombs made with Advanced Alchemy this morning.
     const al = state.alchemy || {};
     const vials = ch.resources?.versatileVials;
