@@ -19,6 +19,7 @@ import { openRuneManager } from './runes-ui.js';
 import { REINFORCING, reinforcingOf } from './shields.js';
 import { gradeOf, gradeExtraCp, upgradeHostType } from './grades.js';
 import { isMythic, hasTrait } from './mythic.js';
+import { addInnovation } from './inventor.js';
 import { renderSpellsEditor, storeFor } from './spellsui.js';
 import { CASTERS, ARCH_SLOTS, ordinal, innatePickOptions, holderName } from './casting.js';
 
@@ -948,12 +949,15 @@ RENDER.gear = (root) => {
           <label class="field"><span>Copper</span><input type="number" class="num" id="cp" min="0" value="${money % 10}"></label>`}</div>
           <p class="muted small" style="margin:0">${cr ? '1st-level characters usually start with 150 credits.' : '1st-level characters usually start with 15 gp.'} Ask your GM at higher levels.${gameOf(build) === 'both' && !PAGE.money ? ' Starfinder prices are in credits: 1 credit = 1 sp.' : ''}</p></div>
         <div class="card"><div class="section-title"><h3>Inventory</h3><span class="small muted">Bulk ${ch.bulk.total} / ${ch.bulk.encumbered} (max ${ch.bulk.max})</span></div>
+        ${ch.innovation && !ch.innovation.have ? `<div class="notice warn-note row between"><span>Your innovation (${esc(ch.innovation.name)}) isn\u2019t in your inventory yet.</span><button type="button" class="btn small" id="addInnovation">Add it</button></div>` : ''}
         ${ch.inventory.length ? ch.inventory.map((it) => invRow(it)).join('') : '<p class="muted small">Nothing yet. Add items from the shop.</p>'}</div>
         ${formulaCard()}`;
       const setMoney = () => { build.money = cr ? Math.max(0, Math.round((Number($('#credits', invCol).value) || 0) * 10)) : (Number($('#gp', invCol).value) || 0) * 100 + (Number($('#sp', invCol).value) || 0) * 10 + (Number($('#cp', invCol).value) || 0); markDirty(); };
       (cr ? ['#credits'] : ['#gp', '#sp', '#cp']).forEach((sel) => ($(sel, invCol).onchange = setMoney));
       const find = (id) => build.inventory.find((x) => x.id === id);
       const redraw = () => { update(false); drawInv(); };
+      const inno = $('#addInnovation', invCol);
+      if (inno) inno.onclick = () => { addInnovation(build, ch, db); redraw(); };
       $$('[data-qty]', invCol).forEach((i) => (i.onchange = () => { const it = find(i.dataset.qty); it.qty = Math.max(0, Number(i.value) || 0); if (!it.qty) build.inventory = build.inventory.filter((x) => x !== it); redraw(); }));
       $$('[data-equip]', invCol).forEach((i) => (i.onchange = () => {
         const it = find(i.dataset.equip), type = db.get(it.ref).type;
@@ -961,7 +965,7 @@ RENDER.gear = (root) => {
         it.equipped = i.checked; redraw();
       }));
       $$('[data-invest]', invCol).forEach((i) => (i.onchange = () => { find(i.dataset.invest).invested = i.checked; update(false); }));
-      $$('[data-runeman]', invCol).forEach((btn) => (btn.onclick = () => { const it = find(btn.dataset.runeman); if (it) openRuneManager({ db, it, inventory: build.inventory, level: ch.level, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { update(false); drawInv(); } }); }));
+      $$('[data-runeman]', invCol).forEach((btn) => (btn.onclick = () => { const it = find(btn.dataset.runeman); if (it) openRuneManager({ db, it, inventory: build.inventory, level: ch.level, giant: ch.ownedSlugs.has('giant-instinct'), extraRune: ch.inventory.find((x) => x.id === it.id)?.extraRune || 0, onChange: () => { update(false); drawInv(); } }); }));
       $$('[data-sell]', invCol).forEach((b) => (b.onclick = () => { build.inventory = build.inventory.filter((x) => x.id !== b.dataset.sell); redraw(); }));
       $$('[data-show]', invCol).forEach((el) => (el.onclick = () => showRef(db, el.dataset.show)));
       const af = $('#addFormula', invCol);

@@ -14,6 +14,7 @@ import { refOf, kineticGear } from './data.js';
 import { CASTERS, buildSpellcasting } from './casting.js';
 import { runeSlots, runeKind, runeRef } from './runes.js';
 import { isMythic, hasTrait, mythicProblem } from './mythic.js';
+import { applyInnovation, weaponOptions, lightMortar } from './inventor.js';
 
 export const BOOST_LEVELS = [5, 10, 15, 20];
 const FEAT_PACKS = ['feats', 'classfeatures', 'ancestryfeatures'];
@@ -529,8 +530,8 @@ export class Engine {
       if (!it.equipped || !Array.isArray(it.runes) || !it.runes.length) continue;
       const rec = db.get(it.ref);
       if (!rec || rec.type !== 'armor') continue;
-      const rules = [];
-      for (const slug of it.runes.slice(0, runeSlots(it))) {
+      const rules = [], extraRune = /^(power|subterfuge)-suit$/.test(rec.slug) && ch.items.some((i) => i.rec.slug === 'rune-capacity') ? 1 : 0;
+      for (const slug of it.runes.slice(0, runeSlots({ ...it, extraRune }))) {
         const tier = /^major/.test(slug) ? 3 : /^greater/.test(slug) ? 2 : 1;
         const base = slug.replace(/^(major|greater)/, '').replace(/^\w/, (c) => c.toLowerCase());
         const label = db.runeData?.armor?.[slug]?.name || slug;
@@ -744,14 +745,25 @@ export class Engine {
       if (isEffect && (saved === undefined || !opts.some((x) => sameValue(x.value, saved))) && (r.choices?.ownedItems || Array.isArray(r.choices)) && avail.length)
         saved = (r.choices?.ownedItems && avail.find((x) => x.equipped)) ? avail.find((x) => x.equipped).value : (first && avail.includes(first) ? first : avail[0]).value;
       const match = saved !== undefined ? opts.find((x) => sameValue(x.value, saved)) : null;
+      // What you picked isn't "already taken" just because you have it from here (a modification's list leaves out the ones you own).
+      if (match && match.available === false && typeof saved === 'string' && Array.isArray(r.choices) && !ch.choices.some((x) => x.value === saved && (saved.startsWith('@') || x.rollOption === r.rollOption))) {
+        const raw = r.choices.find((x) => x && x.value === saved), slug = saved.startsWith('@') ? refParts(saved)[1] : saved;
+        const without = new Set([...ch.options].filter((o) => o !== 'feature:' + slug && o !== 'feat:' + slug && o !== r.rollOption + ':' + slug));
+        if (raw && raw.predicate && test(this._subst(raw.predicate, ch, inst), without)) match.available = true;
+      }
       // An object option is used as it is now, with any detail it gained since it was saved.
       if (match && match.value && typeof match.value === 'object') saved = match.value;
-      const choice = { key: inst.key, flag, prompt: r.prompt || 'Make a choice', options: opts, value: match ? saved : null, item: inst, domainChoice: r.choices === 'system.details.deities.domains', deityChoice: r.choices?.itemType === 'deity' };
+      const choice = { key: inst.key, flag, prompt: r.prompt || 'Make a choice', options: opts, value: match ? saved : null, rollOption: r.rollOption, item: inst, domainChoice: r.choices === 'system.details.deities.domains', deityChoice: r.choices?.itemType === 'deity' };
       ch.choices.push(choice);
       if (match) {
         inst.sel[flag] = saved;
         inst.selLabel[flag] = match.label;
         if (r.rollOption) ch.options.add(r.rollOption + ':' + (typeof saved === 'string' ? refParts(saved)[1] : 'x'));
+        // An inventor's weapon: its modifications ask what it is (melee, one-handed, agile, already versatile S…).
+        if (flag === 'weaponInnovation' || flag === 'dualWeapon') {
+          const w = this.db.get(saved), pre = flag === 'dualWeapon' ? 'dual-form' : 'weapon-innovation';
+          if (w) { ch.options.add(pre + ':picked'); for (const o of weaponOptions(w, pre)) ch.options.add(o); }
+        }
       }
       return;
     }
@@ -1311,6 +1323,10 @@ export class Engine {
   _mods(ch, selectors, state, extraOptions = null, skipSlugs = null) {
     // Collect FlatModifiers whose selector matches any of `selectors`.
     const out = [], notes = [];
+    // A bonus for another answer to the item's own choice (Overdrive: a critical success when yours was a success) isn't
+    // situational; it just isn't yours.
+    const answered = (r, inst) => (inst.rec.rules || []).some((c) => c.key === 'ChoiceSet' && c.rollOption && c.flag && inst.sel?.[c.flag] !== undefined
+      && (JSON.stringify(r.predicate).match(/"[^"]+"/g) || []).every((x) => x.startsWith(`"${c.rollOption}:`) || ['"or"', '"and"'].includes(x)));
     const opts = new Set(ch.options);
     for (const o of ch.stateOptions || []) opts.add(o);
     if (extraOptions) for (const o of extraOptions) opts.add(o);
@@ -1355,7 +1371,7 @@ export class Engine {
       if (r.critical === true) mod.critical = true;
       if (r.predicate && r.predicate.length) {
         if (test(this._subst(r.predicate, ch, inst), opts)) out.push(mod);
-        else notes.push({ ...mod, conditional: true, pred: r.predicate });
+        else if (!answered(r, inst)) notes.push({ ...mod, conditional: true, pred: r.predicate });
       } else out.push(mod);
     }
     return { mods: out, notes };
@@ -1381,6 +1397,7 @@ export class Engine {
     // Inventory
     // Starfinder gear at a grade: its tracking, extra dice, armor bonus or resilient bonus go in the rune fields.
     const inv = (ch.build.inventory || []).map((it) => { const rec = db.get(it.ref); return { ...it, rec, ...(isGraded(rec) ? gradeStats(it, rec) : null) }; }).filter((x) => x.rec);
+    ch.innovation = applyInnovation(inv, ch, db); // an inventor's weapon or suit, with its modifications
     ch.inventory = inv;
     let armor = inv.find((x) => x.rec.type === 'armor' && x.equipped) || null;
     let shield = inv.find((x) => x.rec.type === 'shield' && x.equipped) || null;
@@ -1416,7 +1433,7 @@ export class Engine {
         if (armor.rec.group) so.push('armor:group:' + armor.rec.group);
         for (const t of armor.rec.traits || []) so.push('armor:trait:' + t);
         // An armor innovation's rules ask for "the armor with your innovation's id".
-        if (/^(power|subterfuge)-suit/.test(armor.rec.slug)) so.push('armor:id:innovation');
+        if (armor.innovation) so.push('armor:id:innovation');
       }
       for (const [k, v] of Object.entries(R.defenses)) so.push(`defense:${k}:rank:${v || 0}`);
       if (shieldUp) so.push('self:shield:raised', 'self:effect:raise-a-shield');
@@ -1491,6 +1508,20 @@ export class Engine {
         ch.toggles.push({ option: 'change-shape', label: 'Shape', source: 'Change Shape: the form you\u2019re in now', subs: forms, on, always: true });
         ch.stateOptions.push('change-shape', 'change-shape:' + on);
       }
+      if (has('weapon-innovation') && ch.items.some((i) => i.rec.slug === 'effect-overdrive')) sw('overdrive-fire-damage', 'Overdrive deals fire', 'Weapon Innovation: your Overdrive damage can be fire instead');
+      if (has('offensive-boost')) {
+        // Boost Modulation: the boost in use, out of your three. An armor inventor also picks a melee weapon each morning.
+        const kinds = ['offensive-boost', 'boost-modulation'].flatMap((x) => Object.values((ch.items.find((i) => i.rec.slug === x) || {}).sel || {})).filter((x, i, a) => typeof x === 'string' && a.indexOf(x) === i);
+        if (kinds.length > 1) {
+          const v = (state.toggles || {})['offensive-boost-now'], on = kinds.includes(v) ? v : kinds[0];
+          ch.toggles.push({ option: 'offensive-boost-now', label: 'Offensive boost', source: 'Boost Modulation: an Interact action switches it', subs: kinds.map((x) => ({ value: x, label: titleCase(x) })), on, always: true });
+          ch.flags['inventor.offensiveBoost'] = on;
+        }
+        if (has('armor-innovation')) {
+          const ws = inv.filter((x) => x.rec.type === 'weapon' && x.equipped && !isHandwraps(x.rec) && (!x.rec.range || x.rec.melee || ((x.rec.traits || []).some((t) => t.startsWith('thrown')) && x.rec.group !== 'dart')));
+          if (ws.length) sw('offensive-boost-weapon', 'Boosted weapon', 'Offensive Boost: one melee weapon you choose during daily preparations, besides your unarmed attacks', ws.map((x) => ({ value: x.id, label: x.name || x.rec.name })));
+        }
+      }
       if (has('everstand-stance') && ch.shield && !ch.shield.kinetic) {
         sw('everstand-stance', 'Everstand Stance', 'Everstand Stance: your shield in both hands. +2 Hardness when you Shield Block, and a bigger damage die for its boss or spikes');
         if (ch.stateOptions.includes('everstand-stance')) ch.shieldStats = shieldNow(ch.shield, state, { bonus: ch.shieldHardnessBonus || 0, block: 2 });
@@ -1559,7 +1590,8 @@ export class Engine {
     {
       const cat = armor ? armor.rec.cat : 'unarmored';
       // Impulse armor uses your highest armor proficiency.
-      const rank = armor?.kinetic ? Math.max(...['unarmored', 'light', 'medium', 'heavy'].map((k) => R.defenses[k] || 0)) : R.defenses[cat] || 0;
+      const rank = armor?.kinetic ? Math.max(...['unarmored', 'light', 'medium', 'heavy'].map((k) => R.defenses[k] || 0))
+        : armor?.innovation && cat === 'heavy' ? Math.max(R.defenses.heavy || 0, R.defenses.medium || 0) : R.defenses[cat] || 0; // Heavy Construction: as good as your medium armor
       let dexCap = armor?.rec.dexCap ?? 99;
       for (const { r, inst } of ch.rules) {
         if (r.key !== 'DexterityModifierCap' || (r.predicate && !test(this._subst(r.predicate, ch, inst), new Set([...ch.options, ...(ch.stateOptions || [])])))) continue;
@@ -1694,7 +1726,7 @@ export class Engine {
     {
       const { mods, notes } = statMods('land-speed', null, ['speed', 'all-speeds']);
       let pen = armor ? (armor.rec.speedPen || 0) : 0;
-      if (armor && armorStrOk && pen) pen = Math.min(0, pen + 5);
+      if (armor && armorStrOk && pen) pen = armor.rec.noSpeedPenIfStrong ? 0 : Math.min(0, pen + 5);
       if (pen) mods.push({ label: 'Armor', value: pen, type: 'untyped' });
       const s = stackMods(mods);
       const bonus = s.total;
@@ -1805,6 +1837,9 @@ export class Engine {
       // level, or your level while your psyche is unleashed).
       // Armor in Earth grants its armor specialization effect: plate, resistance to slashing of 1 + its potency.
       .concat(armor?.kinetic && armor.rec.slug === 'kinetic-armor-in-earth' ? [{ kind: 'Resistance', type: 'slashing', value: 1 + (armor.potency || 0), source: 'Armor in Earth (plate specialization)', except: [] }] : [])
+      // An inventor's own suit grants its armor specialization effect from 11th level: composite, resistance to piercing.
+      .concat(armor?.innovation && ch.class?.slug === 'inventor' && ch.items.some((i) => i.rec.slug === 'medium-armor-expertise')
+        ? [{ kind: 'Resistance', type: 'piercing', value: (armor.rec.cat === 'heavy' ? 2 : 1) + (armor.potency || 0), source: `${armor.rec.name} (composite specialization)`, except: [] }] : [])
       .filter((d, i, all) => !all.some((o, j) => j !== i && o.kind === d.kind && o.type === d.type && ((Number(o.value) || 0) > (Number(d.value) || 0) || ((Number(o.value) || 0) === (Number(d.value) || 0) && j < i))));
     // Languages
     // Languages from feats, heritages and gear (Voice of Elements: Sussuran for air, Talican for metal).
@@ -1819,6 +1854,7 @@ export class Engine {
     ch.languages = [...langs, ...(ch.build.languages || []).slice(0, ch.languageSlots).filter((l) => l && !langs.has(l))];
     // Strikes
     ch.strikes = [...this._blasts(ch, state), ...this._strikes(ch, inv, state, statMods)];
+    ch.mortar = ch.items.some((i) => i.rec.slug === 'light-mortar-innovation') ? lightMortar(ch) : null;
     // Spellcasting
     ch.spellcasting = this._spellcasting(ch, statMods);
     // Crafting
@@ -1881,7 +1917,7 @@ export class Engine {
       const rec = db.get('@feats/' + slug);
       if (rec && n > (rec.max ?? 1)) ch.warnings.push(`${rec.name} is taken ${n} times (allowed ${rec.max ?? 1})`);
     }
-    if (armor && !armor.kinetic && !(R.defenses[armor.rec.cat] > 0)) ch.warnings.push(`Not trained in ${armor.rec.cat} armor — no proficiency bonus to AC while wearing ${armor.rec.name}`);
+    if (armor && !armor.kinetic && !(R.defenses[armor.innovation && armor.rec.cat === 'heavy' ? 'medium' : armor.rec.cat] > 0)) ch.warnings.push(`Not trained in ${armor.rec.cat} armor — no proficiency bonus to AC while wearing ${armor.rec.name}`);
     // Dedications taken too soon after the last one (an import, or one picked before an earlier level was filled in).
     const inBuild = Object.fromEntries(Object.entries(ch.build.feats || {}).filter(([id]) => Number(id.split('-').pop()) <= L));
     ch.dedicationProblems = this._dedicationIssues(inBuild).map((i) => ({ ...i, text: `${i.name} (level ${i.level}): take two more ${i.prevName} feats first — you have ${i.have}` }));
@@ -2009,6 +2045,8 @@ export class Engine {
         damage: { dice: it.rec.damage?.dice || 1, die: m.die, type: m.type || it.rec.damage?.type }, range: th ? Number(th.split('-')[1]) : null, reload: null, melee: null, rangedUse: { group: it.rec.group, traits: ['combination', ...(it.rec.traits || [])] } }, item: it });
       weapons.push({ rec: { ...it.rec, name: it.rec.name + ' (ranged)' }, item: it });
     }
+    // Dual-Form Weapon: the innovation's other shape, with its own modifications and the same runes.
+    for (const it of inv) if (it.secondForm && it.equipped) weapons.push({ rec: { ...it.secondForm, name: it.secondForm.name + ' (second form)' }, item: it, source: 'Dual-Form Weapon' });
     // Versatile vials thrown as bombs, and bombs made with Advanced Alchemy this morning.
     const al = state.alchemy || {};
     const vials = ch.resources?.versatileVials;
@@ -2128,8 +2166,6 @@ export class Engine {
       }
       return best;
     };
-    // An inventor's weapon innovation: the weapon of that kind they carry.
-    const innovationRef = ch.items.find((i) => i.rec.slug === 'weapon-innovation')?.sel?.weaponInnovation || null;
     // Your deity's favored weapon: a cleric's own proficiency with it (flags.favoredWeaponRank), Deadly Simplicity's bigger die.
     const favored = (rec) => !!ch.deity && [rec.slug, rec.base].some((x) => x && (ch.deity.weapons || []).includes(x));
     return weapons.map(({ rec: rec0, item, source, crystals: cryst, gearNote }) => {
@@ -2139,11 +2175,14 @@ export class Engine {
       const ranged = !!rec.range && !traits.some((t) => t.startsWith('thrown')) || traits.includes('bomb') || (!!rec.range && rec.group === 'dart');
       const thrown = traits.some((t) => t.startsWith('thrown')) || traits.includes('bomb');
       const finesse = traits.includes('finesse');
+      const swOn = (o) => (ch.toggles || []).find((t) => t.option === o)?.on || null;
+      const innovation = !!item?.innovation && rec.type === 'weapon';
       let attr = ranged ? 'dex' : (finesse && A.dex > A.str ? 'dex' : 'str');
       const asFirearm = gunAsFirearm(rec, ch.build);
       const rank = Math.max(R.attacks[rec.cat] || 0, rec.base ? (R.attacks['weapon-base-' + rec.base] || 0) : 0, rec.group ? (R.attacks['weapon-group-' + rec.group] || 0) : 0,
         asFirearm ? (R.attacks['weapon-group-firearm'] || 0) : 0, familiarRank(rec, ranged),
-        favored(rec) ? Math.max(Number(ch.flags?.favoredWeaponRank) || 0, rec.cat === 'advanced' && (feats.has('vindicator') || feats.has('deific-weapon')) ? R.attacks.martial || 0 : 0) : 0);
+        favored(rec) ? Math.max(Number(ch.flags?.favoredWeaponRank) || 0, rec.cat === 'advanced' && (feats.has('vindicator') || feats.has('deific-weapon')) ? R.attacks.martial || 0 : 0) : 0,
+        innovation && rec.cat === 'advanced' ? R.attacks.martial || 0 : 0); // Advanced Design: a martial weapon to you
       const potency = item ? (item.potency ?? rec.runes?.potency ?? 0) : 0;
       const striking = item ? (item.striking ?? rec.runes?.striking ?? 0) : 0;
       const wOpts = new Set(itemOptions({ ...rec, cat: rec.cat }, 'equipment'));
@@ -2162,8 +2201,10 @@ export class Engine {
       if (rec.damage?.type) wOpts.add('item:damage:type:' + rec.damage.type);
       if (rec.srcSlug) wOpts.add('strike-source:' + rec.srcSlug);
       if (item && item.oversized) wOpts.add('item:oversized');
-      const innovation = !!item && innovationRef === '@equipment/' + rec.slug;
       if (innovation) wOpts.add('item:id:innovation');
+      wOpts.add(uw); // "unarmed" (Flame Dancer, Fiery Body), "weapon" (Discordant Voice)
+      if (traits.includes('monk')) wOpts.add('monk'); // Heaven's Thunder
+      if (item?.id && !ranged && swOn('offensive-boost-weapon') === item.id) wOpts.add('offensive-boost-weapon');
       // "Use your Intelligence modifier instead" (Devise a Stratagem with an agile, finesse or ranged weapon; Takedown
       // Expert with a club): the higher attribute is used. A Strike that adds Int this way counts as a stratagem Strike
       // (strategic strike damage, Scalpel's Point, Certain Stratagem…).
@@ -2191,7 +2232,6 @@ export class Engine {
       // Kickback: a –2 circumstance penalty to hit unless your Strength modifier is +2 or more (a deployed Bipod switches
       // it off), and 1 more damage (below).
       const kickback = traits.includes('kickback');
-      const swOn = (o) => (ch.toggles || []).find((t) => t.option === o)?.on || null;
       const getEm = swOn('target:mark:get-em');
       if (getEm) mods.push({ label: 'Get \u2019Em!', value: 1, type: 'status' });
       const overclocked = swOn('overclock-weapon') && uw === 'weapon' && traits.includes('tech');
@@ -2228,12 +2268,12 @@ export class Engine {
       if (critFlat.length) dm.mods = dm.mods.filter((m) => !m.critical);
       // Extra damage dice (Strategic Strike: +3d6 precision while Devising a Stratagem). Only ones whose conditions
       // are all known here; ones that depend on the target (sneak attack) stay out, as before.
-      const extraDice = [], diceNotes = gearNote ? [{ label: source, ...gearNote }] : [];
+      const extraDice = [], diceNotes = [...(gearNote ? [{ label: source, ...gearNote }] : []), ...(rec.innovNotes || [])];
       let dieUp = 0, dieSet = null;
       const baseDie = rec.damage?.die || '', equippedWeapon = !!item && uw === 'weapon';
       if (feats.has('shield-warfare') && rec.group === 'shield' && !ranged) dieUp++;
       if ((feats.has('deadly-simplicity') || feats.has('deific-weapon')) && favored(rec) && (rec.cat === 'simple' || (rec.cat === 'unarmed' && baseDie === 'd4' && !FIST_D6.some((f) => feats.has(f))))) dieUp++;
-      if (item && innovationRef === '@equipment/' + rec.slug) for (const m of ['complex-simplicity', 'enhanced-damage']) if (feats.has(m)) dieUp++;
+      if (rec.innovDieUp) dieUp++; // Complex Simplicity and Enhanced Damage aren't cumulative
       if (feats.has('humble-strikes') && equippedWeapon && rec.cat === 'simple') dieUp++;
       if (feats.has('twisting-tree') && rec.base === 'staff' && baseDie === 'd4') dieUp++;
       if (feats.has('crunch') && rec.slug === 'jaws') dieUp++;
@@ -2296,8 +2336,8 @@ export class Engine {
           const what = `${n}${r.dieSize} ${dType || (r.category === 'precision' ? 'precision' : rec.damage?.type || '')}`.trim();
           const src = inst.rec.name.replace(/^(Spell )?Effect: /, '');
           if (tgt.length) diceNotes.push({ label: src, text: `+${what} against ${against(tgt)}.` });
-          else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${r.category === 'persistent' && inst.rec.sys === 'sf' ? what.replace(' ', ' persistent ') : what}.`, crit: true });
-          else extraDice.push({ text: ` + ${own && r.category === 'persistent' ? what.replace(' ', ' persistent ') : what}`, source: src });
+          else if (r.critical === true) diceNotes.push({ label: src, text: `Critical hit: also ${r.category === 'persistent' ? what.replace(' ', ' persistent ') : what}.`, crit: true });
+          else extraDice.push({ text: ` + ${r.category === 'persistent' ? what.replace(' ', ' persistent ') : what}`, source: src });
         }
         // Notes for stratagem Strikes (Certain Stratagem: on a miss, half your strategic strike damage).
         const OUT = { success: 'Hit', criticalSuccess: 'Critical hit', failure: 'Miss', criticalFailure: 'Critical miss' };
@@ -2375,7 +2415,7 @@ export class Engine {
         // null: the rune's extra damage depends on the target (Holy: 2d4 instead of 1d4 against unholy creatures).
         const okPred = (p) => (!p || !p.length ? true : JSON.stringify(p).includes('target:') ? null : test(p, rOpts));
         const against = (p) => { const m = JSON.stringify(p).match(/target:trait:([\w-]+)/); return m ? `${m[1]} creatures` : 'some targets'; };
-        for (const slug of item.runes.slice(0, runeSlots({ potency, material: item.material }))) {
+        for (const slug of item.runes.slice(0, runeSlots({ potency, material: item.material, extraRune: item.extraRune }))) {
           const r = RD.weapon[slug];
           if (!r) continue;
           runeTags.push({ slug, name: r.name });

@@ -13,7 +13,7 @@ const STRIKING = ['None', 'Striking', 'Greater striking', 'Major striking'];
 const RESILIENT = ['None', 'Resilient', 'Greater resilient', 'Major resilient'];
 
 /** opts: { db, it (inventory entry, changed in place), level (character level), readOnly, onChange() } */
-export function openRuneManager({ db, it, inventory = [], level = 20, readOnly = false, giant = false, onChange = () => {} }) {
+export function openRuneManager({ db, it, inventory = [], level = 20, readOnly = false, giant = false, extraRune = 0, onChange = () => {} }) {
   const rec = db.get(it.ref);
   // Starfinder gear has a grade and upgrades instead of runes.
   if (isGraded(rec) || takesUpgrades(rec)) return openGradeManager({ db, it, inventory, level, readOnly, onChange });
@@ -26,7 +26,7 @@ export function openRuneManager({ db, it, inventory = [], level = 20, readOnly =
   const seg = (name, labels, value) => `<div class="rune-seg" role="radiogroup" aria-label="${esc(name)}">${labels.map((l, i) => `<button type="button" role="radio" class="chip-btn ${value === i ? 'on' : ''}" aria-checked="${value === i}" data-${esc(name)}="${i}" ${readOnly ? 'disabled' : ''}>${esc(l)}</button>`).join('')}</div>`;
   const draw = () => {
     const runes = Array.isArray(it.runes) ? it.runes : [];
-    const slots = runeSlots(it);
+    const slots = runeSlots({ ...it, extraRune });
     const table = RD[kind] || {};
     const mats = (RD.materials && RD.materials[kind]) || [];
     const mat = it.material || {};
@@ -38,7 +38,7 @@ export function openRuneManager({ db, it, inventory = [], level = 20, readOnly =
           : `<div class="rune-line"><span class="rune-lbl">Resilient</span>${seg('resilient', RESILIENT, Number(it.resilient) || 0)}</div>`}
       </div>
       <div class="rune-sec"><h3 class="inv-h">Property runes <span class="muted">${Math.min(runes.length, slots)} of ${slots}</span></h3>
-        <p class="small muted" style="margin:0 0 8px">${mat.type === 'orichalcum' ? 'Orichalcum: always 4 property runes, whatever the potency' : `One property rune per point of potency${slots ? '' : ': add a potency rune first'}`}.</p>
+        <p class="small muted" style="margin:0 0 8px">${mat.type === 'orichalcum' ? 'Orichalcum: always 4 property runes, whatever the potency' : `One property rune per point of potency${extraRune ? ', and one more (Rune Capacity)' : ''}${slots ? '' : ': add a potency rune first'}`}.</p>
         <div class="rune-list">${runes.map((slug, i) => { const r = table[slug]; const ref = r && runeRef(db, r); return `<div class="rune-row ${i < slots ? '' : 'off'}">
             <button type="button" class="alch-name" ${ref ? `data-rref="${esc(ref)}"` : 'disabled'}>${esc(r ? r.name : slug)}</button>
             <span class="muted small">${r ? 'Lv ' + r.level : ''}${i < slots ? '' : ` · doesn't fit (needs +${i + 1} potency)`}</span>

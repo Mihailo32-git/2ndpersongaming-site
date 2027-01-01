@@ -26,8 +26,13 @@ export function runeKind(rec) {
   return null;
 }
 
-/** How many property runes fit: one per point of potency; an orichalcum item always takes 4 (table rule). */
-export const runeSlots = (it) => (it && it.material && it.material.type === 'orichalcum' ? 4 : Math.max(0, Math.min(3, Number(it && it.potency) || 0)));
+/** How many property runes fit: one per point of potency; an orichalcum item always takes 4 (table rule). An inventor's
+ *  innovation with Rune Capacity takes one more (it.extraRune). */
+export const runeSlots = (it) => {
+  if (it && it.material && it.material.type === 'orichalcum') return 4;
+  const n = Math.max(0, Math.min(3, Number(it && it.potency) || 0));
+  return n ? Math.min(4, n + (Number(it.extraRune) || 0)) : 0;
+};
 
 /** The rune's own item page, for its rules text ("Greater Flaming" is the item "Flaming (Greater)"). */
 export function runeRef(db, rune) {

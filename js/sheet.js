@@ -16,6 +16,7 @@ import { openDrawer } from './drawer.js';
 import { shopChips, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { renderCompanions } from './companion-ui.js';
+import { addInnovation, overdriveDamage, overdriveOutcomes } from './inventor.js';
 import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, limitedList, RESET_TIERS, hasAlchemy, alchemyInfo, isAlchemyCraft, formulaFamily, innateUsedCount } from './uses.js';
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
@@ -420,6 +421,7 @@ function render() {
   const pic = portraitSrc(build.portrait);
   const heroBtns = `<div class="row no-print hero-btns">
         <button type="button" class="btn small" id="restBtn" title="Daily preparations: restore HP, slots and focus">☾ Rest</button>
+        ${ch.ownedSlugs.has('overdrive') ? (() => { const od = overdriveDamage(ch); return `<button type="button" class="btn small ${od ? 'primary' : ''}" id="overdriveBtn" aria-pressed="${!!od}">Overdrive${od ? ` +${od.n}${od.type ? ' ' + od.type : ''}` : ''}</button>`; })() : ''}
         ${isBarb ? `<button type="button" class="btn small ${state.raging ? 'primary' : ''}" id="rageBtn" aria-pressed="${state.raging}">${state.raging ? 'Raging' : 'Rage'}</button>` : ''}
         ${ch.ownedSlugs.has('unleash-psyche') ? `<button type="button" class="btn small ${state.unleashed ? 'primary' : ''}" id="unleashBtn" aria-pressed="${state.unleashed}" title="Unleash Psyche: 2 rounds; afterwards Stupefied 1 for 2 rounds">${state.unleashed ? 'Psyche unleashed' : 'Unleash Psyche'}</button>` : ''}
         ${ch.shield ? `<button type="button" class="btn small ${!ch.shieldStats.broken && (state.shieldRaised || ch.shieldRaisedBy) ? 'primary' : ''}" id="shieldBtn" ${ch.shieldStats.broken ? 'disabled title="A broken shield gives no bonus: Repair it first"' : ''} aria-pressed="${state.shieldRaised}"${ch.shieldRaisedBy && !state.shieldRaised ? ` title="Kept raised by ${esc(ch.shieldRaisedBy)}"` : ''}>${ch.shieldStats.broken ? (ch.shieldStats.destroyed ? 'Shield destroyed' : 'Shield broken') : state.shieldRaised || ch.shieldRaisedBy ? 'Shield raised' : 'Raise shield'}</button>` : ''}
@@ -928,6 +930,32 @@ function openReload(id) {
   draw();
 }
 
+// The Munitions Master's light mortar: a Launch has no attack roll, only its area and your class DC.
+const mortarRow = (m) => `<div class="strike"><div class="s-name" data-show="@classfeatures/light-mortar-innovation" role="button"><b>Light Mortar: Launch</b><div class="s-traits">${['Range ' + m.range + ' ft', 'attack', 'manipulate'].map(esc).join(' · ')}</div></div>
+      <div class="dmg">${esc(m.damage)}</div>
+      <div class="s-area"><b>Launch</b> <span class="s-area-dc">DC ${m.dc}</span> basic Reflex · ${esc(m.shape)} · at least 10 ft away</div>
+      ${m.notes.length ? `<div class="s-notes s-rune-notes">${m.notes.map((n) => `<div><b>${esc(n.label)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`;
+
+// Overdrive: roll Crafting, say how it went, and the effect goes on (or off) with its damage counted in your Strikes.
+const OVERDRIVE = '@feat-effects/effect-overdrive';
+function openOverdrive() {
+  const on = state.effects.find((e) => e.ref === OVERDRIVE), now = on && (on.sel || {}).baseDamage, sk = ch.skills.crafting;
+  const m = modal('Overdrive', { cls: 'od-modal' });
+  m.body.innerHTML = `<p>Roll <b>Crafting ${signed(sk.total)}</b> against <b>DC ${DC_BY_LEVEL[ch.level]}</b>, then pick how it went.</p>
+    <div class="od-list">${overdriveOutcomes(ch).map((o) => `<button type="button" class="btn od-opt ${now === o.id ? 'primary' : ''}" data-od="${o.id}"><b>${o.label}</b><span>${esc(o.text)}</span></button>`).join('')}</div>
+    ${on ? '<div class="row end" style="margin-top:12px"><button type="button" class="btn" data-od="end">End Overdrive</button></div>' : ''}`;
+  $$('[data-od]', m.body).forEach((b) => (b.onclick = async () => {
+    const id = b.dataset.od, strong = now === 'success' || now === 'critical-success';
+    m.close();
+    if (id === 'failure' && strong) { toast('A failure changes nothing: your Overdrive goes on.'); return; }
+    if (id === 'success' && now === 'critical-success') { toast('You\u2019re already in critical overdrive.'); return; }
+    state.effects = state.effects.filter((e) => e.ref !== OVERDRIVE);
+    if (id === 'critical-failure') toast(`Take ${Math.ceil(ch.level / 2)} fire damage. No Overdrive for 1d4 rounds.`, 'error');
+    else if (id !== 'end') { await db.load(['spell-effects', 'feat-effects', 'equipment-effects']); state.effects.push({ ref: OVERDRIVE, sel: { baseDamage: id } }); }
+    change();
+  }));
+}
+
 TAB_RENDER.actions = (el) => {
   el.innerHTML = `<h3 class="sub-head">Strikes</h3>${(ch.toggles || []).length ? `<div class="strike-toggles" role="group" aria-label="Strike options">${ch.toggles.map((t) => (t.subs.length
     ? `<label class="st-tog ${t.on ? 'on' : ''}" title="${esc(t.source)}"><span>${t.option === 'bomber-field-vials' ? 'Vial damage' : esc(t.label)}</span><select data-tog="${esc(t.option)}" ${readOnly ? 'disabled' : ''}>${t.always ? '' : `<option value="">${t.option === 'bomber-field-vials' ? 'Acid (normal)' : t.option === 'stellar-attunement' ? 'Unattuned' : t.crystal ? 'Not used' : 'Off'}</option>`}${t.subs.map((x) => `<option value="${esc(x.value)}" ${t.on === x.value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`
@@ -940,7 +968,7 @@ TAB_RENDER.actions = (el) => {
       ${s.area ? `<div class="s-area"><b>${esc(s.area.kind)}</b> <span class="s-area-dc">DC ${s.area.dc}</span> basic Reflex · ${esc(s.area.damage)} · ${esc(s.area.shape)}</div>` : ''}
       ${s.ranged ? ammoLine(s.item) : ''}
       ${s.notes.length || s.dmgNotes.length ? `<div class="s-notes">${[...s.notes, ...s.dmgNotes].map((n) => `${signed(n.value)} ${esc(n.label)} (situational)`).join(' · ')}</div>` : ''}
-      ${(s.runeNotes || []).length ? `<div class="s-notes s-rune-notes">${s.runeNotes.map((n) => `<div><b>${esc(n.label)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`).join('')}
+      ${(s.runeNotes || []).length ? `<div class="s-notes s-rune-notes">${s.runeNotes.map((n) => `<div><b>${esc(n.label)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : ''}</div>`).join('')}${ch.mortar ? mortarRow(ch.mortar) : ''}
     <div class="act-tools">
       <div class="act-seg" role="tablist" aria-label="Kinds of actions">${ACT_TABS.map((t) => `<button type="button" role="tab" data-acttab="${t.id}" aria-selected="${actF.tab === t.id}">${t.label} <span class="n"></span></button>`).join('')}</div>
       <label class="act-search"><span class="sr-only">Search actions</span><input type="search" placeholder="Search actions…" value="${esc(actF.q)}" autocomplete="off" enterkeyhint="search"></label>
@@ -1796,7 +1824,7 @@ function wireRunesShop(el) {
   $$('[data-runes]', el).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
     const it = build.inventory.find((x) => x.id === b.dataset.runes); if (!it) return;
-    openRuneManager({ db, it, inventory: build.inventory, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), onChange: () => { saveBuild(); change(); } });
+    openRuneManager({ db, it, inventory: build.inventory, level: ch.level, readOnly, giant: ch.ownedSlugs.has('giant-instinct'), extraRune: ch.inventory.find((x) => x.id === it.id)?.extraRune || 0, onChange: () => { saveBuild(); change(); } });
   }));
   $$('[data-shop]', el).forEach((b) => (b.onclick = openShop));
   wireAmmo(el);
@@ -1917,7 +1945,7 @@ const eqRuneBtn = (it) => (it.staff && !readOnly ? `<button type="button" class=
 const shieldSub = (it) => { const s = shieldStats(it, it.rec), hp = (state.shieldHp || {})[it.id]; return `+${it.rec.shieldAc || 2} AC raised · Hardness ${s.hardness} · HP ${hp ?? s.maxHp}/${s.maxHp}${s.rune ? ` · ${esc(s.rune.toLowerCase())} reinforcing` : ''}`; };
 const eqQty = (it) => (it.qty > 1 ? ` <span class="inv-qty">×${it.qty}</span>` : '');
 const eqRow = ({ it, k }, sub, actions) => `<div class="inv-item ${itemFavOn(it) ? 'fav' : ''}" data-row-show="${esc(rowRef(it))}" data-holder="${spellHolder(it.rec) && it.spell ? esc(it.id) : ''}" data-pstaffrow="${it.staff ? esc(it.id) : ''}" data-prelicrow="${isRelic(it) ? esc(it.id) : ''}">${invIcon(k.icon)}
-  <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
+  <div class="inv-main"><div class="inv-name">${esc(itemName(it))}${eqQty(it)} ${it.innovation ? '<span class="badge accent">innovation</span> ' : ''}${runeBadges(it)}</div><div class="inv-sub">${sub}</div></div>
   <div class="inv-acts no-print">${actions}</div>${itemFavBtn(it)}</div>`;
 const eqBulk = (r) => (r.bulk ? formatBulk(r.bulk) + ' bulk' : 'negligible');
 const eqBtn = (attr, id, label, cls = '') => `<button type="button" class="btn small ${cls}" ${attr}="${esc(id)}">${label}</button>`;
@@ -2031,6 +2059,7 @@ TAB_RENDER.equipment = (el) => {
     ${ch.bulk.total > ch.bulk.encumbered ? (state.conditions.some((c) => c.slug === 'encumbered')
       ? '<div class="notice warn-note">Over your Bulk limit: Encumbered is applied (clumsy 1, −10 ft Speed).</div>'
       : `<div class="notice warn-note row between"><span>Over your Bulk limit (${ch.bulk.encumbered}): you're Encumbered.</span>${readOnly ? '' : '<button type="button" class="btn small no-print" id="addEncumbered">Apply Encumbered</button>'}</div>`) : ''}
+    ${ch.innovation && !ch.innovation.have ? `<div class="notice warn-note row between"><span>Your innovation (${esc(ch.innovation.name)}) isn\u2019t in your inventory yet.</span>${readOnly ? '' : '<button type="button" class="btn small no-print" id="addInnovation">Add it</button>'}</div>` : ''}
     <div class="inv-grid">
       <section class="inv-eq" aria-label="Equipped">
         <h3 class="inv-h">Armor</h3>${kWorn && kWorn.suppressed ? `<p class="muted small kin-note">Suppressed while you wear ${esc(kWorn.rec.name)}: its potency and resilient runes carry over to it.</p>` : ''}${armorSlot}
@@ -2050,6 +2079,8 @@ TAB_RENDER.equipment = (el) => {
   wireRunesShop(el);
   $$('[data-invtab]', el).forEach((b) => (b.onclick = () => { invF.tab = b.dataset.invtab; saveInvF(); TAB_RENDER.equipment(el); wireInv(el); }));
   $$('[data-cons]', el).forEach((b) => (b.onclick = () => { invF.cons = b.dataset.cons; saveInvF(); TAB_RENDER.equipment(el); wireInv(el); }));
+  const inno = $('#addInnovation', el);
+  if (inno) inno.onclick = () => { addInnovation(build, ch, db); saveBuild(); change(); toast(`Added ${ch.innovation.name}`, 'ok'); };
   const enc = $('#addEncumbered', el);
   if (enc && !readOnly) enc.onclick = () => { state.conditions.push({ slug: 'encumbered', value: 1 }); change(); toast('Added Encumbered'); };
   wireItems(el);
@@ -2650,6 +2681,8 @@ function wire() {
     if (state.raging) { const t = ch.level + ch.attrs.con; state.temp = Math.max(state.temp, t); toast(`Raging: +${t} temporary HP`); }
     change();
   };
+  const odb = $('#overdriveBtn');
+  if (odb) { if (readOnly) odb.disabled = true; else odb.onclick = openOverdrive; }
   const unl = $('#unleashBtn');
   if (unl) unl.onclick = toggleUnleash;
   const sh = $('#shieldBtn');

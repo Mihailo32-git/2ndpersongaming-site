@@ -2527,3 +2527,7 @@ body.has-dice { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .my-calling p { margin: 0 0 8px; }
 .gm-myth { color: var(--hero); }
 @media (max-width: 769px) { .my-spend { min-height: 34px; padding: 4px 10px; } .my-chip { min-height: 40px; } }
+/* Overdrive: the four results of the check, one button each */
+.od-list { display: grid; gap: 8px; }
+.od-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 14px; text-align: left; white-space: normal; }
+.od-opt span { font-size: 13px; font-weight: 400; opacity: .8; }

@@ -2,7 +2,7 @@
 // with their Hit Points tracked like the character's, and the dialog to set one up.
 import { modal, toast, confirmBox, wireRefs, traitChips, esc } from './ui.js';
 import { signed, titleCase, uid } from './util.js';
-import { companionStats, hints, STAGES, SIZE_NAME, ATTRS6, EIDOLON_PRIMARY, EIDOLON_D8_TRAITS, DAMAGE_TYPES, KIND_LABEL } from './companions.js';
+import { companionStats, constructFacts, WEAPONRY, MIRACLE_SKILLS, hints, STAGES, SIZE_NAME, ATTRS6, EIDOLON_PRIMARY, EIDOLON_D8_TRAITS, DAMAGE_TYPES, KIND_LABEL } from './companions.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -43,10 +43,11 @@ function cardHtml(c, st, hp, readOnly) {
     ${bar}
     ${st.sharedHp ? `<p class="small muted comp-shared">Shares your Hit Points (${hp.max} max).</p>` : ''}
     <div class="comp-defs">
-      <span><small>AC</small><b>${st.ac}</b></span><span><small>Fort</small><b>${signed(st.saves.fortitude)}</b></span><span><small>Ref</small><b>${signed(st.saves.reflex)}</b></span><span><small>Will</small><b>${signed(st.saves.will)}</b></span><span><small>Perception</small><b>${signed(st.perception)}</b></span>
+      <span><small>AC</small><b>${st.ac}</b></span><span><small>Fort</small><b>${signed(st.saves.fortitude)}</b></span><span><small>Ref</small><b>${signed(st.saves.reflex)}</b></span>${st.saves.will == null ? '' : `<span><small>Will</small><b>${signed(st.saves.will)}</b></span>`}${st.perception == null ? '' : `<span><small>Perception</small><b>${signed(st.perception)}</b></span>`}
     </div>
     ${traitChips([st.size ? SIZE_NAME[st.size].toLowerCase() : null, ...(st.traits || [])].filter(Boolean), st.rarity)}
     <p class="small comp-line"><b>Speed</b> ${esc(st.speed || '—')}${st.senses?.length ? ` · <b>Senses</b> ${esc(st.senses.join(', '))}` : ''}${st.language ? ` · <b>Language</b> ${esc(st.language)}` : ''}</p>
+    ${st.defenses?.length ? `<p class="small comp-line">${st.defenses.map(esc).join(' · ')}</p>` : ''}
     ${st.attrs ? `<p class="small comp-attrs">${ATTRS6.map((a) => `<span><b>${titleCase(a)}</b> ${signed(st.attrs[a])}</span>`).join('')}</p>` : ''}
     ${st.skills.length ? `<p class="small"><b>Skills</b> ${st.skills.map((s) => `${esc(s.name)} ${signed(s.mod)}${s.rank > 1 ? ` <span class="muted">(${RANK_LETTER[s.rank]})</span>` : ''}`).join(', ')}</p>` : ''}
     ${st.strikes.map((s) => `<div class="comp-strike"><span class="glyph">◆</span> <b>${esc(titleCase(s.name))}</b> <span class="mono">${signed(s.attack)}</span>${s.traits?.length ? ` <span class="muted small">(${esc(s.traits.join(', ').replace(/-/g, ' '))}${s.range ? `, range ${s.range} ft` : ''})</span>` : ''} · <span class="mono">${esc(s.damage)}</span></div>`).join('')}
@@ -54,6 +55,7 @@ function cardHtml(c, st, hp, readOnly) {
     ${st.abilities.map(abilityHtml).join('')}
     ${st.lockedAbilities?.length ? `<p class="muted small">Later: ${st.lockedAbilities.map((a) => `${esc(a.name)} (${esc(a.tag)})`).join(', ')}</p>` : ''}
     ${st.evolutions?.length ? `<p class="small"><b>Evolution feats</b> ${st.evolutions.map((f) => `<a class="ref" data-ref="feats/${esc(f.slug)}">${esc(f.name)}</a>`).join(', ')}</p>` : ''}
+    ${st.modifications?.length ? `<p class="small"><b>Modifications</b> ${st.modifications.map((f) => `<a class="ref" data-ref="classfeatures/${esc(f.slug)}">${esc(f.name)}</a>`).join(', ')}</p>` : ''}
     ${st.notesAuto?.length ? `<ul class="comp-notes muted small">${st.notesAuto.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
     ${c.notes ? `<p class="small comp-own-notes">${esc(c.notes)}</p>` : ''}`}
   </article>`;
@@ -69,11 +71,12 @@ export async function renderCompanions(el, ctx) {
   const data = await loadCompanionData(ctx.db);
   if (!el.isConnected) return;
   const h = hints(ch);
-  const suggest = [h.animal ? 'an animal companion' : null, h.familiar ? 'a familiar' : null, h.eidolon ? 'an eidolon' : null].filter(Boolean);
+  const suggest = [h.animal ? 'an animal companion' : null, h.familiar ? 'a familiar' : null, h.eidolon ? 'an eidolon' : null, h.construct ? 'a construct companion' : null, h.mortar ? 'a light mortar' : null].filter(Boolean);
+  const kinds = ['animal', 'familiar', 'eidolon', 'construct', ...(h.mortar ? ['mortar'] : [])];
   el.innerHTML = `
     ${list.length ? '' : `<div class="inv-empty"><span>${suggest.length ? `Your feats give you ${suggest.join(' and ')}. ` : ''}Add a companion to track its statistics and Hit Points here.</span></div>`}
     <div class="comp-list">${list.map((c) => { const st = companionStats(c, ch, data); return cardHtml(c, st, companionHp(state, c, st), readOnly); }).join('')}</div>
-    ${readOnly ? '' : `<div class="row comp-add">${['animal', 'familiar', 'eidolon'].map((k) => `<button type="button" class="btn ${(k === 'animal' && h.animal) || (k === 'familiar' && h.familiar) || (k === 'eidolon' && h.eidolon) ? 'primary' : ''}" data-cadd="${k}">+ ${KIND_LABEL[k]}</button>`).join('')}</div>`}`;
+    ${readOnly ? '' : `<div class="row comp-add">${kinds.map((k) => `<button type="button" class="btn ${h[k] ? 'primary' : ''}" data-cadd="${k}">+ ${KIND_LABEL[k]}</button>`).join('')}</div>`}`;
   wireRefs(ctx.db, el);
   if (readOnly) return;
   $$('[data-cadd]', el).forEach((b) => (b.onclick = () => {
@@ -82,6 +85,7 @@ export async function renderCompanions(el, ctx) {
     if (kind === 'animal') { c.stage = h.stage === 'specialized' || h.stage === 'incredible' ? 'nimble' : h.stage; c.specs = []; }
     if (kind === 'familiar') c.abilities = [];
     if (kind === 'eidolon') { c.kas = 'str'; c.boosts = {}; c.primary = { option: 'd8', trait: 'trip', dmg: 'slashing', name: 'claws' }; c.secondary = { name: 'tail', dmg: 'bludgeoning' }; }
+    if (kind === 'construct') { c.size = 'med'; c.dmg2 = 'slashing'; c.launcherDmg = 'piercing'; c.names = []; }
     openSetup(c, ctx, data, true);
   }));
   $$('[data-cedit]', el).forEach((b) => (b.onclick = () => { const c = list.find((x) => x.id === b.dataset.cedit); if (c) openSetup(JSON.parse(JSON.stringify(c)), ctx, data, false); }));
@@ -132,7 +136,7 @@ function openSetup(c, ctx, data, isNew) {
   };
   const preview = () => { const st = companionStats(c, ch, data); return st.missing ? '' : `<div class="comp-preview">${cardHtml(c, st, { cur: st.hp.max, max: st.hp.max, temp: 0 }, true)}</div>`; };
   const draw = () => {
-    let body = `<label class="field"><span>Name</span><input type="text" name="name" value="${esc(c.name || '')}" maxlength="60" placeholder="${c.kind === 'animal' ? 'e.g. Fang' : c.kind === 'familiar' ? 'e.g. Mister Whiskers' : 'e.g. Seraphine'}"></label>`;
+    let body = `<label class="field"><span>Name</span><input type="text" name="name" value="${esc(c.name || '')}" maxlength="60" placeholder="${c.kind === 'animal' ? 'e.g. Fang' : c.kind === 'familiar' ? 'e.g. Mister Whiskers' : c.kind === 'construct' ? 'e.g. Rivet' : c.kind === 'mortar' ? 'e.g. Big Bertha' : 'e.g. Seraphine'}"></label>`;
     if (c.kind === 'animal') {
       const t = data.animal.find((x) => x.slug === c.type);
       body += `
@@ -159,6 +163,27 @@ function openSetup(c, ctx, data, isNew) {
         <input type="search" name="famq" placeholder="Find an ability…" value="${esc(famQ)}" aria-label="Find a familiar ability">
         <div class="comp-fam">${list.map((f) => `<label class="comp-check ${(c.abilities || []).includes(f.slug) ? 'on' : ''}"><input type="checkbox" data-fam="${esc(f.slug)}" ${(c.abilities || []).includes(f.slug) ? 'checked' : ''}>
           <span><b>${esc(f.name)}</b> <span class="muted small">${esc((f.src || '').replace(/^Pathfinder /, ''))}</span><span class="comp-fam-desc small">${esc(String(f.desc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140))}…</span></span></label>`).join('')}</div>`;
+    } else if (c.kind === 'construct') {
+      const st = companionStats(c, ch, data), cf = constructFacts(ch), has = (s) => cf.mods.some((m) => m.slug === s), nm = c.names || [], w = c.weaponry || {};
+      body += `
+        <p class="muted small">It levels up by itself: ${st.stageLabel}${st.stage < 3 ? `, ${['advanced with Advanced Construct Companion (4th)', 'incredible with Incredible Construct Companion (8th)', 'paragon with Paragon Companion (14th)'][st.stage]}` : ''}. ${cf.innovation ? 'Its modifications are picked in the builder, under Innovation, Breakthrough and Revolutionary Innovation.' : ''}</p>
+        <div class="ce-grid">
+          ${has('increased-size') && !st.stage ? '' : `<label class="field"><span>Size</span><select name="size">${opt(st.sizes.map((s) => [s, SIZE_NAME[s]]), c.size || 'med')}</select></label>`}
+          <label class="field"><span>First attack <em class="muted">1d8 bludgeoning</em></span><input type="text" name="n0" value="${esc(nm[0] || '')}" placeholder="slam" maxlength="30"></label>
+          <label class="field"><span>Second attack <em class="muted">1d6, agile, finesse</em></span><input type="text" name="n1" value="${esc(nm[1] || '')}" placeholder="blade" maxlength="30"></label>
+          <label class="field"><span>Its damage</span><select name="dmg2">${opt([['slashing', 'Slashing'], ['piercing', 'Piercing']], c.dmg2 || 'slashing')}</select></label>
+          ${has('projectile-launcher') ? `<label class="field"><span>Launcher</span><input type="text" name="n2" value="${esc(nm[2] || '')}" placeholder="launcher" maxlength="30"></label>
+          <label class="field"><span>Launcher damage</span><select name="launcherDmg">${opt([['piercing', 'Piercing'], ['bludgeoning', 'Bludgeoning']], c.launcherDmg || 'piercing')}</select></label>` : ''}
+        </div>
+        ${has('advanced-weaponry') ? `<h4 class="comp-sub">Advanced Weaponry</h4><div class="ce-grid">
+          <label class="field"><span>Modification</span><select name="wmod"><option value="">Choose…</option>${opt(WEAPONRY.filter(([v]) => v !== 'blunt-shot' || has('projectile-launcher')), w.mod)}</select></label>
+          <label class="field"><span>On</span><select name="watk">${opt(st.strikes.map((s, i) => [i, titleCase(s.name)]).filter(([i]) => (w.mod === 'blunt-shot' ? i === 2 : i < 2 || /^(modular-head|segmented-frame)$/.test(w.mod || ''))), w.attack ?? 0)}</select></label>${(() => { const t = { 'hampering-spikes': 'piercing', 'hefty-composition': 'bludgeoning', 'razor-prongs': 'slashing' }[w.mod], own = ['bludgeoning', c.dmg2 || 'slashing'][Number(w.attack) || 0]; return t && t === own ? `<label class="field"><span title="It already deals ${t} damage, so it gets another type">Versatile</span><select name="wver">${opt(DAMAGE_TYPES.filter((x) => x !== own).map((x) => ['versatile-' + x[0], titleCase(x)]), w.versatile)}</select></label>` : ''; })()}</div>` : ''}
+        ${has('miracle-gears') ? `<h4 class="comp-sub">Miracle Gears <span class="muted small">legendary in two skills</span></h4><div class="ce-grid">
+          ${[0, 1].map((i) => `<label class="field"><span>Skill ${i + 1}</span><select name="mg${i}"><option value="">Choose…</option>${opt(MIRACLE_SKILLS.filter((s) => s !== (c.miracle || [])[1 - i]).map((s) => [s, titleCase(s)]), (c.miracle || [])[i])}</select></label>`).join('')}
+          <label class="field"><span>Language</span><input type="text" name="lang" value="${esc(c.language || '')}" maxlength="40" placeholder="one you know"></label></div>` : ''}
+        ${has('runic-keystone') ? `<label class="field"><span>Runic Keystone: property rune</span><input type="text" name="rune" value="${esc(c.rune || '')}" maxlength="60" placeholder="e.g. Flaming"></label>` : ''}`;
+    } else if (c.kind === 'mortar') {
+      body += '<p class="muted small">Its numbers follow your level, class DC and Intelligence. Modifications are picked in the builder.</p>';
     } else {
       const t = data.eidolons.find((x) => x.slug === c.type);
       const boostLv = [5, 10, 15, 20].filter((l) => l <= ch.level);
@@ -202,6 +227,13 @@ function openSetup(c, ctx, data, isNew) {
       c.barding = { item: Number(val('bitem')) || 0, dexCap: val('bcap') === '' ? null : Number(val('bcap')) };
     } else if (c.kind === 'familiar') {
       c.extra = Number(val('extra')) || 0;
+    } else if (c.kind === 'construct') {
+      const keep = (k, n) => { if (val(n) !== undefined) c[k] = val(n).trim(); };
+      c.names = [0, 1, 2].map((i) => (val('n' + i) ?? (c.names || [])[i] ?? '').trim());
+      keep('size', 'size'); keep('dmg2', 'dmg2'); keep('launcherDmg', 'launcherDmg'); keep('language', 'lang'); keep('rune', 'rune');
+      if (val('wmod') !== undefined) { const mod = val('wmod'); c.weaponry = { mod, attack: mod === 'blunt-shot' ? 2 : Number(val('watk')) || 0, versatile: val('wver') || '' }; if (c.weaponry.attack === 2 && !/^(blunt-shot|modular-head|segmented-frame)$/.test(mod)) c.weaponry.attack = 0; }
+      if (val('mg0') !== undefined) c.miracle = [val('mg0'), val('mg1')];
+    } else if (c.kind === 'mortar') { /* nothing but a name and notes */
     } else {
       c.type = val('type') || ''; c.kas = val('kas') || 'str';
       if (val('size') !== undefined) c.size = val('size');

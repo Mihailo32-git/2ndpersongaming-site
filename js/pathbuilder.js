@@ -279,6 +279,19 @@ export function convertPathbuilder(data, db, engine) {
       if (!opts.length) continue;
       const hints = hintsFor(c);
       let pick = hints.length ? opts.find((o) => optNames(o).some((n) => hints.includes(n))) : null;
+      // An inventor's modifications: each one once, and a breakthrough or revolutionary pick is that kind if one is named.
+      if (!pick && /^(initialModification|breakthroughModification|revolutionaryModification|modification)$/.test(c.flag) && !hints.length) {
+        const got = new Set(Object.values(b.choices).flatMap((x) => Object.values(x || {})).filter((v) => typeof v === 'string'));
+        const at = (o) => Math.min(...optNames(o).map((n) => textOrder.indexOf(n)).filter((i) => i >= 0).concat(Infinity));
+        const lv = (o) => db.get(o.value)?.level || 1;
+        pick = opts.filter((o) => !got.has(o.value) && optNames(o).some((n) => allText.has(n))).sort((x, y) => lv(y) - lv(x) || at(x) - at(y))[0] || null;
+        if (!pick) continue;
+      }
+      // Pathbuilder doesn't say which weapon is the innovation; with only one weapon on the character it's that one.
+      if (!pick && c.flag === 'weaponInnovation') {
+        const mine = opts.filter((o) => (pb.weapons || []).some((w) => optNames(o).includes(norm(w.name || ''))));
+        if (mine.length === 1) pick = mine[0]; else continue;
+      }
       if (!pick) {
         // "Battle Mystery", "Fire Element": the option's name followed by what the choice is about.
         const nouns = new Set([String(c.prompt || '').trim().split(/\s+/).pop(), String(c.item?.rec?.name || '').trim().split(/\s+/).pop()]

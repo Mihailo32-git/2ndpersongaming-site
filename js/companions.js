@@ -4,6 +4,7 @@
 // Type data (companions.json) comes from the Foundry system (familiar abilities) and the PF2e Companion
 // Compendia module (animal companion and eidolon types).
 import { titleCase } from './util.js';
+import { modifiedWeapon, innovationDamage, lightMortar } from './inventor.js';
 
 export const SIZE_ORDER = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg'];
 export const SIZE_NAME = { tiny: 'Tiny', sm: 'Small', med: 'Medium', lg: 'Large', huge: 'Huge', grg: 'Gargantuan' };
@@ -55,6 +56,8 @@ export function hints(ch) {
     familiar: (ch.familiarAbilities || 0) > 0 || has(/familiar/),
     eidolon: ch.class?.slug === 'summoner' || has(/^summoner-dedication/),
     abilities: Math.max(2, ch.familiarAbilities || 0),
+    construct: has(/^(construct-innovation|prototype-companion|clockwork-reanimator-dedication|(advanced|incredible)-(construct|reanimated)-companion)$/),
+    mortar: slugs.has('light-mortar-innovation'),
   };
 }
 
@@ -232,9 +235,96 @@ export function eidolonStats(cfg, ch, data) {
   });
 }
 
+/** Initial weapon modifications a construct's unarmed attack can take (Advanced Weaponry). */
+export const WEAPONRY = [['entangling-form', 'Entangling Form'], ['hampering-spikes', 'Hampering Spikes'], ['hefty-composition', 'Hefty Composition'], ['modular-head', 'Modular Head'],
+  ['pacification-tools', 'Pacification Tools'], ['razor-prongs', 'Razor Prongs'], ['segmented-frame', 'Segmented Frame'], ['blunt-shot', 'Blunt Shot (launcher)']];
+const GEAR_SKILLS = ['intimidation', 'stealth', 'survival'];
+export const MIRACLE_SKILLS = Object.keys(SKILL_ATTR).filter((s) => ['int', 'cha'].includes(SKILL_ATTR[s]));
+const CONSTRUCT_STAGE = ['Prototype', 'Advanced', 'Incredible', 'Paragon'];
+/** How far your construct has come (0 prototype … 3 paragon) and which modifications it has, from your feats and class. */
+export function constructFacts(ch) {
+  const slugs = new Set((ch.items || []).map((i) => i.rec.slug)), has = (k) => slugs.has(`${k}-construct-companion`) || slugs.has(`${k}-reanimated-companion`);
+  const stage = slugs.has('paragon-companion') || has('paragon') ? 3 : has('incredible') ? 2 : has('advanced') ? 1 : 0;
+  const innovation = slugs.has('construct-innovation');
+  return { stage, innovation, slugs, mods: innovation ? (ch.items || []).filter((i) => (i.rec.tags || []).includes('construct-innovation-modification')).map((i) => i.rec) : [] };
+}
+
+/** Construct companion statblock (Guns & Gears). cfg: {size, names[], dmg2, launcherDmg, weaponry{attack, mod}, miracle[], language, rune} */
+export function constructStats(cfg, ch) {
+  const L = ch.level, { stage, innovation, slugs, mods } = constructFacts(ch), M = new Set(mods.map((m) => m.slug));
+  const add = [0, 1, 3, 4][stage]; // +1 advanced, +2 more incredible, +1 more paragon
+  const A = { str: 3 + add, dex: 3 + add, con: 2 + add, int: -4 + (M.has('miracle-gears') ? 2 : 0), wis: 1 + add, cha: 0 };
+  const R = { unarmed: stage === 3 ? 2 : 1, unarmored: stage === 3 ? 2 : 1, save: stage === 3 ? 3 : stage ? 2 : 1 };
+  const S = { acrobatics: stage === 3 ? 3 : stage === 2 ? 2 : 1, athletics: stage === 3 ? 3 : stage === 2 ? 2 : 1 };
+  const gear = M.has('wonder-gears') ? (stage ? 2 : 1) : stage ? 1 : 0;
+  const rank = !M.has('marvelous-gears') ? gear : slugs.has('revolutionary-innovation') ? (gear >= 2 ? 4 : 3) : gear >= 2 ? 3 : 2;
+  if (rank) for (const s of GEAR_SKILLS) S[s] = rank;
+  const miracle = M.has('miracle-gears') ? (cfg.miracle || []).filter((s) => MIRACLE_SKILLS.includes(s)).slice(0, 2) : [];
+  for (const s of miracle) S[s] = 4;
+  const sizes = ['sm', 'med', ...(stage || M.has('increased-size') ? ['lg'] : [])];
+  const size = M.has('increased-size') && !stage ? 'lg' : sizes.includes(cfg.size) ? cfg.size : 'med';
+  const land = M.has('accelerated-mobility') ? 40 : 25, other = [];
+  if (M.has('amphibious-construction')) other.push({ type: 'swim', value: 25 });
+  if (M.has('climbing-limbs')) other.push({ type: 'climb', value: Math.floor(land / 10) * 5 });
+  if (M.has('flight-chassis')) other.push({ type: 'fly', value: 25 });
+  const dice = [1, 2, 2, 3][stage], extra = [0, 0, 2, 4][stage], more = innovation ? innovationDamage(ch) : { flat: 0, extra: '', persistent: '' };
+  const names = cfg.names || [], notes = [];
+  const atk = [{ name: names[0] || 'slam', die: 'd8', type: 'bludgeoning', traits: [] }, { name: names[1] || (cfg.dmg2 === 'piercing' ? 'spike' : 'blade'), die: 'd6', type: cfg.dmg2 || 'slashing', traits: ['agile', 'finesse'] }];
+  if (M.has('projectile-launcher')) atk.push({ name: names[2] || 'launcher', die: 'd4', type: cfg.launcherDmg || 'piercing', traits: ['propulsive'], range: 30 });
+  const w = M.has('advanced-weaponry') ? cfg.weaponry || {} : {};
+  const strikes = atk.map((a, i) => {
+    let traits = [...a.traits];
+    if (w.mod && Number(w.attack || 0) === i && (w.mod === 'blunt-shot' ? !!a.range : !a.range || /^(modular-head|segmented-frame)$/.test(w.mod))) {
+      const r = modifiedWeapon({ traits, range: a.range, damage: { dice: 1, die: a.die, type: a.type } }, [w.mod], () => ({ versatile: w.versatile || 'versatile-' + (a.type === 'bludgeoning' ? 'p' : 'b') }));
+      traits = r.traits; for (const n of r.innovNotes) notes.push(`${n.label}: ${n.text}`);
+    }
+    if (stage >= 2) traits.push('magical');
+    const str = a.range ? Math.floor(Math.max(0, A.str) / 2) : A.str, bonus = str + extra + more.flat;
+    const dmg = (die) => `${dice}${die}${bonus ? '+' + bonus : ''} ${a.type}${more.extra}`;
+    if (a.range && M.has('turret-configuration')) notes.push(`As a turret (1 action to change, it\u2019s immobilized): ${a.name} deals ${dmg('d6')}, range 60 ft.`);
+    return { name: a.name, attack: (a.range || (traits.includes('finesse') && A.dex > A.str) ? A.dex : A.str) + prof(R.unarmed, L), damage: dmg(a.die), traits, range: a.range || null };
+  });
+  const save = (k) => A[k] + prof(R.save, L);
+  const warnings = [];
+  if (!hints(ch).construct) warnings.push('Nothing on this character gives a construct companion (the Construct innovation or the Prototype Companion feat).');
+  if (M.has('advanced-weaponry') && !w.mod) warnings.push('Advanced Weaponry: pick its modification under Set up.');
+  if (M.has('miracle-gears') && miracle.length < 2) warnings.push('Miracle Gears: pick two skills under Set up.');
+  const megaton = slugs.has('megaton-strike') ? (L >= 18 ? 3 : L >= 10 ? 2 : 1) : 0;
+  return base(cfg, 'construct', {
+    typeName: innovation ? 'Innovation' : '', level: L, stage, stageLabel: CONSTRUCT_STAGE[stage].toLowerCase(), size, sizes, traits: ['construct', 'minion'], attrs: A,
+    hp: { max: 10 + (6 + A.con) * L + (M.has('durable-construction') ? L : 0) }, ac: 10 + A.dex + prof(R.unarmored, L),
+    saves: { fortitude: save('con'), reflex: save('dex'), will: save('wis') }, perception: A.wis + prof(R.save, L),
+    senses: M.has('sensory-array') ? ['Darkvision', 'Low-light vision', 'Tremorsense (imprecise) 30 feet'] : [], speed: speedText(land, other),
+    skills: Object.entries(S).map(([s, r]) => ({ name: titleCase(s), rank: r, mod: A[SKILL_ATTR[s]] + prof(r, L) })).sort((a, b) => a.name.localeCompare(b.name)),
+    strikes, language: M.has('miracle-gears') ? cfg.language || 'pick one you know' : '', modifications: mods, warnings,
+    defenses: ['Immune to bleed, death effects, disease, doomed, drained, fatigued, healing, nonlethal attacks, paralyzed, poison, sickened, unconscious, vitality and void',
+      M.has('resistant-coating') ? 'Resist 5 to all damage (except adamantine)' : '', M.has('antimagic-construction') ? '+2 circumstance to AC and saves against spells' : ''].filter(Boolean),
+    notesAuto: [more.overdrive ? 'Overdrive is counted in its damage.' : '', more.persistent ? `Persistent Boost: its Strikes also deal ${more.persistent}.` : '', ...notes,
+      M.has('runic-keystone') && cfg.rune ? `Runic Keystone: ${cfg.rune}.` : '',
+      megaton ? `Megaton Strike: ${megaton} more weapon ${megaton > 1 ? 'dice' : 'die'}, ${megaton + 1} with its unstable function.` : '',
+      `Command a Construct (1 action): it gets 2 actions.${innovation ? ' Spend 2 actions on it and it gets 3.' : ''}${stage ? ' Without a command it can still Stride or Strike once.' : ''}`,
+      'You Repair it; healing doesn\u2019t work on it. At 0 Hit Points it\u2019s broken and dying, and stopping that takes Crafting instead of Medicine.',
+      'Only item bonuses to its Speed apply to it.'].filter(Boolean),
+  });
+}
+
+/** The Munitions Master's light mortar, as a card that keeps its Hit Points. */
+export function mortarStats(cfg, ch) {
+  const m = lightMortar(ch);
+  return base(cfg, 'mortar', {
+    typeName: '', level: ch.level, traits: ['siege weapon', 'mounted'], hp: { max: m.hp }, ac: m.ac, saves: { fortitude: m.save, reflex: m.save, will: null }, perception: null, speed: '20 feet (pushed or pulled)',
+    defenses: [`Hardness ${m.hardness}`, `Broken Threshold ${Math.floor(m.hp / 2)}`, 'Object immunities'],
+    warnings: hints(ch).mortar ? [] : ['Nothing on this character gives a light mortar (the Munitions Master\u2019s innovation).'],
+    notesAuto: [`Launch (1 action): ${m.damage}, ${m.shape}, range increment ${m.range} ft, basic Reflex DC ${m.dc}.`, ...m.notes.map((n) => `${n.label}: ${n.text}`),
+      `Deploy it first (${m.deploy === 'free' ? 'a free action' : 'Interact'}). Aim: 1 action, at least 10 feet away. Load: 1 action before each Launch. Packing it up takes 2 actions.`],
+  });
+}
+
 export function companionStats(cfg, ch, data) {
+  if (cfg.kind === 'construct') return constructStats(cfg, ch);
+  if (cfg.kind === 'mortar') return mortarStats(cfg, ch);
   if (cfg.kind === 'familiar') return familiarStats(cfg, ch, data);
   if (cfg.kind === 'eidolon') return eidolonStats(cfg, ch, data);
   return animalStats(cfg, ch, data);
 }
-export const KIND_LABEL = { animal: 'Animal companion', familiar: 'Familiar', eidolon: 'Eidolon' };
+export const KIND_LABEL = { animal: 'Animal companion', familiar: 'Familiar', eidolon: 'Eidolon', construct: 'Construct companion', mortar: 'Light mortar' };
