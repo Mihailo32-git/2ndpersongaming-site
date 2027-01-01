@@ -386,7 +386,8 @@ function worldPage(int $partyId, string $id): ?array {
  *  (the map shown when the World opens). A map can also have areas (parts of it that light up and open, like a city's
  *  sections and districts): {geo, pic, items:{"K-9":{n,t,p,c}}}. geo: the file with their outlines; pic: the map picture they
  *  were drawn for; n, t, p: the GM's name, text and World page for an area; c: its close-up picture. Areas are put on a map
- *  from outside the app; in the app the GM only changes n, t and p. */
+ *  from outside the app; in the app the GM only changes n, t and p. They can also have layers, lay:[{id,n,f,hide}]: coloured
+ *  ground over the map, such as who controls what (f: the file with the shapes); `hide` keeps one for the GM. */
 function worldMedia(?string $json): array {
     $m = $json ? json_decode($json, true) : null;
     $list = fn($k) => is_array($m[$k] ?? null) ? array_values($m[$k]) : [];
@@ -406,7 +407,11 @@ function worldMediaFor(array $m, bool $gm): array {
     if (!empty($m['main'])) $o['main'] = true;
     if (!empty($m['grp'])) $o['grp'] = $m['grp'];
     // Outlines and close-ups belong to the map picture: without it, there are none.
-    if (!empty($m['areas']) && in_array($m['areas']['pic'] ?? '', array_column($o['pics'], 'id'), true)) $o['areas'] = $m['areas'];
+    if (!empty($m['areas']) && in_array($m['areas']['pic'] ?? '', array_column($o['pics'], 'id'), true)) {
+        $o['areas'] = $m['areas'];
+        $lay = array_values(array_filter((array)($m['areas']['lay'] ?? []), $show));
+        if ($lay) $o['areas']['lay'] = $lay; else unset($o['areas']['lay']);
+    }
     return $o;
 }
 /** Ids of the files a page's pictures and documents use. */
@@ -415,7 +420,7 @@ function worldMediaIds(array $m): array {
     foreach ($m['pics'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['t'] ?? ''; }
     foreach ($m['docs'] as $x) { $ids[] = $x['id'] ?? ''; $ids[] = $x['thumb'] ?? ''; }
     foreach ($m['pins'] ?? [] as $x) $ids[] = $x['img'] ?? '';
-    if (!empty($m['areas'])) { $ids[] = $m['areas']['geo'] ?? ''; foreach ((array)($m['areas']['items'] ?? []) as $x) $ids[] = $x['c'] ?? ''; }
+    if (!empty($m['areas'])) { $ids[] = $m['areas']['geo'] ?? ''; foreach ((array)($m['areas']['items'] ?? []) as $x) $ids[] = $x['c'] ?? ''; foreach ((array)($m['areas']['lay'] ?? []) as $x) $ids[] = $x['f'] ?? ''; }
     return array_values(array_filter($ids));
 }
 /** A map's areas after an edit: what is stored, with the GM's names, texts and pages from the app. Nothing sent: as stored. */

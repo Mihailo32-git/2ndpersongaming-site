@@ -1948,6 +1948,30 @@ html:not([data-gm]) .nav a[href="gm.html"] { display: none; }
 .wmap-ctl button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .wmap-ctl svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .wmap-ctl button:hover { background: rgba(12, 16, 22, .95); }
+/* who holds what: coloured ground and its legend */
+.wmap-ground { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; pointer-events: none; display: none; --k: 1; }
+.wmap.grounded .wmap-ground { display: block; }
+.wg-dim { fill: #05070d; fill-opacity: .42; }
+.wg-f { fill-opacity: .36; fill-rule: evenodd; stroke-width: calc(var(--k) * 2px); stroke-linejoin: round; }
+.wg-c { fill-opacity: .5; fill-rule: evenodd; stroke: #fff; stroke-width: calc(var(--k) * 1.8px); stroke-dasharray: calc(var(--k) * 8px) calc(var(--k) * 6px); stroke-linejoin: round; }
+.wg-names text { fill: #fff; stroke: #070910; stroke-width: .28em; stroke-linejoin: round; paint-order: stroke; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.wmap.no-labels .wg-names { display: none; }
+.wmap-legend { position: absolute; right: 60px; bottom: 10px; z-index: 2; width: 236px; max-height: calc(100% - 20px); overflow: auto; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(8, 11, 17, .9); color: #fff; }
+.wmap-legend[hidden], .wmap.editing .wmap-legend { display: none; }
+.wg-h { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.wg-h button { width: 32px; height: 32px; margin: -6px -8px -4px 0; border: 0; background: none; color: #c3ccd8; font: inherit; font-size: 20px; cursor: pointer; }
+.wmap-legend ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.wmap-legend li { display: flex; align-items: flex-start; margin-top: 7px; font-size: 13.5px; line-height: 1.25; }
+.wmap-legend i { flex: none; width: 15px; height: 15px; margin: 1px 9px 0 0; border-radius: 4px; }
+.wmap-legend small { display: block; color: #a9b4c2; font-size: 11.5px; }
+.wmap:not(.max) .wmap-legend { left: 10px; right: auto; width: auto; padding: 8px 12px; }
+.wmap:not(.max) .wmap-legend small { display: none; } .wmap:not(.max) .wmap-legend li { margin-top: 4px; font-size: 13px; }
+.wmap:not(.max).has-area .wmap-legend { display: none; } .wmap:not(.max) .wmap-acard { z-index: 3; }
+@media (max-width: 560px) {
+  .wmap-legend, .wmap:not(.max) .wmap-legend { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 42%; }
+  .wmap-legend ul { display: flex; flex-wrap: wrap; } .wmap-legend li { width: 50%; margin-top: 5px; } .wmap-legend small { display: none; }
+  .wmap.has-card .wmap-legend, .wmap.has-area .wmap-legend, .wmap.ruling .wmap-legend { display: none; }
+}
 /* the ruler */
 .wmap-rule { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; display: none; }
 .wmap-rule path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }

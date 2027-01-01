@@ -21,7 +21,7 @@ const $ = (s) => document.querySelector(s);
 function forPlayers(p) {
   const m = p.media || {};
   const show = (x) => !x.hide;
-  return { id: p.id, title: p.title, category: p.category, media: { pics: (m.pics || []).filter(show), pins: (m.pins || []).filter(show), ...(m.areas && m.areas.geo ? { areas: m.areas } : {}) } };
+  return { id: p.id, title: p.title, category: p.category, media: { pics: (m.pics || []).filter(show), pins: (m.pins || []).filter(show), ...(m.areas && m.areas.geo ? { areas: { ...m.areas, lay: undefined } } : {}) } };
 }
 const coverOf = (p) => (p && p.media && p.media.pics && p.media.pics[0]) || p.cover || null;
 function pinName(pin) {

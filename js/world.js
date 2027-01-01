@@ -579,6 +579,11 @@ function areaOpts(el, p, live) {
     onArea: live ? (id) => { mapAreas[p.id] = id; if (screenOn && screenFollow) screenPost({ type: 'area', map: p.id, area: id }); } : null,
   };
 }
+/** The coloured ground over a map (who controls what), for the GM: its name and its shapes. */
+function groundOf(p, live) {
+  const a = areasOf(p), l = live && a && canHide(p) && Array.isArray(a.lay) && a.lay[0];
+  return l && l.f ? { name: l.n || 'Factions', load: () => loadAreaFile(l.f) } : null;
+}
 /** Draws the map of a map page into its .wmap-host. `live`: the page as read (pins can be edited), not the editor's Preview. */
 function mountMapPage(el, p, { live = false } = {}) {
   const host = $('.wmap-host', el), pic = coverOf(p);
@@ -610,7 +615,7 @@ function mountMapPage(el, p, { live = false } = {}) {
     state: mapStates[p.id], onState: (st) => { mapStates[p.id] = st; },
     focus: focusPin, open: live ? reopenPin : null,
     list: live ? $('.wmap-places', el) : null,
-    areas: areaOpts(el, p, live), ruler: live && canHide(p),
+    areas: areaOpts(el, p, live), ruler: live && canHide(p), ground: groundOf(p, live),
     onPlace: (x, y) => editPin(p, null, x, y),
     onMove: (id, x, y) => savePins(p.id, (pins) => pins.map((q) => (q.id === id ? { ...q, x, y } : q)), 'Pin moved'),
     onEditPin: (pin) => editPin(p, pin),
@@ -712,7 +717,7 @@ function screenPost(m) { const c = screenChannel(); if (c) c.postMessage(m); }
 /** A map as players see it: no hidden pins or pictures, no GM notes. */
 function forPlayers(p) {
   const m = media(p), show = (x) => !x.hide;
-  return { id: p.id, title: p.title, category: p.category, media: { pics: m.pics.filter(show), pins: m.pins.filter(show), ...(m.areas ? { areas: m.areas } : {}) } };
+  return { id: p.id, title: p.title, category: p.category, media: { pics: m.pics.filter(show), pins: m.pins.filter(show), ...(m.areas ? { areas: { ...m.areas, lay: undefined } } : {}) } };
 }
 function sendScreen() {
   if (!liveMap || !screenOn) return;

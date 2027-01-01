@@ -88,6 +88,9 @@ const MARKER = '<svg class="wpin-shape" viewBox="0 0 34 44" aria-hidden="true"><
  *     are drawn in; d: outline; x,y: where its name goes; b: its box; c: colour; w, s, t: where it is, about it, its kind;
  *     sub.s: the section it's in.
  *   ruler (true: a ruler button, on maps whose outlines say how wide they are in km: tap places to measure between them).
+ *   ground ({ name, load() → its shapes }: a button that colours the map by who holds what, with a legend. The shapes:
+ *     { size, f:[{n,c,t,d,at:[[x,y]]}], con:[{a,b,d}] }: who (name, colour, about, outline, where the name goes) and the contested
+ *     parts, striped in the colours of a and b).
  * Returns { setEdit(on), focus(id), openCard(id), closeCard(), setView(v), getView(), showArea(id, fly), getArea(), destroy() }.
  */
 export function mountMap(host, opts) {
@@ -100,6 +103,7 @@ export function mountMap(host, opts) {
       <div class="wmap-view" tabindex="0" role="application" aria-label="Map. Drag to move, pinch or use + and − to zoom.">
         ${opts.low ? `<img class="wmap-img low" src="${esc(opts.low)}" alt="" draggable="false">` : ''}
         <img class="wmap-img full" src="${esc(opts.src)}" alt="" draggable="false">
+        ${opts.ground ? '<svg class="wmap-ground" aria-hidden="true"></svg>' : ''}
         ${opts.areas ? '<svg class="wmap-areas" aria-hidden="true"></svg>' : ''}
         ${opts.hud ? '<svg class="wmap-lead" aria-hidden="true"><path class="ld-g"/><path class="ld"/><circle r="3.5"/></svg>' : ''}
         ${opts.ruler ? '<svg class="wmap-rule" aria-hidden="true"><path class="rl-g"/><path class="rl"/><path class="rl next"/><g></g><text></text></svg>' : ''}
@@ -109,11 +113,13 @@ export function mountMap(host, opts) {
       </div>
       ${opts.areas ? '<div class="wmap-abar" hidden><button type="button" class="wmap-aback"></button><b></b></div><div class="wmap-acard" hidden></div>' : ''}
       ${opts.ruler ? '<div class="wmap-dist" role="status" hidden></div>' : ''}
+      ${opts.ground ? '<div class="wmap-legend" hidden></div>' : ''}
       <div class="wmap-ctl" ${opts.controls === false ? 'hidden' : ''}>
         <button type="button" data-act="in" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" data-act="out" aria-label="Zoom out" title="Zoom out">−</button>
         <button type="button" data-act="fit" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
         ${opts.ruler ? '<button type="button" data-act="ruler" aria-pressed="false" title="Measure a distance" aria-label="Measure a distance" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l3 3M13 6.5l2 2"/></svg></button>' : ''}
+        ${opts.ground ? `<button type="button" data-act="ground" aria-pressed="false" title="${esc(opts.ground.name)}" aria-label="${esc(opts.ground.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></button>` : ''}
         <button type="button" data-act="labels" aria-pressed="${labels}" title="Names on pins">Aa</button>
         ${opts.onEditToggle ? '<button type="button" data-act="edit" aria-pressed="false" title="Edit pins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>' : ''}
         <button type="button" data-act="max" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 21H3v-7M21 3l-7 7M3 21l7-7"/></svg></button>
@@ -146,7 +152,7 @@ export function mountMap(host, opts) {
     tx = w2 <= vw ? (vw - w2) / 2 : Math.min(vw * 0.25, Math.max(vw * 0.75 - w2, tx));
     ty = h2 <= vh ? (vh - h2) / 2 : Math.min(vh * 0.25, Math.max(vh * 0.75 - h2, ty));
   }
-  let stateTimer = 0, rule = null, km = 0, roads = null, direct = false, areas = null, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
+  let stateTimer = 0, rule = null, km = 0, roads = null, direct = false, areas = null, ground = null, groundOn = false, flyRaf = 0, soonRaf = 0, moving = false, stillTimer = 0;
   // A mouse reports many moves between two frames: the map is drawn once for each frame.
   const applySoon = () => { if (!soonRaf) soonRaf = requestAnimationFrame(apply); };
   /** While the map moves, the points stop pulsing and sizes are only corrected now and then; once it is still it is drawn once more, exactly. */
@@ -161,6 +167,7 @@ export function mountMap(host, opts) {
     const t = `translate(${tx}px, ${ty}px) scale(${s})`;
     imgs.forEach((im) => (im.style.transform = t));
     if (areas) areas.moved(t);
+    if (ground) ground.moved(t);
     const byId = new Map(pins.map((p) => [p.id, p]));
     for (const el of layer.children) {
       const p = byId.get(el.dataset.pin);
@@ -446,6 +453,7 @@ export function mountMap(host, opts) {
       try { localStorage.setItem('pf2e.map.labels', labels ? '1' : '0'); } catch (e) { /* ignore */ }
     } else if (a === 'max') setMax(!root.classList.contains('max'));
     else if (a === 'ruler') setRuler(!rule);
+    else if (a === 'ground') setGround(!groundOn);
     else if (a === 'edit' && opts.onEditToggle) opts.onEditToggle();
   }));
   const onEsc = (e) => { if (e.key === 'Escape' && rule) { setRuler(false); return; } if (e.key === 'Escape' && root.classList.contains('max') && !document.querySelector('.modal-back')) setMax(false); };
@@ -675,6 +683,41 @@ export function mountMap(host, opts) {
       },
     };
   }
+  // ---- the ground: who holds what, in colours, with a legend (the GM's)
+  function setGround(on) {
+    if (!opts.ground) return;
+    groundOn = on;
+    try { localStorage.setItem('pf2e.map.ground', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    const b = root.querySelector('[data-act="ground"]'), box = root.querySelector('.wmap-legend');
+    b.setAttribute('aria-pressed', String(on)); box.hidden = !on || !ground; root.classList.toggle('grounded', on && !!ground);
+    if (!on || ground) { if (ground) apply(); return; }
+    opts.ground.load().then((geo) => {
+      if (gone || ground || !geo || !Array.isArray(geo.f)) return;
+      ground = mountGround(geo); setGround(groundOn);
+    }).catch(() => { if (!gone) setGround(false); });
+  }
+  function mountGround(geo) {
+    const svg = root.querySelector('.wmap-ground'), box = root.querySelector('.wmap-legend'), Z = geo.size || W, ZH = Math.round(Z * H / W), uid = 'wg' + Math.random().toString(36).slice(2, 8);
+    const con = geo.con || [], c = (i) => esc(geo.f[i].c);
+    svg.setAttribute('viewBox', `0 0 ${Z} ${ZH}`); svg.style.width = W + 'px'; svg.style.height = H + 'px';
+    svg.innerHTML = `<defs>${con.map((x, i) => `<pattern id="${uid}${i}" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="11" height="22" fill="${c(x.a)}"/><rect x="11" width="11" height="22" fill="${c(x.b)}"/></pattern>`).join('')}</defs>
+      <rect class="wg-dim" width="${Z}" height="${ZH}"/>
+      ${geo.f.map((x) => `<path class="wg-f" d="${esc(x.d)}" style="fill:${esc(x.c)};stroke:${esc(x.c)}"/>`).join('')}
+      ${con.map((x, i) => `<path class="wg-c" d="${esc(x.d)}" fill="url(#${uid}${i})"/>`).join('')}
+      <g class="wg-names">${geo.f.map((x) => (x.at || []).map((q) => `<text x="${+q[0]}" y="${+q[1]}" dy="1.9em">${esc(x.n)}</text>`).join('')).join('')}</g>`;
+    const two = con.length ? `background:repeating-linear-gradient(135deg,${c(con[0].a)} 0 4px,${c(con[0].b)} 4px 8px)` : '';
+    box.innerHTML = `<div class="wg-h"><b>${esc(opts.ground.name)}</b><button type="button" aria-label="Close">×</button></div><ul>${geo.f.map((x) => `<li><i style="background:${esc(x.c)}"></i><span><b>${esc(x.n)}</b><small>${esc(x.t)}</small></span></li>`).join('')}${two ? `<li><i style="${two}"></i><span><b>Contested</b><small>striped in the colours of both sides</small></span></li>` : ''}</ul>`;
+    box.querySelector('button').onclick = () => setGround(false);
+    const names = svg.querySelector('.wg-names'), pats = [...svg.querySelectorAll('pattern')];
+    let last = 0;
+    return { moved(t) {
+      svg.style.transform = t;
+      const k = Z / (W * s);
+      if (!groundOn || Math.abs(k / (last || 1e9) - 1) <= (moving ? 0.14 : 0.002)) return;
+      last = k; svg.style.setProperty('--k', k); names.style.fontSize = (vw < 560 ? 9 : 13) * k + 'px';
+      pats.forEach((p) => p.setAttribute('patternTransform', `rotate(45) scale(${k})`));
+    } };
+  }
   let gone = false, areaWanted = opts.areas ? opts.areas.open || null : null;
   function loadAreas() {
     if (!opts.areas) return;
@@ -738,5 +781,6 @@ export function mountMap(host, opts) {
   if (window.ResizeObserver) { ro = new ResizeObserver(() => resized()); ro.observe(view); } else { window.addEventListener('resize', resized); }
   resized();
   loadAreas();
+  if (opts.ground) { let on = false; try { on = localStorage.getItem('pf2e.map.ground') === '1'; } catch (e) { /* ignore */ } if (on) setGround(true); }
   return api;
 }
