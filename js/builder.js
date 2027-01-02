@@ -658,9 +658,12 @@ function spellPlanAt(n) {
       if (e.repLimits) {
         if (n === 1) plan.push({ e, r: 0, from: 0, to: e.repLimits[0] });
         for (const r of Object.keys(now).map(Number).filter((x) => x <= 9)) {
-          const a = lim(before, r) || 0, b = lim(now, r);
+          // Greater Mental Evolution: one more of every rank from the level you take it.
+          const more = (slots, lv) => (e.repMore && lv >= e.repMore && slots[r] ? 1 : 0);
+          const a = (lim(before, r) || 0) + more(before, n - 1), b = lim(now, r) + more(now, n);
           if (b > a) plan.push({ e, r, from: a, to: b });
         }
+        if (e.repLimits[10] && now[10] && !before[10]) plan.push({ e, r: 10, from: 0, to: e.repLimits[10] });
       } else if (e.book) {
         if (n === 1 || Object.keys(now).some((r) => (now[r] || 0) !== (before[r] || 0))) plan.push({ e, book: true, n });
       } else if (n === 1) plan.push({ e, info: true });
@@ -693,6 +696,8 @@ function spellRows(n) {
       continue;
     }
     const list = ((e.repertoire || {})[p.r] || []).filter((x) => !x.extra);
+    // Spells your mystery (or conscious mind) adds on top of the ones you choose.
+    if (!p.from) for (const s of ((e.repertoire || {})[p.r] || []).filter((x) => x.extra)) html += crow({ label: `${e.label} · ${p.r === 0 ? 'cantrip' : ordinal(p.r) + '-rank spell'}`, value: esc(s.rec.name), info: true, show: s.ref, note: 'granted by ' + esc(s.source || '') });
     for (let i = p.from; i < p.to; i++) {
       const s = list[i];
       const label = `${e.label} · ${p.r === 0 ? 'cantrip' : ordinal(p.r) + '-rank spell'}`;
@@ -714,9 +719,9 @@ function pickRepertoireSpell(a) {
   const st = storeFor(build, e);
   const list = ((e.repertoire || {})[a.r] || []).filter((x) => !x.extra);
   const granted = list.filter((x) => x.granted).length;
-  const have = new Set(Object.values(e.repertoire || {}).flat().map((x) => x.ref));
+  const have = new Set(((e.repertoire || {})[a.r] || []).map((x) => x.ref)); // learning one again at a higher rank heightens it
   const cur = list[a.i];
-  openSpellPicker(db, { title: `${a.r === 0 ? 'Cantrip' : ordinal(a.r) + '-rank spell'} — ${e.label}`, trad: e.trad, rank: a.r || null, cantrips: a.r === 0, also: (e.also || {})[a.r], exclude: [...have].filter((r) => !cur || r !== cur.ref), showRare: build.options.showRare !== false }, (s) => {
+  openSpellPicker(db, { title: `${a.r === 0 ? 'Cantrip' : ordinal(a.r) + '-rank spell'} — ${e.label}`, trad: e.anyTrad ? null : e.trad, rank: a.r || null, cantrips: a.r === 0, also: (e.also || {})[a.r], exclude: [...have].filter((r) => !cur || r !== cur.ref), showRare: build.options.showRare !== false }, (s) => {
     const arr = (st.rep[a.r] = (st.rep[a.r] || []).slice());
     const idx = a.i - granted;
     if (cur && !cur.granted && idx >= 0 && idx < arr.length) arr[idx] = refOf(s); else arr.push(refOf(s));

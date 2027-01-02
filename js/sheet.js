@@ -17,7 +17,8 @@ import { shopChips, itemKind } from './itemcats.js';
 import { openClassGuide } from './class-guide.js';
 import { renderCompanions } from './companion-ui.js';
 import { addInnovation, overdriveDamage, overdriveOutcomes } from './inventor.js';
-import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, limitedList, RESET_TIERS, hasAlchemy, alchemyInfo, isAlchemyCraft, formulaFamily, innateUsedCount } from './uses.js';
+import { bloodMagic, giftRefs } from './bloodmagic.js';
+import { parseFreq, freqText, effectiveFreq, isActionDup, limitedActionRefs, limitedList, RESET_TIERS, hasAlchemy, alchemyInfo, slotLeft, isAlchemyCraft, formulaFamily, innateUsedCount } from './uses.js';
 import { portraitSrc, pickImage, makePortrait } from './portrait.js';
 import { loadRunes, runeKind, itemRunes, materialLabel, runeRef } from './runes.js';
 import { openRuneManager } from './runes-ui.js';
@@ -462,7 +463,7 @@ function render() {
         <div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Conditions</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addCond">+ Add</button>'}</div>
         <div class="cond-list">${state.conditions.map((c, i) => { const rec = db.get('@conditions/' + c.slug); const nm = esc(rec?.name || c.slug); return `<div class="cond-row ${rec?.valued && !readOnly ? 'valued' : ''}"><button type="button" class="cond-name" data-cond="${i}">${nm}${rec?.valued ? ` <b class="mono">${c.value}</b>` : ''}</button>${readOnly ? '' : `${rec?.valued ? `<button type="button" class="step" data-cdown="${i}" aria-label="Lower ${nm}">−</button><span class="cond-val mono" aria-hidden="true">${c.value}</span><button type="button" class="step" data-cup="${i}" aria-label="Raise ${nm}">+</button><span class="grow"></span>` : ''}<button type="button" class="step x" data-crm="${i}" aria-label="Remove ${nm}">×</button>`}</div>`; }).join('')}${(ch.impliedConditions || []).map((c) => {
           // Brought by another condition (paralyzed → off-guard): shown, counted in the numbers, gone with the one that brought it.
-          const nm = esc(db.get('@conditions/' + c.slug)?.name || titleCase(c.slug)), via = esc(db.get('@conditions/' + c.via)?.name || titleCase(c.via));
+          const nm = esc(c.note ? c.note : (db.get('@conditions/' + c.slug)?.name || titleCase(c.slug)) + (db.get('@conditions/' + c.slug)?.valued ? ' ' + (c.value || 1) : '')), via = esc(db.get('@conditions/' + c.via)?.name || titleCase(c.via));
           return `<div class="cond-row implied" title="${nm} comes with ${via}: it goes when ${via} does"><button type="button" class="cond-name" data-condref="${esc(c.slug)}">${nm}</button><span class="cond-via small">from ${via}</span></div>`;
         }).join('') || (state.conditions.length ? '' : '<span class="muted small none">None</span>')}</div>
         </div><div class="hc-col"><div class="row between"><h2 class="label" style="margin:0">Effects</h2>${readOnly ? '' : '<button type="button" class="btn small" id="addEff">+ Add</button>'}</div>
@@ -490,6 +491,7 @@ function render() {
     <div class="pip-col">
       ${ch.mythic ? mythicPips(state) : heroPips()}
       ${focusMax ? `<div class="pip-row"><span class="pip-label">Focus</span>${Array.from({ length: focusMax }, (_, i) => `<button type="button" class="pip sq ${state.focus > i ? 'on' : ''}" data-focus="${i + 1}" aria-label="Focus point ${i + 1}" aria-pressed="${state.focus > i}"></button>`).join('')}</div>` : ''}
+      ${ch.curse ? curseRow(ch.curse) : ''}
       ${ch.resources?.vitalityNetwork ? vitalityRow(ch.resources.vitalityNetwork) : ''}
       <div class="pip-row"><span class="pip-label">Dying</span>${Array.from({ length: dyingCap() }, (_, i) => i + 1).map((i) => `<button type="button" class="pip dy ${state.dying >= i ? 'on' : ''}" data-dying="${i}" aria-label="Dying ${i}" aria-pressed="${state.dying >= i}"></button>`).join('')}</div>
       <div class="pip-row"><span class="pip-label">Wounded</span>${[1, 2, 3].map((i) => `<button type="button" class="pip dy ${state.wounded >= i ? 'on' : ''}" data-wounded="${i}" aria-label="Wounded ${i}" aria-pressed="${state.wounded >= i}"></button>`).join('')}</div>
@@ -696,7 +698,7 @@ const actRight = (x) => {
 const actFavBtn = (x) => { const r = refOf(x.rec), on = state.favActions.includes(r); return readOnly && !on ? '' : `<button type="button" class="act-fav ${on ? 'on' : ''}" data-afav="${esc(r)}" aria-pressed="${on}" aria-label="${on ? 'Remove ' + esc(x.rec.name) + ' from favorites' : 'Add ' + esc(x.rec.name) + ' to favorites'}" ${readOnly ? 'disabled' : ''}>${on ? '★' : '☆'}</button>`; };
 const actRow = (x) => `<div class="act-row ${x.cant ? 'cant' : ''}" data-row-show="${esc(refOf(x.rec))}" role="button" tabindex="0">${actFavBtn(x)}
   <span class="glyph" title="${esc(COSTS.find((c) => c.id === costOf(x.rec))?.title || '')}">${actionGlyph(x.rec) || '<span class="muted">—</span>'}</span>
-  <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${actRight(x)}${myCost(x.rec)}${actUsesPips(x.rec)}</div>`;
+  <span class="name">${esc(x.rec.name)}${x.trainedOnly ? ' <span class="badge">Trained</span>' : ''}${modeOf(x.rec) !== 'encounter' && !/^(Exploration|Downtime) activities$/.test(x.head || '') ? ` <span class="badge mode">${esc(titleCase(modeOf(x.rec)))}</span>` : ''}</span>${actRight(x)}${myCost(x.rec)}${curseBtn(x.rec)}${actUsesPips(x.rec)}</div>`;
 // What costs a Mythic Point, for a mythic character: a button that spends it (dashed when the point is optional).
 const myCost = (rec) => (ch.mythic && rec.mp && !readOnly ? spendBtn(rec.name).replace('my-spend', rec.mp === 2 ? 'my-spend opt' : 'my-spend') : '');
 /** The buttons that spend a Mythic Point, wherever they are. */
@@ -738,6 +740,7 @@ function wireActList(list, redraw) {
     saveState(); redraw();
   }));
   wireSpend(list);
+  $$('[data-curseuse]', list).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); useCursebound(b.dataset.curseuse); }));
   $$('[data-ureset]', list).forEach((b) => (b.onclick = () => {
     const t = Number(b.dataset.ureset);
     for (const x of limitedList(ch, state)) if (x.tier <= t) delete state.freqUsed[x.slug];
@@ -824,6 +827,38 @@ function repairModal() {
   $('[data-shfull]', md.body).onclick = () => set(s.maxHp);
   $('[data-shset]', md.body).onclick = () => set($('#shHp', md.body).value);
 }
+
+// ---- The oracle's curse: cursebound goes up with each cursebound ability, and only Refocusing brings it down.
+function curseRow(c) {
+  return `<div class="pip-row curse-row"><span class="pip-label" title="${esc(c.name)}">Curse</span>${Array.from({ length: Math.max(c.max, c.value) }, (_, i) => `<button type="button" class="pip dy ${c.value > i ? 'on' : ''}" data-curse="${i + 1}" aria-label="Cursebound ${i + 1}" aria-pressed="${c.value > i}"></button>`).join('')}
+    ${readOnly ? '' : '<button type="button" class="btn small no-print" id="refocusBtn" title="10 minutes: a Focus Point back and cursebound down by 1">Refocus</button>'}</div>`;
+}
+function setCurse(n) {
+  n = Math.max(0, n);
+  const c = state.conditions.find((x) => x.slug === 'cursebound');
+  if (!n) state.conditions = state.conditions.filter((x) => x !== c);
+  else if (c) c.value = n; else state.conditions.push({ slug: 'cursebound', value: n });
+}
+function useCursebound(name) {
+  const c = ch.curse;
+  if (!c || readOnly) return;
+  if (c.value >= c.max) { toast(`You\u2019re at cursebound ${c.max}, your limit: Refocus before you use ${name}.`, 'error'); return; }
+  setCurse(c.value + 1);
+  change();
+  toast(`${name}: you\u2019re now cursebound ${c.value + 1}.`);
+}
+function refocus() {
+  const max = ch.spellcasting.focus.max || ch.focusMax || 0, was = ch.curse.value, all = ch.ownedSlugs.has('revelations-focus');
+  const got = Math.min(max, all ? max : (state.focus || 0) + 1) - (state.focus || 0);
+  if (!was && got <= 0) { toast('Nothing to Refocus: your curse is quiet and your Focus Points are full.'); return; }
+  if (got > 0) state.focus += got;
+  setCurse(was - 1);
+  if (state.toggles) delete state.toggles['used-diverse-mystery'];
+  change();
+  toast(`Refocused (10 minutes): ${[got > 0 ? `${got} Focus Point${got > 1 ? 's' : ''} back` : '', was ? (was > 1 ? `cursebound ${was - 1}` : 'no longer cursebound') : ''].filter(Boolean).join(', ')}.`, 'ok');
+}
+// A button on every cursebound ability that raises your curse by 1.
+const curseBtn = (rec) => (ch.curse && !readOnly && (rec.traits || []).includes('cursebound') ? `<button type="button" class="btn small curse-use" data-curseuse="${esc(rec.name)}" title="Use it: your cursebound value goes up by 1">Curse +1</button>` : '');
 
 // ---- Mystic's vitality network: Hit Points to give away (Transfer Vitality), some back each turn, all of them on Refocus.
 const vitalityNow = () => { const v = ch.resources.vitalityNetwork; return Math.max(0, Math.min(state.vitality ?? v.max, v.max)); };
@@ -1186,7 +1221,7 @@ function fontSpell(rec, rank) {
   const heal = rec.slug === 'heal', feat = heal ? 'healing-hands' : 'harming-hands';
   return { d10: ch.ownedSlugs.has(feat), feat: heal ? 'Healing Hands' : 'Harming Hands', two: 8 * rank, note: heal ? 'healing (2 actions)' : 'to undead (2 actions)' };
 }
-function spellRow(s, { extra = '', cast = false, actions = '', rank = null, unleashed = false } = {}) {
+function spellRow(s, { extra = '', cast = false, actions = '', rank = null, unleashed = false, potency = false } = {}) {
   const r = s.rec;
   const sc = ch.spellcasting;
   // Cantrips and focus spells heighten to half your level; everything else is cast at the rank it's listed under.
@@ -1194,12 +1229,14 @@ function spellRow(s, { extra = '', cast = false, actions = '', rank = null, unle
   const fs = fontSpell(r, rk);
   const dmg = spellDamageOf(r, rk), def = spellDefense(r), reach = spellReach(r);
   // Unleash Psyche: damaging psychic spells get a status bonus of double the spell's rank to their initial damage.
-  const plus = unleashed && dmg ? 2 * rk : 0;
+  // Sorcerous Potency: a sorcerer's slot spells get their rank as a status bonus to their first damage or healing.
+  const pot = potency && dmg && !isCantrip(r) && !dmg.split(' + ').every((x) => /persistent/.test(x));
+  const plus = unleashed && dmg ? 2 * rk : pot ? rk : 0, plusFrom = pot ? 'Sorcerous Potency' : 'Unleash Psyche';
   // On narrow screens the columns are hidden and the line under the name shows range, area and defense instead.
   const wide = [r?.target && 'Targets ' + r.target, r?.duration].filter(Boolean);
-  const narrow = [dmg && dmg + (plus ? ` +${plus} (unleashed)` : ''), fs && `+${fs.two} ${fs.note}`, r?.range && 'Range ' + r.range, r?.area, r?.target && 'Targets ' + r.target, r?.save ? titleCase(r.save) : r?.vs ? 'vs ' + titleCase(r.vs) : '', r?.duration].filter(Boolean);
+  const narrow = [dmg && dmg + (plus ? ` +${plus}${pot ? '' : ' (unleashed)'}` : ''), fs && `+${fs.two} ${fs.note}`, r?.range && 'Range ' + r.range, r?.area, r?.target && 'Targets ' + r.target, r?.save ? titleCase(r.save) : r?.vs ? 'vs ' + titleCase(r.vs) : '', r?.duration].filter(Boolean);
   return `<div class="spell-line ${cast ? 'cast' : ''}"><span class="glyph">${actionGlyph(r)}</span><span class="sp-name"><span class="name" data-show="${esc(s.ref)}">${esc(r?.name || s.ref)}</span>${fs && fs.d10 ? ` <span class="badge accent" title="${fs.feat}: d10s instead of d8s">${fs.feat}</span>` : ''}${ch.mythic && hasTrait(r, 'mythic') ? ' ' + spendBtn(r.name) : ''}${extra}</span>
-    <span class="sp-col sp-dmg" title="${dmg ? `Damage when cast at rank ${rk}${plus ? `, +${plus} status from Unleash Psyche` : ''}` : ''}">${dmg ? esc(dmg) + (plus ? ` <span class="sp-plus">+${plus}</span>` : '') + (fs ? `<span class="sp-two">+${fs.two} ${fs.note}</span>` : '') : '<span class="faint">—</span>'}</span><span class="sp-col sp-def">${def ? esc(def) : '<span class="faint">—</span>'}</span><span class="sp-col sp-reach">${reach ? esc(reach) : '<span class="faint">—</span>'}</span><span class="sp-act">${actions}</span>
+    <span class="sp-col sp-dmg" title="${dmg ? `Damage when cast at rank ${rk}${plus ? `, +${plus} status from ${plusFrom}${pot ? ' (first damage or healing only, once per creature)' : ''}` : ''}` : ''}">${dmg ? esc(dmg) + (plus ? ` <span class="sp-plus">+${plus}</span>` : '') + (fs ? `<span class="sp-two">+${fs.two} ${fs.note}</span>` : '') : '<span class="faint">—</span>'}</span><span class="sp-col sp-def">${def ? esc(def) : '<span class="faint">—</span>'}</span><span class="sp-col sp-reach">${reach ? esc(reach) : '<span class="faint">—</span>'}</span><span class="sp-act">${actions}</span>
     ${wide.length ? `<div class="sub sub-wide">${esc(wide.join(' · '))}</div>` : ''}${narrow.length ? `<div class="sub sub-narrow">${esc(narrow.join(' · '))}</div>` : ''}</div>`;
 }
 /** Column labels for a card of spell rows. */
@@ -1322,6 +1359,30 @@ function overchargeWand(id) {
     toast(`${name} was destroyed`, 'ok', { action: 'Undo', onAction: () => { build.inventory.splice(Math.min(idx, build.inventory.length), 0, it); saveBuild(); change(); } });
   }));
 }
+/** Sorcerer: the blood magic you know, with its numbers at the rank of the spell you cast; the buttons put your half on you. */
+function bloodMagicHtml(e) {
+  const rank = Math.max(1, Math.min(state.bloodRank || e.maxRank, e.slots[10] ? 10 : e.maxRank)), list = bloodMagic(ch, rank);
+  if (!list.length) return '';
+  const max = e.slots[10] ? 10 : e.maxRank;
+  const btn = (o, on, text) => (readOnly ? `<span class="small">${esc(text)}</span>` : `<button type="button" class="btn small ${on ? 'primary' : ''}" aria-pressed="${on}" data-blood='${esc(JSON.stringify(o))}'>${esc(text)}</button>`);
+  const isOn = (m) => state.effects.some((x) => x.ref === m.effect && Object.entries(m.sel).every(([k, v]) => (x.sel || {})[k] === v));
+  return `<section class="blood"><div class="row between"><b>Blood magic</b><label class="small muted">Spell’s rank <select data-bloodrank ${readOnly ? 'disabled' : ''} aria-label="Rank of the spell you cast">${Array.from({ length: max }, (_, i) => `<option value="${i + 1}" ${rank === i + 1 ? 'selected' : ''}>${ordinal(i + 1)}</option>`).join('')}</select></label></div>
+    <p class="small muted">Pick one when you cast a gift with a spell slot, or a bloodline spell with a Focus Point. Most last 1 round: tap again to end it.</p>
+    ${list.map((b) => `<div class="blood-row"><div><span class="name" data-show="${esc(b.ref)}">${esc(b.name)}</span> <span class="small muted">${esc(b.from)}</span></div>
+      <div class="blood-acts">${b.me.map((m) => btn({ effect: m.effect, sel: m.sel }, isOn(m), m.text)).join('')}${b.cond ? btn({ cond: b.cond }, state.conditions.some((c) => c.slug === b.cond), b.condText) : ''}${b.temp ? btn({ temp: b.temp }, false, `${b.temp} temporary HP`) + `<span class="small muted">${esc(b.tempNote)}</span>` : ''}</div>
+      ${b.foe ? `<div class="small">${b.me.length || b.cond || b.temp ? '<span class="muted">or</span> ' : ''}${esc(b.foe)}</div>` : ''}</div>`).join('')}</section>`;
+}
+/** Arcane and Occult Evolution: today's signature spell, or a spell you have only for today (Rest clears them). */
+function evolutionHtml(e) {
+  const d = e.daily;
+  if (!d) return '';
+  const own = Object.entries(e.repertoire).filter(([r]) => r > 0 && r <= 9).flatMap(([r, l]) => l.filter((x) => !x.today).map((x) => ({ ...x, r: Number(r) })));
+  const spell = d.spell && `<span class="name" data-show="${esc(d.spell.ref)}">${esc(d.spell.rec.name)}</span> ${readOnly ? ordinal(d.spell.rank) + ' rank' : `<select data-dayrank aria-label="Rank to learn it at">${Array.from({ length: e.maxRank - d.spell.rec.rank + 1 }, (_, i) => d.spell.rec.rank + i).map((r) => `<option value="${r}" ${r === d.spell.rank ? 'selected' : ''}>${ordinal(r)} rank</option>`).join('')}</select> <button type="button" class="btn small" data-dayclear>Clear</button>`}`;
+  const row = (name, body) => `<div class="blood-row"><b>${name}</b> <span class="small muted">today</span><div class="blood-acts">${body}</div></div>`;
+  if (readOnly && !d.spell && !d.sig) return '';
+  return `<section class="blood">${d.arcane ? row('Arcane Evolution', spell || (readOnly ? esc(db.get(d.sig)?.name || '') + ' (signature)' : `<select data-daysig aria-label="Today’s signature spell"><option value="">Signature spell for today…</option>${own.filter((x) => !(e.signature || []).includes(x.ref) || x.ref === d.sig).map((x) => `<option value="${esc(x.ref)}" ${x.ref === d.sig ? 'selected' : ''}>${esc(x.rec.name)} (${ordinal(x.r)})</option>`).join('')}</select> <button type="button" class="btn small" data-daypick="arcane" title="One you added with Learn a Spell but don’t have in your repertoire">or a learned spell</button>`)) : ''}
+    ${d.occult ? row('Occult Evolution', spell || (readOnly ? '' : '<button type="button" class="btn small primary" data-daypick="occult">Choose a mental occult spell</button> <span class="small muted">once a day, 1 minute</span>')) : ''}</section>`;
+}
 let spellTab = (() => { try { return sessionStorage.getItem('pf2e.spellTab') || ''; } catch (e) { return ''; } })();
 TAB_RENDER.spells = (el) => {
   const sc = ch.spellcasting;
@@ -1333,6 +1394,8 @@ TAB_RENDER.spells = (el) => {
       const ul = !!(e.psiCantrips && state.unleashed); // damage columns include Unleash Psyche's bonus
       if (e.note) html += `<p class="small muted">${esc(e.note)}</p>`;
       if (e.psiCantrips && state.unleashed) html += `<p class="notice small"><b>Psyche unleashed.</b> Damaging spells you cast with your psychic spellcasting get a status bonus to their initial damage of double the spell’s rank, included in the Damage column below. Each creature takes it only once per spell.</p>`;
+      const sorc = e.classSlug === 'sorcerer', gifts = sorc ? giftRefs(ch) : null;
+      if (sorc) html += bloodMagicHtml(e) + evolutionHtml(e);
       html += spellHead();
       if (e.type === 'prepared') {
         const prep = state.prep[e.id] || {};
@@ -1367,10 +1430,11 @@ TAB_RENDER.spells = (el) => {
           if (!n && !list.length && rank !== 0) continue;
           const u = used[rank] || 0;
           html += `<div class="rank-block"><div class="rank-head"><span class="rk">${rank === 0 ? 'Cantrips' : ordinal(rank)}</span>
-            ${rank === 0 ? `<span class="small muted">heightened to ${sc.cantripRank}</span>` : `<span class="slot-pips" aria-label="${n - u} of ${n} slots left">${Array.from({ length: n }, (_, i) => `<button type="button" class="${i < u ? 'used' : ''}" data-slot='${esc(JSON.stringify({ e: e.id, r: rank, i }))}' aria-label="Slot ${i + 1}${i < u ? ' (used)' : ''}" ${readOnly ? 'disabled' : ''}></button>`).join('')}</span><span class="small muted">${n - u}/${n}</span>${(e.bonusSlots || []).filter((x) => x.rank === rank).map((x) => { const bu = used[x.key] || 0; return `<span class="slot-pips bonus-pips" title="${esc(x.label)}">${Array.from({ length: x.count }, (_, i) => `<button type="button" class="${i < bu ? 'used' : ''}" data-slot='${esc(JSON.stringify({ e: e.id, r: x.key, i }))}' aria-label="${esc(x.label)}${i < bu ? ' (used)' : ''}" ${readOnly ? 'disabled' : ''}></button>`).join('')}</span><span class="small muted" title="${esc(x.label)}">+1 mind</span>`; }).join('')}`}</div>
-            ${list.map((s) => spellRow(s, { rank: rank === 0 ? sc.cantripRank : rank, unleashed: ul, extra: (s.granted ? ' <span class="badge">granted</span>' : '') + ((e.signature || []).includes(s.ref) ? ' <span class="badge accent">signature</span>' : '') })).join('') || (rank > 0 ? '<p class="small muted" style="padding-left:74px;margin:2px 0">No spells of this rank in your repertoire — signature spells and heightening still use these slots.</p>' : '<p class="small muted" style="padding-left:74px;margin:2px 0">None.</p>')}</div>`;
+            ${rank === 0 ? `<span class="small muted">heightened to ${sc.cantripRank}</span>` : `<span class="slot-pips" aria-label="${n - u} of ${n} slots left">${Array.from({ length: n }, (_, i) => `<button type="button" class="${i < u ? 'used' : ''}" data-slot='${esc(JSON.stringify({ e: e.id, r: rank, i }))}' aria-label="Slot ${i + 1}${i < u ? ' (used)' : ''}" ${readOnly ? 'disabled' : ''}></button>`).join('')}</span><span class="small muted">${n - u}/${n}</span>${(e.bonusSlots || []).filter((x) => x.rank === rank).map((x) => { const bu = used[x.key] || 0; return `<span class="slot-pips bonus-pips" title="${esc(x.label)}">${Array.from({ length: x.count }, (_, i) => `<button type="button" class="${i < bu ? 'used' : ''}" data-slot='${esc(JSON.stringify({ e: e.id, r: x.key, i }))}' aria-label="${esc(x.label)}${i < bu ? ' (used)' : ''}" ${readOnly ? 'disabled' : ''}></button>`).join('')}</span><span class="small muted" title="${esc(x.label)}">+1 ${esc(x.short || 'mind')}</span>`; }).join('')}`}</div>
+            ${list.map((s) => spellRow(s, { rank: rank === 0 ? sc.cantripRank : rank, unleashed: ul, potency: sorc && rank > 0, extra: (s.today ? ' <span class="badge accent">today</span>' : sorc && rank > 0 && gifts.has(s.ref) ? ' <span class="badge" title="One of your sorcerous gifts: casting it with a slot sets off your blood magic">gift · blood magic</span>' : s.granted ? ' <span class="badge">granted</span>' : '') + ((e.signature || []).includes(s.ref) ? ' <span class="badge accent">signature</span>' : '') })).join('') || (rank > 0 ? '<p class="small muted" style="padding-left:74px;margin:2px 0">No spells of this rank in your repertoire — signature spells and heightening still use these slots.</p>' : '<p class="small muted" style="padding-left:74px;margin:2px 0">None.</p>')}${(e.bonusSlots || []).filter((x) => x.rank === rank && x.spells).map((x) => x.spells.filter((r) => !list.some((s) => s.ref === r)).map((r) => ({ ref: r, rec: db.get(r) })).filter((s) => s.rec).map((s) => spellRow(s, { rank, potency: sorc, extra: ` <span class="badge" title="${esc(x.label)}">+1 ${esc(x.short)} slot only</span>` })).join('')).join('')}</div>`;
         }
-        if (e.bonusSlots?.length) html += `<p class="small muted">The pips marked “+1 mind” are Conscious Spell Specialization’s slots: use them only for spells your conscious mind grants.</p>`;
+        if (e.bonusSlots?.some((x) => !x.short)) html += `<p class="small muted">The pips marked “+1 mind” are Conscious Spell Specialization’s slots: use them only for spells your conscious mind grants.</p>`;
+        for (const x of (e.bonusSlots || []).filter((b) => b.short)) html += `<p class="small muted">“+1 ${esc(x.short)}” is ${esc(x.label)}.</p>`;
         const sigs = (e.signature || []).map((r) => db.get(r)).filter(Boolean);
         if (sigs.length) html += `<p class="small muted">Signature spells: ${sigs.map((s) => esc(s.name)).join(', ')} — cast them with any slot of their rank or higher.</p>`;
       }
@@ -1463,6 +1527,25 @@ TAB_RENDER.spells = (el) => {
   }));
   $$('[data-prep]', el).forEach((b) => (b.onclick = () => openPrepPicker(JSON.parse(b.dataset.prep))));
   $$('[data-focuscast]', el).forEach((b) => (b.onclick = () => { if (state.focus > 0) { state.focus--; change(); } }));
+  $$('[data-bloodrank]', el).forEach((s) => (s.onchange = () => { state.bloodRank = Number(s.value); change(); }));
+  $$('[data-blood]', el).forEach((b) => (b.onclick = async () => {
+    const o = JSON.parse(b.dataset.blood);
+    if (o.cond) { if (state.conditions.some((c) => c.slug === o.cond)) state.conditions = state.conditions.filter((c) => c.slug !== o.cond); else state.conditions.push({ slug: o.cond, value: 1 }); change(); return; }
+    if (o.temp) { const had = state.temp; setTemp(o.temp); toast(state.temp > had ? `${o.temp} temporary HP` : `You already have ${had} temporary HP: they don\u2019t add up.`); return; }
+    const on = b.getAttribute('aria-pressed') === 'true';
+    await db.load(['spell-effects', 'feat-effects', 'equipment-effects']);
+    state.effects = state.effects.filter((e) => e.ref !== o.effect);
+    if (!on) state.effects.push({ ref: o.effect, sel: o.sel });
+    change();
+  }));
+  $$('[data-daysig]', el).forEach((s) => (s.onchange = () => { if (s.value) state.daySig = s.value; else delete state.daySig; delete state.daySpell; change(); }));
+  $$('[data-dayrank]', el).forEach((s) => (s.onchange = () => { state.daySpell = { ...state.daySpell, rank: Number(s.value) }; change(); }));
+  $$('[data-dayclear]', el).forEach((b) => (b.onclick = () => { delete state.daySpell; delete state.daySig; change(); }));
+  $$('[data-daypick]', el).forEach((b) => (b.onclick = () => {
+    const e = sc.entries.find((x) => x.id === 'class'), have = new Set(Object.values(e.repertoire).flat().map((x) => x.ref)), occ = b.dataset.daypick === 'occult';
+    openSpellPicker(db, { title: occ ? 'Occult Evolution: a mental occult spell for today' : 'Arcane Evolution: an arcane spell for today', rank: e.maxRank, exactRank: false, showRare: build.options.showRare !== false, exclude: [...have], verb: 'Choose',
+      trad: occ ? 'occult' : 'arcane', test: occ ? (s) => (s.traits || []).includes('mental') : null }, (s) => { state.daySpell = { ref: '@spells/' + s.slug, rank: Math.max(s.rank, 1) }; delete state.daySig; change(); });
+  }));
   $$('[data-unleash]', el).forEach((b) => (b.onclick = toggleUnleash));
   $$('[data-innate]', el).forEach((b) => (b.onclick = () => { const r = b.dataset.innate; if (state.innateUsed[r]) delete state.innateUsed[r]; else state.innateUsed[r] = 1; change(); }));
   const st = state.staff;
@@ -2294,11 +2377,22 @@ TAB_RENDER.crafting = (el) => {
 // ------------------------------------------------------------------ alchemy
 // Left: versatile vials and formulas (Quick Alchemy spends a vial). Right: Advanced Alchemy slots, picked at daily preparations.
 const ALCH_FILTER = ['item:trait:alchemical', 'item:trait:consumable'];
-const alchPool = (filter) => db.list('equipment').filter((r) => r.level <= ch.level && r.type !== 'treasure' && test(filter || ALCH_FILTER, itemOptions(r, 'equipment')));
-const knownFamilies = () => new Set((build.formulas || []).map((r) => db.get(r)).filter(Boolean).map((r) => formulaFamily(r.name)));
-const ALCH_KINDS = [['bomb', 'Bombs'], ['elixir', 'Elixirs'], ['mutagen', 'Mutagens'], ['poison', 'Poisons']];
-const alchKind = (r) => (ALCH_KINDS.find(([t]) => (r.traits || []).includes(t)) || [null, 'Other'])[1];
-const alchChips = () => [{ id: 'all', label: 'All' }, ...ALCH_KINDS.map(([t, label]) => ({ id: t, label, test: (it) => (it.rec.traits || []).includes(t) })), { id: 'other', label: 'Other', test: (it) => alchKind(it.rec) === 'Other' }];
+// Rounds for black powder guns are one item per gun: only the ones for guns you carry are listed.
+const myRounds = (r) => !/^rounds-/.test(r.slug) || ch.inventory.some((it) => it.rec && 'rounds-' + (it.rec.base || it.rec.slug) === r.slug);
+const alchPool = (filter) => db.list('equipment').filter((r) => r.level <= ch.level && r.type !== 'treasure' && myRounds(r) && test(filter || ALCH_FILTER, itemOptions(r, 'equipment')));
+/** What a formula book can hold: everything alchemical with Alchemical Crafting, else only what Quick Alchemy can make. */
+const formulaPool = (quick) => (ch.ownedSlugs.has('alchemical-crafting') || !quick ? alchPool(quick ? [{ or: [{ and: ALCH_FILTER }, { and: quick.filter }] }] : null) : alchPool(quick.filter));
+const bookFamilies = () => new Set((build.formulas || []).map((r) => db.get(r)).filter(Boolean).map((r) => formulaFamily(r.name)));
+/** The formulas you know: your book, and the black powder (doses and rounds) that Munitions Crafter gives. */
+const knownFamilies = () => {
+  const s = bookFamilies();
+  if (ch.ownedSlugs.has('munitions-crafter')) for (const r of db.list('equipment')) if (r.slug === 'black-powder-dose' || (/^rounds-/.test(r.slug) && myRounds(r))) s.add(formulaFamily(r.name));
+  return s;
+};
+const ALCH_KINDS = [['bomb', 'Bombs'], ['ammo', 'Ammunition'], ['elixir', 'Elixirs'], ['mutagen', 'Mutagens'], ['poison', 'Poisons']];
+const isKind = (r, t) => (t === 'ammo' ? r.type === 'ammo' || r.slug === 'black-powder-dose' : r.type !== 'ammo' && (r.traits || []).includes(t));
+const alchKind = (r) => (ALCH_KINDS.find(([t]) => isKind(r, t)) || [null, 'Other'])[1];
+const alchChips = () => [{ id: 'all', label: 'All' }, ...ALCH_KINDS.map(([t, label]) => ({ id: t, label, test: (it) => isKind(it.rec, t) })), { id: 'other', label: 'Other', test: (it) => alchKind(it.rec) === 'Other' }];
 
 /** Mutagenist: using a mutagen gives Int + half your level temporary HP. Returns true when it did. */
 // Using a consumable: its effect goes on (an effect it already gave is refreshed; a mutagen replaces the one you're under,
@@ -2371,6 +2465,9 @@ function alchemyLines(vialStrike) {
   if (alchDC) other.push(`<b>${has('powerful-alchemy') ? 'Powerful Alchemy' : 'Alchemical Power'}:</b> infused items you make that allow a saving throw can use your class DC <b>${alchDC.total}</b>.`);
   if (has('abundant-vials')) other.push('<b>Abundant Vials:</b> you’re quickened; the extra action can only be Quick Alchemy to make one quick vial.');
   if (has('extend-elixir')) other.push(`<b>Extend Elixir:</b> your infused elixirs of 1 minute or more last twice as long on you${has('eternal-elixir') ? `; Eternal Elixir makes one of level ${Math.floor(L / 2)} or lower last indefinitely` : ''}.`);
+  if (has('munitions-crafter')) other.push('<b>Munitions Crafter:</b> bombs, alchemical ammunition and black powder only. Ammunition and black powder doses come 4 to a slot. The feat gives four 1st-level ammunition or bomb formulas, on top of black powder and the four from Alchemical Crafting.');
+  if (has('munitions-machinist')) other.push('<b>Munitions Machinist:</b> Quick Alchemy makes only bombs and alchemical ammunition; making ammunition also counts as 1 action toward activating it.');
+  if (has('precious-munitions')) other.push(`<b>Precious Munitions:</b> instead of an item, one slot can be one piece of ${L >= 15 ? 'high' : 'standard'}-grade adamantine, cold iron or silver ammunition (leave that slot empty and keep track of it yourself).`);
   const quickN = has('alchemical-alacrity') ? 3 : has('double-brew') ? 2 : 1;
   const additives = ch.items.filter((i) => i.pack === 'feats' && (i.rec.traits || []).some((t) => /^additive/.test(t))).map((i) => i.rec)
     .filter((r, i, a) => a.findIndex((x) => x.slug === r.slug) === i).sort((a, b) => a.name.localeCompare(b.name));
@@ -2379,11 +2476,12 @@ function alchemyLines(vialStrike) {
 TAB_RENDER.alchemy = (el) => {
   const info = alchemyInfo(ch, state);
   const v = info.vials;
-  const fams = knownFamilies();
+  const fams = knownFamilies(), booked = bookFamilies();
   const best = new Map();
-  for (const r of alchPool(info.quick?.filter)) { const f = formulaFamily(r.name); if (!fams.has(f)) continue; const b = best.get(f); if (!b || r.level > b.level) best.set(f, r); }
+  for (const r of formulaPool(info.quick)) { const f = formulaFamily(r.name); if (!fams.has(f)) continue; const b = best.get(f); if (!b || r.level > b.level) best.set(f, r); }
   const rows = [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
   const canQuick = !!(info.quick && v && !readOnly);
+  const quickOk = (r) => canQuick && test(info.quick.filter, itemOptions(r, 'equipment'));
   const vialStrike = ch.strikes.find((x) => x.rec.slug === 'versatile-vial');
   const gather = ch.ownedSlugs.has('alchemical-expertise') ? 3 : 2; // Alchemical Expertise: three vials per 10 minutes
   const lines = alchemyLines(vialStrike);
@@ -2404,7 +2502,7 @@ TAB_RENDER.alchemy = (el) => {
         <div class="row between"><h3 class="sub-head">Formulas <span class="muted">${rows.length}</span></h3>${readOnly ? '' : '<button type="button" class="btn small" data-addformula>+ Add formula</button>'}</div>
         ${canQuick ? `<p class="small muted alch-note">Quick Alchemy: spend a vial to make one now; it lasts until the start of your next turn${ch.ownedSlugs.has('enduring-alchemy') ? ' (tools and elixirs: the end of your next turn, Enduring Alchemy)' : ''}.${lines.quickN > 1 ? ` You can make up to ${lines.quickN} at once (one vial each).` : ''}</p>` : ''}
         ${rows.length > 6 ? '<input type="search" class="alch-search" placeholder="Search formulas…" aria-label="Search formulas">' : ''}
-        <div class="alch-list">${rows.map((r) => `<div class="alch-row" data-n="${esc(r.name.toLowerCase())}"><button type="button" class="alch-name" data-show="${esc(refOf(r))}">${esc(r.name)}</button><span class="muted small">Lv ${r.level}</span>${canQuick ? `<button type="button" class="btn small" data-quick="${esc(refOf(r))}" ${v.left ? '' : 'disabled'}>Quick</button>` : ''}${readOnly ? '' : `<button type="button" class="icon-btn alch-rm" data-rmfam="${esc(formulaFamily(r.name))}" aria-label="Remove ${esc(formulaFamily(r.name))} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('')
+        <div class="alch-list">${rows.map((r) => `<div class="alch-row" data-n="${esc(r.name.toLowerCase())}"><button type="button" class="alch-name" data-show="${esc(refOf(r))}">${esc(r.name)}</button><span class="muted small">Lv ${r.level}</span>${quickOk(r) ? `<button type="button" class="btn small" data-quick="${esc(refOf(r))}" ${v.left ? '' : 'disabled'}>Quick</button>` : ''}${readOnly || !booked.has(formulaFamily(r.name)) ? '' : `<button type="button" class="icon-btn alch-rm" data-rmfam="${esc(formulaFamily(r.name))}" aria-label="Remove ${esc(formulaFamily(r.name))} from your formula book" title="Remove from your formula book">✕</button>`}</div>`).join('')
           || `<p class="muted small">No alchemical formulas yet.${readOnly ? '' : ' Add the ones in your formula book; one formula covers every level of an item.'}</p>`}</div>
       </div>
     </section>
@@ -2413,7 +2511,7 @@ TAB_RENDER.alchemy = (el) => {
         <div class="row between"><h3 class="sub-head">${esc(p.label)}</h3><span class="small"><b>${p.left}</b> of ${p.max} left</span></div>
         <p class="small muted alch-note">Up to ${p.max} items from your formulas, made each morning. Rest makes the same picks ready again.</p>
         <div class="pslots">${p.slots.map((x, i) => { const r = x && db.get(x.ref); return r
-          ? `<div class="pslot ${x.used ? 'used' : ''}"><button type="button" class="alch-name" data-show="${esc(x.ref)}">${esc(r.name)}</button><span class="muted small">Lv ${r.level}</span>${readOnly ? '' : `<button type="button" class="btn small ${x.used ? '' : 'primary'}" data-puse="${i}" data-ps="${esc(p.slug)}">${x.used ? 'Undo' : 'Use'}</button><button type="button" class="icon-btn" data-pedit="${i}" data-ps="${esc(p.slug)}" aria-label="Change ${esc(r.name)}">✎</button>`}</div>`
+          ? `<div class="pslot ${slotLeft(x) ? '' : 'used'}"><button type="button" class="alch-name" data-show="${esc(x.ref)}">${esc(r.name)}</button><span class="muted small">${x.n > 1 ? `<b>${slotLeft(x)}</b>/${x.n}` : `Lv ${r.level}`}</span>${readOnly ? '' : `${x.n > 1 && x.used && slotLeft(x) ? `<button type="button" class="icon-btn" data-pback="${i}" data-ps="${esc(p.slug)}" aria-label="Put one ${esc(r.name)} back" title="Put one back">↺</button>` : ''}<button type="button" class="btn small ${slotLeft(x) ? 'primary' : ''}" data-puse="${i}" data-ps="${esc(p.slug)}">${!slotLeft(x) ? 'Undo' : x.n > 1 ? 'Use 1' : 'Use'}</button><button type="button" class="icon-btn" data-pedit="${i}" data-ps="${esc(p.slug)}" aria-label="Change ${esc(r.name)}">✎</button>`}</div>`
           : `<button type="button" class="pslot empty" data-pfill="${i}" data-ps="${esc(p.slug)}" ${readOnly ? 'disabled' : ''}>+ Choose an item</button>`; }).join('')}</div>
         ${readOnly ? '' : `<div class="row alch-btns">${p.filled < p.max ? `<button type="button" class="btn primary" data-pfill="-1" data-ps="${esc(p.slug)}">Fill ${p.max - p.filled} empty slot${p.max - p.filled > 1 ? 's' : ''}</button>` : ''}${p.filled ? `<button type="button" class="btn ghost small" data-pclear="${esc(p.slug)}">Clear all</button>` : ''}</div>`}
       </div>`).join('') || `<div class="alch-card"><h3 class="sub-head">Daily preparations</h3><p class="muted small">Advanced Alchemy comes with the alchemist class, or the Advanced Alchemy archetype feat. Until then, make items with Quick Alchemy.</p></div>`}
@@ -2428,7 +2526,8 @@ TAB_RENDER.alchemy = (el) => {
   const search = $('.alch-search', el);
   if (search) search.oninput = () => { const q = search.value.trim().toLowerCase(); $$('.alch-row', el).forEach((r) => (r.hidden = !!q && !r.dataset.n.includes(q))); };
   const slotsOf = (slug) => { const p = info.preps.find((x) => x.slug === slug); const arr = (al.prep[slug] = Array.isArray(al.prep[slug]) ? al.prep[slug] : []); arr.length = Math.max(arr.length, p.max); return { p, arr }; };
-  $$('[data-puse]', el).forEach((b) => (b.onclick = () => { const { arr } = slotsOf(b.dataset.ps); const x = arr[Number(b.dataset.puse)]; if (x) { x.used = !x.used; change(); } }));
+  $$('[data-puse]', el).forEach((b) => (b.onclick = () => { const { arr } = slotsOf(b.dataset.ps); const x = arr[Number(b.dataset.puse)]; if (!x) return; if (x.n > 1) x.used = slotLeft(x) ? x.n - slotLeft(x) + 1 : x.n - 1; else x.used = !x.used; change(); }));
+  $$('[data-pback]', el).forEach((b) => (b.onclick = () => { const { arr } = slotsOf(b.dataset.ps); const x = arr[Number(b.dataset.pback)]; if (x) { x.used = Math.max(0, x.n - slotLeft(x) - 1); change(); } }));
   $$('[data-pedit]', el).forEach((b) => (b.onclick = () => pickAlchemy(b.dataset.ps, Number(b.dataset.pedit), false)));
   $$('[data-pfill]', el).forEach((b) => (b.onclick = () => pickAlchemy(b.dataset.ps, Number(b.dataset.pfill), true)));
   $$('[data-pclear]', el).forEach((b) => (b.onclick = async () => { if (!(await confirmBox('Empty every slot?'))) return; al.prep[b.dataset.ps] = []; change(); }));
@@ -2469,7 +2568,8 @@ function pickAlchemy(slug, start, fill) {
   openDrawer({
     title: p.label, subtitle: sub(), items, chips: alchChips(), instant: true, db, placeholder: 'Search items…', selected: fill ? null : arr[at]?.ref,
     onPick: (it) => {
-      arr[at] = { ref: it.key, used: false };
+      const n = (p.batch || []).filter((b) => test(b.filter, itemOptions(it.rec, 'equipment'))).reduce((a, b) => Math.max(a, b.n), 1);
+      arr[at] = { ref: it.key, used: false, ...(n > 1 ? { n } : {}) };
       if (!fams.has(formulaFamily(it.name))) { build.formulas = [...(build.formulas || []), it.key]; fams.add(formulaFamily(it.name)); saveBuild(); }
       change();
       if (!fill) return true;
@@ -2485,7 +2585,7 @@ function pickAlchemy(slug, start, fill) {
 function addFormula() {
   const fams = knownFamilies();
   const seen = new Map();
-  for (const r of alchPool(alchemyInfo(ch, state).quick?.filter)) {
+  for (const r of formulaPool(alchemyInfo(ch, state).quick)) {
     const f = formulaFamily(r.name); if (fams.has(f)) continue;
     const b = seen.get(f); if (!b || r.level < b.level) seen.set(f, r);
   }
@@ -2681,6 +2781,8 @@ function wire() {
     if (state.raging) { const t = ch.level + ch.attrs.con; state.temp = Math.max(state.temp, t); toast(`Raging: +${t} temporary HP`); }
     change();
   };
+  $$('[data-curse]', main).forEach((b) => (b.onclick = () => { if (readOnly) return; const i = Number(b.dataset.curse); setCurse(ch.curse.value >= i ? i - 1 : i); change(); }));
+  const rfb = $('#refocusBtn'); if (rfb) rfb.onclick = refocus;
   const odb = $('#overdriveBtn');
   if (odb) { if (readOnly) odb.disabled = true; else odb.onclick = openOverdrive; }
   const unl = $('#unleashBtn');
@@ -2693,7 +2795,7 @@ function wire() {
   if (pBtn) pBtn.onclick = () => (portraitSrc(build.portrait) ? portraitModal() : choosePortrait());
   const gb = $('#guideBtn'); if (gb) gb.onclick = () => openClassGuide(db, ch.class.slug, ch.ownedSlugs);
   $('#restBtn').onclick = () => {
-    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.vitality = null; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false;
+    state.hp = ch.hp.max; state.temp = 0; state.focus = ch.spellcasting.focus.max || ch.focusMax; state.used = {}; state.vitality = null; state.innateUsed = {}; state.dailyUsed = {}; state.wandUsed = {}; state.wandOver = {}; state.raging = false; delete state.daySpell; delete state.daySig;
   const shortGone = state.effects.filter((e) => shortEffect(db.get(e.ref))).length; state.effects = state.effects.filter((e) => !shortEffect(db.get(e.ref))); state.unleashed = false; state.shieldRaised = false;
     if (state.shieldHp) delete state.shieldHp['kinetic:solar-shield']; // whole again; steel and wood wait for Repair
     // Daily preparations: the staff in hand (or the one carried) is prepared with fresh charges.
@@ -2705,7 +2807,7 @@ function wire() {
     state.alchemy.vialsUsed = 0;
     for (const arr of Object.values(state.alchemy.prep)) for (const x of Array.isArray(arr) ? arr : []) if (x) x.used = false;
     state.dying = 0; state.wounded = 0;
-    state.conditions = state.conditions.filter((c) => !['frightened', 'off-guard', 'sickened', 'stunned', 'slowed', 'quickened', 'fatigued'].includes(c.slug));
+    state.conditions = state.conditions.filter((c) => !['frightened', 'off-guard', 'sickened', 'stunned', 'slowed', 'quickened', 'fatigued', 'cursebound'].includes(c.slug));
     for (const slug of ['drained', 'doomed']) { const d = state.conditions.find((c) => c.slug === slug); if (d) { d.value -= 1; if (d.value <= 0) state.conditions = state.conditions.filter((c) => c !== d); } }
     delete state.mythicDaily; // the Calling's critical success counts again; Mythic Points themselves come back with a new session
     toast((hasAlchemy(ch) ? 'Rested: HP, vials and focus restored. Your alchemy picks are ready again; change them on the Alchemy tab.' : 'Rested: HP, slots and focus restored. Prepared spells stay — change them on the Spells tab.')

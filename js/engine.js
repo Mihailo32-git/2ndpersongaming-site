@@ -645,7 +645,10 @@ export class Engine {
       if (sub.keyOptions?.length) ch.keyOptions = sub.keyOptions;
     }
     const prevLvl = ch._lvl; ch._lvl = inst.lvl;
-    for (const r of rec.rules || []) this._rule(ch, r, inst, depth);
+    // Crossblooded Evolution's second bloodline gives its blood magic only: no skills, and not its tradition.
+    const rules = sourceName === 'Crossblooded Evolution' && pack === 'classfeatures'
+      ? (rec.rules || []).filter((r) => !JSON.stringify(r.predicate || '').includes('granter:slug:crossblooded-evolution')) : rec.rules || [];
+    for (const r of rules) this._rule(ch, r, inst, depth);
     ch._lvl = prevLvl;
     return inst;
   }
@@ -711,7 +714,9 @@ export class Engine {
     const build = ch.build;
     if (r.key === 'ChoiceSet') {
       if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) return;
-      const flag = r.flag || camelCase(inst.rec.slug);
+      // Two unnamed choices on one feature are two questions: the second one is kept under its own name.
+      const nth = r.flag ? 0 : (inst.rec.rules || []).filter((x) => x.key === 'ChoiceSet' && !x.flag).indexOf(r);
+      const flag = (r.flag || camelCase(inst.rec.slug)) + (nth > 0 ? nth + 1 : '');
       const isEffect = inst.key.startsWith('effect:');
       // An effect from an item you used offers the choice for that item ("parent:origin:item:slug:bravos-brew-greater").
       const origin = isEffect ? ch.effectOrigin?.[inst.key] : null;
@@ -736,6 +741,8 @@ export class Engine {
       // The junction expands the element picked just above it, so that isn't asked twice.
       if (inst.rec.slug === 'gate-junction' && flag === 'element') { if (opts.some((x) => x.value === inst.preset?.element)) inst.sel.element = inst.preset.element; return; }
       let saved = isEffect ? ch.effectSel?.[inst.key]?.[flag] : build.choices?.[inst.key]?.[flag];
+      // Saved before the second choice had its own name: an answer that only fits this one still counts.
+      if (saved === undefined && nth > 0) { const base = flag.slice(0, -1), old = isEffect ? ch.effectSel?.[inst.key]?.[base] : build.choices?.[inst.key]?.[base]; if (old !== undefined && inst.sel[base] === undefined && opts.some((x) => sameValue(x.value, old))) saved = old; }
       // The feature that grants it already made the choice (From the Shadows: Assurance in Stealth).
       if (saved === undefined && inst.preset && inst.preset[flag] !== undefined && opts.some((x) => sameValue(x.value, inst.preset[flag]))) saved = inst.preset[flag];
       // Only one option fits this character (Sprite's Spark follows your heritage): it's chosen for you.
@@ -785,7 +792,8 @@ export class Engine {
       return;
     }
     if (r.key === 'ActorTraits') {
-      for (const t of r.add || []) { ch.traits.add(t); ch.options.add('self:trait:' + t); }
+      if (r.predicate && !test(this._subst(r.predicate, ch, inst), ch.options)) return;
+      for (const t of this._subst(r.add || [], ch, inst)) if (!t.includes('{')) { ch.traits.add(t); ch.options.add('self:trait:' + t); }
       return;
     }
     // A list of options for someone's choice ("flags.system.kineticist.elements": every gate adds its element).
@@ -834,6 +842,11 @@ export class Engine {
           return { value: x.value, label: x.label && !/^PF2E\.|\{/.test(x.label) ? x.label : rec?.name || titleCase(refParts(String(x.value))?.[1] || String(x.value)), available: !x.predicate || test(x.predicate, ch.options) };
         }) : null;
       }
+      if (c === 'mystery.deities') { // Divine Access
+        const doms = new Set(ch.items.find((i) => i.rec.relDomains)?.rec.relDomains || []);
+        return db.list('deities').filter((d) => d.spells && Object.keys(d.spells).length && (d.domains || []).some((x) => doms.has(x)))
+          .map((d) => ({ value: '@deities/' + d.slug, label: d.name, rarity: d.rarity, available: true })).sort((a, b) => a.label.localeCompare(b.label));
+      }
       if (c === 'system.details.deities.domains') {
         if (r.flag === 'mysteryDomain') return (ch.items.find((i) => i.rec.relDomains)?.rec.relDomains || []).map((d) => ({ value: d, label: db.get('@domains/' + d)?.name || titleCase(d), available: true }));
         if (!ch.deity) return [];
@@ -846,6 +859,7 @@ export class Engine {
       if (c.config === 'skills') {
         return Object.keys(ch.skillTable).map((s) => ({ value: s, label: titleCase(s), available: true }));
       }
+      if (c.config === 'creatureTraits') return ['aberration', 'angel', 'celestial', 'daemon', 'demon', 'devil', 'dragon', 'elemental', 'air', 'earth', 'fire', 'metal', 'water', 'wood', 'fey', 'fiend', 'genie', 'ghost', 'hag', 'humanoid', 'monitor', 'nymph', 'phoenix', 'psychopomp', 'shadow', 'spirit', 'undead', 'vampire', 'velstrac'].map((t) => ({ value: t, label: titleCase(t), available: true }));
       if (c.config === 'weaponGroups') return WEAPON_GROUPS.map((g) => ({ value: g, label: titleCase(g), available: true }));
       // "Select a weapon" (War Blood Mutagen): one of the character's own weapons, by its id in the inventory. Effects only.
       if (c.ownedItems) {
@@ -1395,11 +1409,17 @@ export class Engine {
     // Conditions the ones on the sheet bring with them (paralyzed → off-guard; dying → unconscious → blinded, off-guard,
     // prone…), shown on the sheet under the player's own and counted in the numbers.
     const condAll = this._expandConditions([...(state.conditions || []), ...(state.dying ? [{ slug: 'dying', value: state.dying }] : [])]);
+    // An oracular curse brings conditions of its own while you're cursebound: Clumsy as high as the curse, persistent fire…
+    for (const b of this._cursedWith(ch, condAll, state)) {
+      const had = b.slug !== 'persistent-damage' && condAll.find((c) => c.slug === b.slug);
+      if (had) had.value = Math.max(Number(had.value) || 1, b.value); else condAll.push(b);
+    }
     ch.impliedConditions = condAll.filter((c) => c.via);
     ch.condAll = condAll;
     // Options from live state (conditions, toggles) so situational modifiers can apply on the sheet.
     ch.stateOptions = [];
-    for (const c of condAll) ch.stateOptions.push('self:condition:' + c.slug);
+    for (const c of condAll) ch.stateOptions.push('self:condition:' + c.slug, `self:condition:${c.slug}:${Number(c.value) || 1}`);
+    ch.curse = this._curse(ch, condAll);
     // Inventory
     // Starfinder gear at a grade: its tracking, extra dice, armor bonus or resilient bonus go in the rune fields.
     const inv = (ch.build.inventory || []).map((it) => { const rec = db.get(it.ref); return { ...it, rec, ...(isGraded(rec) ? gradeStats(it, rec) : null) }; }).filter((x) => x.rec);
@@ -1528,6 +1548,7 @@ export class Engine {
           if (ws.length) sw('offensive-boost-weapon', 'Boosted weapon', 'Offensive Boost: one melee weapon you choose during daily preparations, besides your unarmed attacks', ws.map((x) => ({ value: x.id, label: x.name || x.rec.name })));
         }
       }
+      if (has('diverse-mystery') && ch.curse) sw('used-diverse-mystery', 'Diverse Mystery used', 'You also have the cursebound 1 effects of the other mystery until you Refocus');
       if (has('everstand-stance') && ch.shield && !ch.shield.kinetic) {
         sw('everstand-stance', 'Everstand Stance', 'Everstand Stance: your shield in both hands. +2 Hardness when you Shield Block, and a bigger damage die for its boss or spikes');
         if (ch.stateOptions.includes('everstand-stance')) ch.shieldStats = shieldNow(ch.shield, state, { bonus: ch.shieldHardnessBonus || 0, block: 2 });
@@ -1820,8 +1841,12 @@ export class Engine {
       ch.options.add('self:size:' + ({ sm: 'small', med: 'medium', lg: 'large', grg: 'gargantuan' }[size] || size));
     }
     // Resistances etc.
-    ch.defensesList = ch.rules.filter((x) => ['Resistance', 'Weakness', 'Immunity'].includes(x.r.key))
-      .filter((x) => !x.r.predicate || test(this._subst(x.r.predicate, ch, x.inst), live))
+    const defRules = ch.rules.filter((x) => ['Resistance', 'Weakness', 'Immunity'].includes(x.r.key))
+      .filter((x) => !x.r.predicate || test(this._subst(x.r.predicate, ch, x.inst), live));
+    // Rules that take one away ("any immunity or resistance you have to fire is suppressed").
+    const gone = defRules.filter((x) => x.r.mode === 'remove').flatMap((x) => [].concat(x.r.type || []).map((t) => x.r.key + '|' + t));
+    ch.suppressed = [...new Set(gone.map((g) => g.split('|')[1]))];
+    ch.defensesList = defRules.filter((x) => x.r.mode !== 'remove')
       .map((x) => {
         // Types still waiting on a choice ("{item|…dragon.damageType}") are left out until it's made.
         let types = [].concat(this._subst(x.r.type || [], ch, x.inst)).filter((t) => typeof t === 'string' && !t.includes('{'));
@@ -1846,6 +1871,7 @@ export class Engine {
       // An inventor's own suit grants its armor specialization effect from 11th level: composite, resistance to piercing.
       .concat(armor?.innovation && ch.class?.slug === 'inventor' && ch.items.some((i) => i.rec.slug === 'medium-armor-expertise')
         ? [{ kind: 'Resistance', type: 'piercing', value: (armor.rec.cat === 'heavy' ? 2 : 1) + (armor.potency || 0), source: `${armor.rec.name} (composite specialization)`, except: [] }] : [])
+      .map((d) => (gone.length ? { ...d, type: d.type.split(', ').filter((t) => !gone.includes(d.kind + '|' + t)).join(', ') } : d)).filter((d) => d.type)
       .filter((d, i, all) => !all.some((o, j) => j !== i && o.kind === d.kind && o.type === d.type && ((Number(o.value) || 0) > (Number(d.value) || 0) || ((Number(o.value) || 0) === (Number(d.value) || 0) && j < i))));
     // Languages
     // Languages from feats, heritages and gear (Voice of Elements: Sussuran for air, Talican for metal).
@@ -1871,6 +1897,8 @@ export class Engine {
       label: r.label || inst.rec.name, slug: r.slug, daily: !!r.isDailyPrep,
       max: r.maxSlots != null ? this._value(ch, inst, String(r.maxSlots).replace('@actor.system.abilities', '@actor.abilities')) : null,
       filter: r.craftableItems, source: inst.rec.name,
+      // Made several at a time for one of the day's items (Munitions Crafter: ammunition and black powder by fours).
+      ...(r.batchSizes?.other ? { batch: r.batchSizes.other.map((b) => ({ filter: b.definition, n: b.quantity })) } : {}),
     }));
     // Feats that raise a crafting entry's daily items (Efficient Alchemy: 6 + Int, Advanced Efficient Alchemy: 8/10 + Int).
     for (const c of ch.crafting) {
@@ -1960,6 +1988,31 @@ export class Engine {
     };
     for (const c of conditions) walk(c.slug, c.slug, 0);
     return out;
+  }
+
+  /** Conditions a feature or feat gives you because of another one you have (the oracle's curses). */
+  _cursedWith(ch, conditions, state) {
+    const rules = ch.items.flatMap((inst) => (inst.rec.rules || []).map((r) => ({ r, inst }))).filter(({ r, inst }) => r.key === 'GrantItem' && typeof r.uuid === 'string' && r.uuid.startsWith('@conditions/') && inst.pack !== 'conditions'
+      && JSON.stringify(r.predicate || '').includes('"self:condition:'));
+    if (!rules.length) return [];
+    const opts = new Set(ch.options);
+    for (const c of conditions) { opts.add('self:condition:' + c.slug); opts.add(`self:condition:${c.slug}:${Number(c.value) || 1}`); }
+    for (const [o, on] of Object.entries(state.toggles || {})) if (on) opts.add(o);
+    return rules.filter(({ r, inst }) => test(this._subst(r.predicate, ch, inst), opts)).map(({ r, inst }) => {
+      const alt = (p) => (r.alterations || []).find((a) => a.property === p)?.value;
+      const m = String(alt('badge-value') ?? '').match(/^@actor\.conditions\.([\w-]+)\.value$/), pd = alt('persistent-damage');
+      const slug = r.uuid.slice(12), via = (JSON.stringify(r.predicate).match(/"self:condition:([a-z-]+)/) || [])[1];
+      const value = m ? Number(conditions.find((c) => c.slug === m[1])?.value) || 1 : Number(alt('badge-value')) || 1;
+      return { slug, value, via, ...(pd ? { note: `${pd.formula} persistent ${pd.damageType}` } : {}) };
+    });
+  }
+
+  /** An oracle's curse: how far it can go (2; a full oracle 3 at 11th and 4 at 17th) and how far it is. */
+  _curse(ch, conditions) {
+    const it = ch.items.find((i) => i.pack === 'classfeatures' && i.rec.slug.startsWith('curse-of-'));
+    if (!it) return null;
+    const has = (s) => ch.items.some((i) => i.rec.slug === s);
+    return { name: it.rec.name, slug: it.rec.slug, max: has('extreme-curse') ? 4 : has('major-curse') ? 3 : 2, value: Number(conditions.find((c) => c.slug === 'cursebound')?.value) || 0 };
   }
 
   _conditionMods(conditions, opts = {}) {
@@ -2268,6 +2321,9 @@ export class Engine {
       if (isAlchBomb) dSel.push('alchemical-bomb-damage');
       if (rec.srcSlug) dSel.push('{item|_id}-damage');
       const dm = this._mods(ch, dSel, state, wOpts, ['weapon-specialization']); // specialization is added above, by rank
+      // Enfeebled: Strength-based damage too, not just the attack roll.
+      const weak = (ch.condAll || []).find((c) => c.slug === 'enfeebled');
+      if (weak && (!ranged || (thrown && !traits.includes('bomb')))) dm.mods.push({ label: 'Enfeebled', value: -(Number(weak.value) || 1), type: 'status' });
       if (getEm === 'lead') dm.mods.push({ label: 'Get \u2019Em!', value: 1 + Math.floor(L / 5), type: 'status' });
       if (overclocked) dm.mods.push({ label: 'Overclock Weapon', value: Math.ceil(L / 2), type: 'status' });
       const critFlat = dm.mods.filter((m) => m.critical);

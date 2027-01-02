@@ -2531,3 +2531,15 @@ body.has-dice { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .od-list { display: grid; gap: 8px; }
 .od-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 14px; text-align: left; white-space: normal; }
 .od-opt span { font-size: 13px; font-weight: 400; opacity: .8; }
+/* "Curse +1" on an oracle's cursebound abilities: under the name in an action card, never in the glyph's column */
+.curse-use { padding-left: 10px; padding-right: 10px; border-color: var(--bad, #c0392b); color: var(--bad, #c0392b); white-space: nowrap; }
+.act-list .act-row .curse-use, .act-list .act-row .my-spend { grid-column: 2; justify-self: start; margin-top: 4px; }
+.cond-row.implied .cond-name { overflow: visible; }
+/* Sorcerer: blood magic and the evolution feats' daily picks, over the spell list */
+.blood { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--glass-line); border-radius: 10px; background: var(--glass-2, var(--glass-3)); }
+.blood p { margin: 4px 0 6px; }
+.blood select { width: auto; max-width: 100%; }
+.blood-row { padding: 8px 0 2px; }
+.blood-row + .blood-row { border-top: 1px solid var(--glass-line); margin-top: 6px; }
+.blood-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 4px; }
+.blood-acts .btn { white-space: normal; text-align: left; }

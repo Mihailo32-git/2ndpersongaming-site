@@ -9,7 +9,7 @@ import { signed, titleCase, uid, formatPrice, MONEY, usePageMoney } from './util
 import { slotRows, ordinal } from './casting.js';
 import { openCreatureEditor, blankCreature } from './creature-editor.js';
 import { loadCompanionData, companionSummary } from './companion-ui.js';
-import { limitedList, innateList, innateGroups, dailyList, consumables, freqText, alchemyInfo } from './uses.js';
+import { limitedList, innateList, innateGroups, dailyList, consumables, freqText, alchemyInfo, slotLeft } from './uses.js';
 import { portraitSrc } from './portrait.js';
 import { loadRunes } from './runes.js';
 import { openCheatSheet } from './gm-cheat.js';
@@ -407,7 +407,7 @@ function spentLine(p) {
   const al = alchemyInfo(p.ch, st);
   if (al.vials) parts.push(`<span title="${esc(al.vials.label)} left" class="${al.vials.left ? '' : 'gm-warn'}">⚗ ${al.vials.left}/${al.vials.max}</span>`);
   for (const pr of al.preps) parts.push(pr.filled
-    ? `<span title="${esc(pr.label)}: infused items left today">✦ ${pr.left}/${pr.filled}</span>`
+    ? `<span title="${esc(pr.label)}: infused items left today">✦ ${pr.ready}/${pr.made}</span>`
     : `<span class="gm-warn" title="${esc(pr.label)}: nothing prepared today">✦ not prepared</span>`);
   const lim = limitedList(p.ch, st);
   if (lim.length) { const left = lim.reduce((a, x) => a + x.max - x.used, 0), tot = lim.reduce((a, x) => a + x.max, 0); parts.push(`<span title="Limited-use abilities left" class="${left < tot ? 'gm-warn' : ''}">⏱ ${left}/${tot}</span>`); }
@@ -444,7 +444,7 @@ function alchemyHtml(ch, st) {
   let html = al.vials ? `<p class="small"><span class="muted">${esc(al.vials.label)}</span> <b>${al.vials.left}</b>/${al.vials.max} left</p>` : '';
   for (const pr of al.preps) {
     const by = new Map();
-    for (const x of pr.slots) if (x) { const g = by.get(x.ref) || { n: 0, left: 0 }; g.n++; if (!x.used) g.left++; by.set(x.ref, g); }
+    for (const x of pr.slots) if (x) { const g = by.get(x.ref) || { n: 0, left: 0 }; g.n += x.n || 1; g.left += slotLeft(x); by.set(x.ref, g); }
     html += `<p class="small"><span class="muted">${esc(pr.label)} (infused today)</span><br>${[...by].map(([ref, g]) => { const r = db.get(ref); return `<span class="gm-slot ${g.left ? '' : 'out'}"><a class="ref" data-ref="${esc(ref.slice(1))}">${esc(r ? r.name : ref)}</a> <b>${g.left}</b>/${g.n}</span>`; }).join(' ') || '<span class="gm-warn">Nothing prepared today.</span>'}</p>`;
   }
   return html;

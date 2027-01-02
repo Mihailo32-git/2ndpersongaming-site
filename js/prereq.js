@@ -90,6 +90,9 @@ function checkOne(text, ch, db, rec = null) {
   m = t.match(/^(?:level|character level) (\d+)$/);
   if (m) return ch.level >= Number(m[1]);
 
+  // Sorcerer: "bloodline that grants divine spells" (one is printed "bloodline the grants").
+  m = t.match(/^bloodline th(?:at|e) grants (\w+)(?: or (\w+))? spells$/);
+  if (m) return (ch.spellcasting?.entries || []).some((e) => (e.classSlug === 'sorcerer' || e.arch === 'sorcerer') && (e.trad === m[1] || e.trad === m[2]));
   if (/^(?:spellcasting class feature|ability to cast spells|the ability to cast spells)/.test(t)) return (ch.spellcasting?.entries?.length || 0) > 0;
   if (/^(?:(?:you have )?(?:a )?focus pool|ability to cast focus spells|the ability to cast focus spells)/.test(t)) return ch.focusMax > 0;
   if (/^(darkvision|low-light vision|scent|imprecise scent)$/.test(t)) return ch.senses.some((s) => s.type === sluggify(t.replace('imprecise ', '')));

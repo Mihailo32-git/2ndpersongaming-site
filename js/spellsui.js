@@ -71,7 +71,7 @@ export function renderSpellsEditor(root, ctx) {
         const list = e.repertoire[r] || [];
         const limit = e.repLimits ? e.repLimits[r] : null;
         const counted = list.filter((x) => !x.extra).length; // psychic mind spells are extra, not part of the count
-        const sigOn = e.signatureCount && r > 0;
+        const sigOn = e.signatureCount && r > 0 && r <= 9;
         html += `<div class="rank-block"><div class="rank-head"><span class="rk">${r === 0 ? 'Cantrips' : ordinal(r)}</span>
           <span class="small ${limit != null && counted < limit ? 'warn' : 'muted'}">${limit != null ? `${counted} of ${limit}` : `${counted}`}</span><span class="grow"></span>
           <button type="button" class="btn small ${limit != null && counted < limit ? 'primary' : ''}" data-add='${esc(JSON.stringify({ e: e.id, r, kind: 'rep' }))}'>+ Add</button></div>
@@ -168,11 +168,12 @@ function wire(root, ctx) {
     const e = entry(o.e);
     const store = storeFor(build, e);
     const have = new Set([...Object.values(store.rep || {}).flat(), ...Object.values(store.book || {}).flat()].filter(Boolean));
-    if (e.type === 'spontaneous') for (const list of Object.values(e.repertoire || {})) for (const s of list) have.add(s.ref);
+    // A spell may be learned again at a higher rank (to heighten it), so only this rank's spells are left out.
+    if (e.type === 'spontaneous') { have.clear(); for (const s of (e.repertoire || {})[o.r] || []) have.add(s.ref); }
     const isBook = o.kind === 'book';
     openSpellPicker(db, {
       title: `${o.r === 0 ? 'Cantrip' : ordinal(o.r) + '-rank spell'} — ${e.label}${isBook ? ' (' + (e.book?.label || 'book') + ')' : ''}`,
-      trad: e.trad, rank: o.r || null, cantrips: o.r === 0, also: (e.also || {})[o.r], exclude: [...have], showRare: build.options?.showRare !== false,
+      trad: e.anyTrad ? null : e.trad, rank: o.r || null, cantrips: o.r === 0, also: (e.also || {})[o.r], exclude: [...have], showRare: build.options?.showRare !== false,
     }, (s) => {
       const st = storeFor(build, e);
       const bucket = isBook ? st.book : st.rep;

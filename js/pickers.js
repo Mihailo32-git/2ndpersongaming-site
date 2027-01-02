@@ -164,6 +164,7 @@ export function openSpellPicker(db, opts, onPick) {
   else recs = spellList(db, { trad: opts.trad, rank: opts.rank, maxRank: opts.maxRank, cantrips: !!opts.cantrips, includeUncommon: opts.showRare !== false, focus: !!opts.focus });
   // Spells offered besides the list (a bloodline's granted spells for a sorcerer archetype).
   for (const r of opts.also || []) { const s = db.get(r); if (s && !recs.includes(s)) recs.push(s); }
+  if (opts.test) recs = recs.filter(opts.test);
   recs = recs.filter((s) => !exclude.has(refOf(s)) && (opts.only || PAGE.mythic || !(s.traits || []).includes('mythic'))); // mythic spells take a Mythic Point to cast
   const items = recs.map((s) => ({
     key: refOf(s), name: s.name, level: isCantrip(s) ? 'C' : s.rank, rarity: s.rarity, rec: s,

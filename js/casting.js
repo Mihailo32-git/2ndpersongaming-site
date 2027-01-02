@@ -38,7 +38,7 @@ export const CASTERS = {
   bard: { trad: 'occult', type: 'spontaneous', cantrips: 5, slots: full(2, 3) },
   cleric: { trad: 'divine', type: 'prepared', cantrips: 5, slots: full(2, 3), font: true },
   druid: { trad: 'primal', type: 'prepared', cantrips: 5, slots: full(2, 3) },
-  oracle: { trad: 'divine', type: 'spontaneous', cantrips: 5, slots: full(3, 4), grantedInRep: true },
+  oracle: { trad: 'divine', type: 'spontaneous', cantrips: 5, slots: full(3, 4) }, // the mystery's spells come on top of the ones you choose
   sorcerer: { trad: 'bloodline', type: 'spontaneous', cantrips: 5, slots: full(3, 4), grantedInRep: true },
   witch: { trad: 'patron', type: 'prepared', cantrips: 5, slots: full(2, 3), book: { label: 'Familiar’s spells', cantrips: 10, first: 5, perLevel: 2 } },
   wizard: { trad: 'arcane', type: 'prepared', cantrips: 5, slots: full(2, 3), book: { label: 'Spellbook', cantrips: 10, first: 5, perLevel: 2 }, curriculum: true },
@@ -71,9 +71,19 @@ const TIER_FEATS = {
 
 // A multiclass dedication names a subclass (bloodline, order, connection…) without its spells: the first focus spell comes
 // with its own feat (null: never), and the granted ones can only be picked for the archetype's repertoire (ALSO_PICK).
+const TENTH_TWO = ['oracular-clarity', 'magnum-opus', 'bloodline-paragon', 'infinite-mind', 'transcendence', 'quantum-thesis'];
 const FIRST_FOCUS = { sorcerer: 'basic-bloodline-spell', oracle: 'first-revelation', druid: 'order-spell', wizard: 'arcane-school-spell', witch: null, psychic: null,
   mystic: 'basic-epiphany', witchwarper: 'basic-warp-spell', technomancer: 'basic-magic-hack' };
-const ALSO_PICK = new Set(['sorcerer', 'mystic', 'witchwarper']);
+const ALSO_PICK = new Set(['sorcerer', 'oracle', 'mystic', 'witchwarper']);
+
+/** A subclass's granted spells by rank ({r0: ref, …}), with the ones that hang on a choice: a dragon's tradition, an element, a genie. */
+export function grantedOf(it) {
+  const g = it.rec.spellGrants || {}, v = g.vary;
+  if (!v) return g.granted || null;
+  let s = it.sel?.[v.flag];
+  if (typeof s === 'string' && s.startsWith('{')) { try { s = JSON.parse(s); } catch (e) { s = null; } }
+  return { ...(g.granted || {}), ...((s && v.map[v.by ? s[v.by] : s]) || {}) };
+}
 
 // Focus spells of classes without slot spellcasting: [tradition, attribute].
 const FOCUS_DEFAULTS = { champion: ['divine', 'cha'], monk: [null, 'wis'], ranger: ['primal', 'wis'], kineticist: [null, 'con'], thaumaturge: [null, 'cha'], investigator: [null, 'int'] };
@@ -158,6 +168,8 @@ export function buildSpellcasting(engine, ch, statMods) {
   const dedItems = ch.items.filter((i) => (i.rec.traits || []).includes('dedication') && i.rec.arch in FIRST_FOCUS && i.rec.arch !== ch.class?.slug);
   /** The multiclass archetype whose dedication an item comes from, or null. */
   const viaDed = (it) => dedItems.find((d) => it.key.startsWith(d.key + '>'))?.rec.arch || null;
+  /** The second bloodline of Crossblooded Evolution: its blood magic only, none of its spells. */
+  const isCross = (it) => /^bloodline-/.test(it.rec.slug) && it.key.includes('>') && ch.items.find((i) => i.key === it.key.slice(0, it.key.lastIndexOf('>')))?.rec.slug === 'crossblooded-evolution';
   const itemsUnder = (prefix) => ch.items.filter((i) => i.key === prefix || i.key.startsWith(prefix + '>'));
   const tradFrom = (items) => {
     for (const i of items) {
@@ -177,7 +189,7 @@ export function buildSpellcasting(engine, ch, statMods) {
     let trad = cfg.trad;
     if (trad === 'bloodline') {
       const opt = [...ch.options].map((o) => o.match(/^feature:bloodline:tradition:(\w+)$/)).find(Boolean);
-      trad = opt ? opt[1] : tradFrom(ch.items.filter((i) => i.pack === 'classfeatures' && /^bloodline-/.test(i.rec.slug)));
+      trad = opt ? opt[1] : tradFrom(ch.items.filter((i) => i.pack === 'classfeatures' && /^bloodline-/.test(i.rec.slug) && !isCross(i)));
     } else if (trad === 'patron') {
       trad = tradFrom(itemsUnder('cf:patron').filter((i) => i.key !== 'cf:patron'));
     } else if (trad === 'eidolon') {
@@ -213,8 +225,8 @@ export function buildSpellcasting(engine, ch, statMods) {
 
     // Spells granted by the subclass (bloodline/mystery granted spells, psychic conscious mind)
     for (const it of ch.items) {
-      const g = it.rec.spellGrants?.granted;
-      if (!g || it.pack !== 'classfeatures' || viaDed(it)) continue;
+      const g = grantedOf(it);
+      if (!g || it.pack !== 'classfeatures' || viaDed(it) || isCross(it)) continue;
       for (const [k, r] of Object.entries(g)) {
         const rank = rankNum(k);
         if (rank <= maxRank) { const x = ref(r); if (valid(x)) e.granted.push({ ...x, rank, source: it.rec.name }); }
@@ -229,6 +241,35 @@ export function buildSpellcasting(engine, ch, statMods) {
         const rank = isCantrip(x.rec) ? 0 : x.rec.rank;
         if (rank <= maxRank) e.granted.push({ ...x, rank, source: it.rec.name });
       }
+    }
+
+    // Divine Access (oracle 11th): up to three spells of a deity with one of your mystery's domains, in your repertoire.
+    const access = ch.items.find((i) => i.rec.slug === 'divine-access' && i.sel?.accessDeity), god = access && db.get(access.sel.accessDeity);
+    if (god) {
+      const all = Object.entries(god.spells || {}).flatMap(([k, v]) => [].concat(v).map((r) => [Number(k), r])).filter(([, r]) => valid(ref(r)));
+      const keys = [0, 1, 2].map((i) => `${access.key}#access${i}`), picked = keys.map((k) => (sp.pick || {})[k]);
+      const mine = all.length <= 3 ? all : all.filter(([, r]) => picked.includes(r));
+      if (all.length > 3) keys.forEach((key, i) => out.picks.push({ key, source: `Divine Access: ${god.name} (${i + 1} of 3)`, options: all.map(([, r]) => r).filter((r) => r === picked[i] || !picked.includes(r)).map(ref), value: all.some(([, r]) => r === picked[i]) ? picked[i] : null }));
+      for (const [k, r] of mine) if (k <= maxRank && !e.granted.some((g) => g.ref === r)) e.granted.push({ ...ref(r), rank: k, source: `Divine Access (${god.name})` });
+    }
+    // Gifted Power: one more slot of your highest rank, for your mystery's granted spells.
+    if (owned.has('gifted-power') && maxRank) e.bonusSlots.push({ rank: maxRank, key: 'gifted', count: 1, short: 'gifted', label: 'Gifted Power: only your mystery\u2019s granted spells (and ones from Divine Access or Mysterious Repertoire)' });
+
+    // Divine and Primal Evolution (sorcerer): one more slot of your highest rank, for two spells you needn't know.
+    evolutionSlot(e, owned);
+    // Greater Crossblooded Evolution: up to three gifts of the second bloodline, at the highest rank you can cast.
+    const cross = owned.has('greater-crossblooded-evolution') && ch.items.find(isCross), gcb = cross && ch.items.find((i) => i.rec.slug === 'greater-crossblooded-evolution');
+    if (gcb) {
+      const all = Object.entries(grantedOf(cross) || {}).filter(([k, r]) => rankNum(k) > 0 && rankNum(k) <= maxRank && valid(ref(r))).map(([, r]) => r);
+      const keys = [0, 1, 2].map((i) => `${gcb.key}#cross${i}`), picked = keys.map((k) => (sp.pick || {})[k]);
+      keys.forEach((key, i) => out.picks.push({ key, source: `Greater Crossblooded Evolution (${i + 1} of 3)`, options: all.filter((r) => r === picked[i] || !picked.includes(r)).map(ref), value: all.includes(picked[i]) ? picked[i] : null }));
+      for (const r of new Set(picked)) if (all.includes(r)) e.granted.push({ ...ref(r), rank: maxRank, source: cross.rec.name, extra: true });
+    }
+    // Blessed Blood (sorcerer): your deity's spells can be picked as if they were on your list.
+    const bl = ch.items.find((i) => i.rec.slug === 'blessed-blood-sorcerer' && i.sel?.blessedDeity), blGod = bl && db.get(bl.sel.blessedDeity);
+    if (blGod) {
+      const own = Object.entries(blGod.spells || {}).flatMap(([k, v]) => [].concat(v).map((r) => [Number(k), r]));
+      e.also = Object.fromEntries([0, ...Object.keys(slots).map(Number)].map((r) => [r, own.filter(([k]) => (r ? k > 0 && k <= r : k === 0)).map(([, x]) => x)]));
     }
 
     if (cfg.psychic) {
@@ -252,25 +293,46 @@ export function buildSpellcasting(engine, ch, statMods) {
     if (cfg.type === 'spontaneous') {
       e.repLimits = { 0: e.cantrips };
       for (const [r, n] of Object.entries(slots)) if (Number(r) <= 9) e.repLimits[r] = n;
+      // The 19th-level feature that gives the 10th-rank slot also adds two 10th-rank spells to the repertoire.
+      if (slots[10] && TENTH_TWO.some((x) => owned.has(x))) e.repLimits[10] = 2;
+      // Greater Mental Evolution (sorcerer 16th): one more spell of every rank.
+      const gme = ch.items.find((i) => i.rec.slug === 'greater-mental-evolution');
+      if (gme) { e.repMore = gme.lvl || 16; for (const r of Object.keys(e.repLimits)) if (Number(r) > 0) e.repLimits[r] += 1; }
       e.repertoire = {};
       const rep = sp.rep || {};
       for (const r of Object.keys(e.repLimits)) {
-        const picks = (rep[r] || []).map(ref).filter(valid);
-        const gr = cfg.grantedInRep ? e.granted.filter((g) => String(g.rank) === String(r)) : [];
+        // A granted spell saved among your picks (from an import) isn't one of your choices.
+        const picks = (rep[r] || []).map(ref).filter(valid).filter((p) => cfg.grantedInRep || !e.granted.some((g) => g.ref === p.ref && String(g.rank) === String(r)));
+        const gr = cfg.grantedInRep ? e.granted.filter((g) => !g.extra && String(g.rank) === String(r)) : [];
         e.repertoire[r] = [...gr.map((g) => ({ ...g, granted: true })), ...picks.filter((p) => !gr.some((g) => g.ref === p.ref))];
         const need = e.repLimits[r] - e.repertoire[r].length;
         const what = Number(r) === 0 ? 'cantrip' : `${ordinal(r)}-rank spell`;
         if (need > 0) e.warnings.push(`Repertoire: choose ${need} more ${what}${need > 1 ? 's' : ''}`);
         else if (need < 0) e.warnings.push(`Repertoire: ${-need} ${what}${need < -1 ? 's' : ''} more than you normally know`);
       }
-      if (!cfg.grantedInRep) for (const g of e.granted) { if (!e.repertoire[g.rank]) e.repertoire[g.rank] = []; e.repertoire[g.rank].push({ ...g, granted: true, extra: true }); }
+      for (const g of cfg.grantedInRep ? e.granted.filter((x) => x.extra && !(e.repertoire[x.rank] || []).some((y) => y.ref === x.ref)) : e.granted) { if (!e.repertoire[g.rank]) e.repertoire[g.rank] = []; e.repertoire[g.rank].push({ ...g, granted: true, extra: true }); }
       // Signature spells (bard, oracle, psychic, sorcerer, summoner at 3rd level)
-      e.signatureCount = owned.has('signature-spells') ? Object.keys(e.repLimits).filter((r) => r > 0).length : 0;
+      e.signatureCount = owned.has('signature-spells') ? Object.keys(e.repLimits).filter((r) => r > 0 && r <= 9).length : 0;
+      // Mysterious Repertoire: one spell from any tradition; the picker offers them all until you have it.
+      if (owned.has('mysterious-repertoire')) {
+        const other = Object.values(e.repertoire).flat().filter((x) => !x.granted && !(x.rec.trad || []).includes(trad));
+        e.anyTrad = !other.length;
+        if (other.length > 1) e.warnings.push(`Mysterious Repertoire: only one spell from another tradition (you have ${other.length})`);
+      }
       const sig = sp.sig || {};
       e.signature = (Array.isArray(sig) ? sig : Object.values(sig)).filter(Boolean).slice(0, e.signatureCount);
-      // Signature Spell Expansion (psychic 10th): two more signature spells of 3rd rank or lower.
-      e.sigExtra = e.signatureCount && owned.has('signature-spell-expansion-psychic') ? 2 : 0;
+      // Signature Spell Expansion (psychic and sorcerer 10th): two more signature spells of 3rd rank or lower.
+      e.sigExtra = e.signatureCount && (owned.has('signature-spell-expansion-psychic') || owned.has('signature-spell-expansion')) ? 2 : 0;
       if (e.sigExtra) for (const r of (sp.sigX || []).slice(0, e.sigExtra)) if (r && !e.signature.includes(r)) e.signature.push(r);
+      // Arcane and Occult Evolution (sorcerer): today's signature spell, and a spell for the day (chosen on the sheet).
+      const arc = owned.has('arcane-evolution'), occ = owned.has('occult-evolution');
+      if (cls.slug === 'sorcerer' && (arc || occ)) {
+        const day = ch.state?.daySpell, x = day && ref(day.ref);
+        e.daily = { arcane: arc, occult: occ, sig: null, spell: null };
+        if (x && valid(x) && e.repertoire[day.rank] && !e.repertoire[day.rank].some((y) => y.ref === x.ref)) { e.daily.spell = { ...x, rank: day.rank }; e.repertoire[day.rank].push({ ...x, extra: true, granted: true, today: true, source: arc ? 'Arcane Evolution' : 'Occult Evolution' }); }
+        const sg = arc && !e.daily.spell && ch.state?.daySig;
+        if (sg && Object.entries(e.repertoire).some(([r, l]) => r > 0 && l.some((y) => y.ref === sg))) { e.daily.sig = sg; if (!e.signature.includes(sg)) e.signature.push(sg); }
+      }
     } else {
       // Prepared casters
       if (cfg.book) {
@@ -377,9 +439,10 @@ export function buildSpellcasting(engine, ch, statMods) {
     };
     if (!trad) e.warnings.push('Tradition depends on a choice in ' + d.rec.name);
     if (ALSO_PICK.has(arch)) { // the subclass's granted spells, for each rank those of that rank or lower
-      const g = under.flatMap((it) => Object.entries(it.rec.spellGrants?.granted || {}).map(([k, r]) => [rankNum(k), r]));
+      const g = under.flatMap((it) => Object.entries(grantedOf(it) || {}).map(([k, r]) => [rankNum(k), r]));
       e.also = Object.fromEntries([0, ...Object.keys(slots).map(Number)].map((r) => [r, g.filter(([k]) => (r ? k > 0 && k <= r : k === 0)).map(([, x]) => x)]));
     }
+    if (arch === 'sorcerer') evolutionSlot(e, owned);
     if (type === 'spontaneous') {
       e.repLimits = { 0: e.cantrips };
       for (const r of Object.keys(slots)) e.repLimits[r] = slots[r];
@@ -435,11 +498,13 @@ export function buildSpellcasting(engine, ch, statMods) {
     if (it.rec.slug === 'cross-platform-application' && owned.has('advanced-cross-platform-application')) addFocus(t.advanced, 'Advanced Cross-Platform Application', it, { tier: 'advanced' });
   }
   const innateFromItems = [];
+  // Diverse Mystery (oracle 16th): a revelation spell of another mystery.
+  { const it = ch.items.find((i) => i.rec.slug === 'diverse-mystery' && i.sel?.diverseMystery); if (it) addFocus('@spells/' + it.sel.diverseMystery, 'Diverse Mystery', it); }
   for (const it of ch.items) {
     const g = it.rec.spellGrants;
     if (!g) continue;
     const ded = viaDed(it), first = !ded || owned.has(FIRST_FOCUS[ded]);
-    if (g.tiers) {
+    if (g.tiers && !isCross(it)) {
       const t = g.tiers, k = TIER_FEATS[t.kind] || {};
       if (t.initial && first) addFocus(t.initial, it.rec.name, it, { tier: 'initial' });
       if (t.advanced && (k.advanced || []).some((s) => owned.has(s))) addFocus(t.advanced, it.rec.name, it, { tier: 'advanced' });
@@ -499,9 +564,10 @@ export function buildSpellcasting(engine, ch, statMods) {
   const psyAttr = owned.has('ancestral-mind') ? out.entries.find((e) => e.psiCantrips || e.mind)?.attr : null;
   const ancestral = (it) => psyAttr && (it.pack === 'heritages' || it.pack === 'ancestryfeatures' || (it.pack === 'feats' && it.rec.cat === 'ancestry'));
   const pushInnate = (x, it, g, p) => {
+    const fromAnc = it.pack === 'heritages' || it.pack === 'ancestryfeatures' || (it.pack === 'feats' && it.rec.cat === 'ancestry');
     const anc = ancestral(it);
     const st = anc ? (() => { const o = stats(psyAttr); return { attack: o.attack, dc: o.dc, prof: o.rank }; })() : innStats();
-    out.innate.push({ ...x, rank: innateRank(x.rec, g, p), srcArch: it.rec.arch || null, source: it.rec.name + (anc ? ' · Ancestral Mind' : ''), trad: anc ? 'occult' : g.innateTrad || (p && !Array.isArray(p.trad) ? p.trad : null), attr: anc ? psyAttr : 'cha', ...st });
+    out.innate.push({ ...x, ancestral: fromAnc, rank: innateRank(x.rec, g, p), srcArch: it.rec.arch || null, source: it.rec.name + (anc ? ' · Ancestral Mind' : ''), trad: anc ? 'occult' : g.innateTrad || (p && !Array.isArray(p.trad) ? p.trad : null), attr: anc ? psyAttr : 'cha', ...st });
   };
   for (const it of ch.items) {
     const g = it.rec.spellGrants;
@@ -556,11 +622,25 @@ export function buildSpellcasting(engine, ch, statMods) {
     if (valid(s)) out.innate.push({ ...s, rank: x.rank || (isCantrip(s.rec) ? out.cantripRank : s.rec.rank), source: 'Added by you', manual: true, attr: 'cha', ...innStats() });
   }
 
+  // Ancestral Mage (sorcerer 10th): innate spells from your heritage and ancestry feats join your repertoire.
+  if (classEntry?.repertoire && owned.has('ancestral-mage')) for (const s of out.innate) {
+    if (!s.ancestral || !s.rec) continue;
+    const r = isCantrip(s.rec) ? 0 : s.rank, l = r === 0 || classEntry.slots[r] ? (classEntry.repertoire[r] = classEntry.repertoire[r] || []) : null;
+    if (l && !l.some((x) => x.ref === s.ref)) l.push({ ref: s.ref, rec: s.rec, rank: r, granted: true, extra: true, source: 'Ancestral Mage' });
+  }
+
   // Warnings go to the character's list as well
   for (const e of out.entries) for (const w of e.warnings) ch.warnings.push(e.id === 'class' ? 'Spells: ' + w.replace(/^Repertoire: /, 'repertoire — ') : w);
   for (const p of out.picks || []) if (!p.value) ch.warnings.push(`${p.source}: choose a spell`);
   out.any = out.entries.length > 0 || focus.spells.length > 0 || focus.cantrips.length > 0 || out.innate.length > 0 || (out.picks || []).length > 0;
   return out;
+}
+
+function evolutionSlot(e, owned) {
+  for (const [feat, short, spells, what] of [['divine-evolution', 'heal / harm', ['@spells/heal', '@spells/harm'], 'Divine Evolution: only to cast Heal or Harm, even if you don\u2019t know them'],
+    ['primal-evolution', 'summon', ['@spells/summon-animal', '@spells/summon-plant-or-fungus'], 'Primal Evolution: only to cast Summon Animal or Summon Plant or Fungus, even if you don\u2019t know them']]) {
+    if (owned.has(feat) && e.maxRank) (e.bonusSlots = e.bonusSlots || []).push({ rank: e.maxRank, key: feat, count: 1, short, spells, label: what });
+  }
 }
 
 /** Slot list for daily preparation / casting: one row per slot. */

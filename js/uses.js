@@ -100,6 +100,8 @@ export function dailyList(ch, state) {
 // ------------------------------------------------------------------ alchemy
 // Versatile vials (a pool that refills at daily preparations), Advanced Alchemy slots (items made each morning,
 // kept in state.alchemy.prep[slug] = [{ref, used}]) and Quick Alchemy (spend a vial for a formula item).
+/** Items left in one daily slot: most hold one; ammunition comes in batches ({ref, n: 4, used: 1}). */
+export const slotLeft = (x) => (x ? Math.max(0, (x.n || 1) - (x.used === true ? x.n || 1 : Number(x.used) || 0)) : 0);
 const ALCH_SLUGS = ['advanced-alchemy', 'quick-alchemy'];
 export const isAlchemyCraft = (c) => ALCH_SLUGS.includes(c.slug) || (!!c.daily && JSON.stringify(c.filter || []).includes('item:trait:alchemical'));
 export const hasAlchemy = (ch) => !!ch.resources?.versatileVials || (ch.crafting || []).some(isAlchemyCraft);
@@ -110,7 +112,8 @@ export function alchemyInfo(ch, state) {
   const preps = (ch.crafting || []).filter((c) => c.daily && c.max != null && isAlchemyCraft(c)).map((c) => {
     const arr = Array.isArray((al.prep || {})[c.slug]) ? al.prep[c.slug] : [];
     const slots = Array.from({ length: Math.max(0, c.max) }, (_, i) => (arr[i] && arr[i].ref ? arr[i] : null));
-    return { slug: c.slug, label: c.label, max: c.max, filter: c.filter, slots, filled: slots.filter(Boolean).length, left: slots.filter((x) => x && !x.used).length };
+    return { slug: c.slug, label: c.label, max: c.max, filter: c.filter, batch: c.batch || null, slots, filled: slots.filter(Boolean).length, left: slots.filter((x) => slotLeft(x) > 0).length,
+      made: slots.reduce((a, x) => a + (x ? x.n || 1 : 0), 0), ready: slots.reduce((a, x) => a + slotLeft(x), 0) };
   });
   const quick = (ch.crafting || []).find((c) => c.slug === 'quick-alchemy') || null;
   return { vials, preps, quick };
@@ -118,11 +121,12 @@ export function alchemyInfo(ch, state) {
 /** Infused items still unused today, by ref: [{ref, n}] */
 export function infusedLeft(info) {
   const m = new Map();
-  for (const p of info.preps) for (const x of p.slots) if (x && !x.used) m.set(x.ref, (m.get(x.ref) || 0) + 1);
+  for (const p of info.preps) for (const x of p.slots) if (slotLeft(x)) m.set(x.ref, (m.get(x.ref) || 0) + slotLeft(x));
   return [...m].map(([ref, n]) => ({ ref, n }));
 }
-/** "Alchemist's Fire (Greater)" → "Alchemist's Fire": one formula makes every level of an item. */
-export const formulaFamily = (name) => String(name || '').replace(/\s*\((lesser|minor|moderate|greater|major|true)\)\s*$/i, '').trim();
+/** "Alchemist's Fire (Greater)" → "Alchemist's Fire": one formula makes every level of an item.
+ *  "Elemental Ammunition (Lesser, Acid)" → "Elemental Ammunition (Acid)": each damage type is its own formula. */
+export const formulaFamily = (name) => String(name || '').replace(/\((?:lesser|minor|moderate|greater|major|true),\s*([^()]+)\)\s*$/i, '($1)').replace(/\s*\((lesser|minor|moderate|greater|major|true)\)\s*$/i, '').trim();
 const POTION_CATS = ['potion', 'elixir', 'mutagen', 'poison', 'oil', 'drug'];
 const MAGIC_CATS = ['scroll', 'talisman', 'wand', 'fulu', 'catalyst'];
 const GROUPS = [['potion', 'Potions & elixirs'], ['magic', 'Scrolls, wands & talismans'], ['bomb', 'Bombs & snares'], ['ammo', 'Ammunition'], ['other', 'Other']];
