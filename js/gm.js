@@ -7,7 +7,7 @@ import { mountAccount } from './account.js';
 import { modal, toast, confirmBox, wireRefs, traitChips, traitLink, hpPad, esc } from './ui.js';
 import { signed, titleCase, uid, formatPrice, MONEY, usePageMoney } from './util.js';
 import { slotRows, ordinal } from './casting.js';
-import { openCreatureEditor, blankCreature } from './creature-editor.js';
+import { openCreatureEditor, blankCreature, readCreatureFile } from './creature-editor.js';
 import { loadCompanionData, companionSummary } from './companion-ui.js';
 import { limitedList, innateList, innateGroups, dailyList, consumables, freqText, alchemyInfo, slotLeft } from './uses.js';
 import { portraitSrc } from './portrait.js';
@@ -1056,6 +1056,8 @@ async function openBestiary() {
       <div class="inv-chips best-kind" role="group" aria-label="Kind"></div>
       <label class="small best-lv">Level <select data-f="min">${lvOpts(bf.min)}</select> to <select data-f="max">${lvOpts(bf.max)}</select></label>
       <button type="button" class="btn" data-newcr>+ New creature</button>
+      <button type="button" class="btn" data-impcr title="Add creatures from a .json file to My creatures">Import</button>
+      <input type="file" data-impfile accept=".json,application/json" multiple hidden>
     </div>
     <div class="best-traits">
       <div class="best-tsel"><span class="label">Traits</span><span class="best-chips"></span><input type="text" class="best-tin" placeholder="Add a trait…" aria-label="Add a trait" autocomplete="off"></div>
@@ -1187,6 +1189,33 @@ async function openBestiary() {
     refresh();
   };
   $('[data-newcr]', m.body).onclick = () => editCreature({ sb: blankCreature(Math.max(-1, partyLevel())), after: showMine });
+  // Import: creatures from .json files (the bestiary's statblock format) go to My creatures.
+  // One with the name of a creature you already have replaces it, after asking.
+  const impFile = $('[data-impfile]', m.body);
+  $('[data-impcr]', m.body).onclick = () => impFile.click();
+  impFile.onchange = async () => {
+    const files = Array.from(impFile.files || []); impFile.value = '';
+    if (!files.length) return;
+    let lookup = () => null;
+    try { lookup = await spellLookup(); } catch (e) { /* offline without the spell list: spells keep their names, without links */ }
+    let added = 0, bad = 0, skipped = 0, last = null;
+    for (const f of files) {
+      let got;
+      try { if (f.size > 2000000) throw new Error('too big'); got = readCreatureFile(await f.text(), lookup); } catch (e) { bad++; continue; }
+      bad += got.bad;
+      for (const d of got.ok) {
+        const mine = Object.entries(hb.items).find(([, it]) => !it.deleted && it.data && String(it.data.name).toLowerCase() === d.name.toLowerCase());
+        if (mine && !(await confirmBox(`You already have “${mine[1].data.name}” in My creatures. Replace it with the one from the file?`))) { skipped++; continue; }
+        const id = mine ? mine[0] : newId();
+        hbSave(id, d); syncCopies(HB + id, d);
+        added++; last = [id, d];
+      }
+    }
+    if (added) { showMine(last[0], last[1]); render(); }
+    const left = [bad ? `${bad} couldn’t be read` : '', skipped ? `${skipped} left as ${skipped === 1 ? 'it was' : 'they were'}` : ''].filter(Boolean).join(', ');
+    if (added) toast(`${added === 1 ? last[1].name : added + ' creatures'} imported to My creatures.${left ? ' ' + left[0].toUpperCase() + left.slice(1) + '.' : ''}`, 'ok');
+    else if (bad) toast('That isn’t a creature file. Import takes a .json file in this site’s statblock format.', 'error');
+  };
   qi.oninput = () => { bf.q = qi.value; limit = 60; drawList(); };
   const ti = $('.best-tin', m.body);
   ti.oninput = () => { tq = ti.value; drawSugg(all.filter((c) => pass(c, true))); };

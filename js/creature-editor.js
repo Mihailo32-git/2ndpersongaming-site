@@ -249,3 +249,120 @@ export function openCreatureEditor({ sb, title = 'New creature', saveLabel = 'Sa
   draw();
   return m;
 }
+
+// ------------------------------------------------------------------ import from a file
+// Reads creatures from a .json file in the bestiary's statblock format: one creature, a list of them, or
+// {creatures: [...]}. Everything is checked and tidied on the way in, and descriptions keep only the plain
+// formatting the official statblocks use, so a file from someone else can't bring script into the page.
+const IMPORT_MAX = 100;
+const SIZE_WORDS = { tiny: 'tiny', small: 'sm', sm: 'sm', medium: 'med', med: 'med', large: 'lg', lg: 'lg', huge: 'huge', gargantuan: 'grg', grg: 'grg' };
+const HTML_TAGS = new Set(['P', 'BR', 'HR', 'B', 'STRONG', 'I', 'EM', 'U', 'SPAN', 'A', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'H2', 'H3', 'H4', 'SMALL', 'SUP', 'SUB']);
+const HTML_GONE = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'SVG', 'MATH', 'TEMPLATE', 'NOSCRIPT', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'IMG', 'VIDEO', 'AUDIO', 'BASE', 'TITLE', 'HEAD']);
+const HTML_CLASSES = new Set(['ref', 'ref-missing', 'check', 'damage', 'roll', 'action-glyph']);
+const txt = (v, max = 200) => (v == null || typeof v === 'object' ? '' : String(v)).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const txtList = (v, max = 60) => (Array.isArray(v) ? v : typeof v === 'string' ? list(v) : []).map((x) => txt(x)).filter(Boolean).slice(0, max);
+const traitList = (v, dash) => txtList(v).map((t) => t.toLowerCase().replace(/[^a-z0-9 +-]/g, '').trim().replace(/\s+/g, dash ? '-' : ' ')).filter(Boolean);
+const int = (v, d = 0, lo = -999, hi = 99999) => Math.max(lo, Math.min(hi, num(v, d)));
+const intOrNull = (v, lo = -999, hi = 99999) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : int(v, 0, lo, hi));
+export function cleanHtml(html) {
+  const t = document.createElement('template');
+  t.innerHTML = String(html || '').slice(0, 20000);
+  const walk = (node) => {
+    for (const el of Array.from(node.children)) {
+      if (HTML_GONE.has(el.tagName.toUpperCase())) { el.remove(); continue; }
+      walk(el);
+      if (!HTML_TAGS.has(el.tagName)) { el.replaceWith(...Array.from(el.childNodes)); continue; }
+      for (const a of Array.from(el.attributes)) {
+        if (a.name === 'class') {
+          const keep = a.value.split(/\s+/).filter((c) => HTML_CLASSES.has(c));
+          if (keep.length) el.setAttribute('class', keep.join(' ')); else el.removeAttribute('class');
+        } else if (!(a.name === 'data-ref' && /^[a-z][a-z-]*\/[a-z0-9][a-z0-9._-]*$/i.test(a.value))) el.removeAttribute(a.name);
+      }
+    }
+  };
+  walk(t.content);
+  return t.innerHTML.trim();
+}
+function cleanDefs(v) {
+  if (typeof v === 'string') return parseDefs(txt(v, 600));
+  return (Array.isArray(v) ? v : []).slice(0, 40).map((x) => {
+    if (typeof x === 'string') return parseDefs(txt(x))[0];
+    const o = { type: txt(x?.type, 80).toLowerCase() };
+    const val = intOrNull(x?.value, 0, 9999); if (val) o.value = val;
+    const ex = txtList(x?.except, 12); if (ex.length) o.except = ex;
+    return o;
+  }).filter((x) => x && x.type);
+}
+function cleanCreature(x, spellIndex) {
+  if (x && typeof x === 'object' && !Array.isArray(x) && x.data && typeof x.data === 'object' && x.data.name) x = x.data; // a saved copy as the account keeps it
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const name = txt(x.name, 100);
+  if (!name) return null;
+  const level = int(x.level, 1, -1, 30);
+  const c = blankCreature(level);
+  c.name = name;
+  c.traits = traitList(x.traits, true);
+  c.rarity = RARITIES.includes(String(x.rarity).toLowerCase()) ? String(x.rarity).toLowerCase() : 'common';
+  c.size = SIZE_WORDS[String(x.size || '').toLowerCase()] || 'med';
+  c.blurb = (typeof x.blurb === 'string' ? x.blurb : '').replace(/[<>]/g, '').trim().slice(0, 6000);
+  const src = txt(x.src, 200); if (src) c.src = src;
+  c.perception = int(x.perception, c.perception);
+  c.senses = txtList(x.senses); c.languages = txtList(x.languages); c.gear = txtList(x.gear);
+  for (const k of ['perceptionNote', 'languageNote', 'acNote', 'saveNote', 'hpNote']) { const v = txt(x[k], 300); if (v) c[k] = v; }
+  c.skills = {};
+  if (typeof x.skills === 'string') c.skills = parseSkills(txt(x.skills, 1000));
+  else if (x.skills && typeof x.skills === 'object' && !Array.isArray(x.skills)) {
+    for (const [k, v] of Object.entries(x.skills).slice(0, 40)) { const n = intOrNull(v); if (txt(k, 60) && n != null) c.skills[txt(k, 60)] = n; }
+  }
+  for (const a of ATTRS) c.attrs[a] = int(x.attrs?.[a], 0, -10, 30);
+  c.ac = int(x.ac, c.ac, 0, 99);
+  for (const s of ['fortitude', 'reflex', 'will']) c.saves[s] = int(x.saves?.[s], c.saves[s]);
+  c.hp = int(x.hp, c.hp, 1);
+  const hard = intOrNull(x.hardness, 0, 999); if (hard) c.hardness = hard;
+  c.immunities = cleanDefs(x.immunities); c.weaknesses = cleanDefs(x.weaknesses); c.resistances = cleanDefs(x.resistances);
+  c.speed = int(x.speed, 25, 0, 9999);
+  c.speeds = txtList(x.speeds);
+  c.strikes = (Array.isArray(x.strikes) ? x.strikes : []).slice(0, 30).map((s) => {
+    const o = { name: txt(s?.name, 100), bonus: int(s?.bonus, level + 7), traits: traitList(s?.traits, true), damage: txt(s?.damage, 200) };
+    if (s?.ranged) { o.ranged = 1; const r = intOrNull(s.range, 0, 9999); if (r) o.range = r; }
+    const fx = txtList(s?.effects, 12); if (fx.length) o.effects = fx;
+    return o;
+  }).filter((s) => s.name);
+  c.abilities = (Array.isArray(x.abilities) ? x.abilities : []).slice(0, 60).map((a) => {
+    const o = { name: txt(a?.name, 120), cat: CATS.some(([k]) => k === a?.cat) ? a.cat : 'offensive', traits: traitList(a?.traits, false) };
+    const acts = intOrNull(a?.actions, 1, 3);
+    if (a?.type === 'reaction' || a?.type === 'free') o.type = a.type;
+    else if (a?.type === 'action' || (a?.type == null && acts)) { o.type = 'action'; o.actions = acts || 1; }
+    else o.type = 'passive';
+    const d = typeof a?.desc === 'string' ? a.desc : '';
+    o.desc = /<[a-z][^>]*>/i.test(d) ? cleanHtml(d) : textToHtml(d.slice(0, 20000));
+    return o;
+  }).filter((a) => a.name);
+  c.spellcasting = (Array.isArray(x.spellcasting) ? x.spellcasting : []).slice(0, 10).map((e) => {
+    const o = { name: txt(e?.name, 100) || 'Spells', dc: intOrNull(e?.dc, 0, 99), atk: intOrNull(e?.atk), ranks: {} };
+    for (const k of ['trad', 'kind']) { const v = txt(e?.[k], 30).toLowerCase(); if (v) o[k] = v; }
+    for (const [r, spells] of Object.entries(e?.ranks && typeof e.ranks === 'object' ? e.ranks : {})) {
+      const rank = /^cantrip/i.test(r) ? 0 : Number(r);
+      if (!Number.isInteger(rank) || rank < 0 || rank > 10) continue;
+      const l = (Array.isArray(spells) ? spells : typeof spells === 'string' ? list(spells) : []).slice(0, 60).map((sp) => {
+        const n = txt(typeof sp === 'string' ? sp : sp?.n ?? sp?.name, 120);
+        if (!n) return null;
+        const given = typeof sp === 'object' && /^spells\/[a-z0-9][a-z0-9-]*$/.test(String(sp?.r || '')) ? sp.r : null;
+        const ref = given || spellIndex(n.replace(/\s*\(.*\)$/, ''));
+        return ref ? { n, r: ref } : { n };
+      }).filter(Boolean);
+      if (l.length) o.ranks[String(rank)] = l;
+    }
+    o.cantripRank = int(e?.cantripRank, Math.max(1, Math.ceil(level / 2)), 1, 10);
+    return o;
+  }).filter((e) => Object.keys(e.ranks).length);
+  return c;
+}
+/** text: the file's contents. Answers {ok: [statblock], bad: how many entries weren't creatures}; throws when it isn't JSON at all. */
+export function readCreatureFile(text, spellIndex = () => null) {
+  const j = JSON.parse(String(text || '').replace(/^\uFEFF/, ''));
+  const arr = Array.isArray(j) ? j : Array.isArray(j?.creatures) ? j.creatures : Array.isArray(j?.items) ? j.items : [j];
+  const ok = []; let bad = Math.max(0, arr.length - IMPORT_MAX);
+  for (const x of arr.slice(0, IMPORT_MAX)) { const c = cleanCreature(x, spellIndex); if (c) ok.push(c); else bad++; }
+  return { ok, bad };
+}
